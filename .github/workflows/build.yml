@@ -1,0 +1,148 @@
+name: Build APK
+
+on:
+  push:
+    # documentazione e configurazioni che non cambiano l'app: nessuna nuova build/release
+    paths-ignore:
+      - "README.md"
+      - ".github/dependabot.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Rust per arm64 Android
+        run: |
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Test della logica Rust
+        working-directory: rust
+        run: |
+          cargo test
+          cargo clippy --all-targets -- -D warnings
+
+      # Sicurezza: vulnerabilità note nelle librerie Rust (database RustSec, aggiornato ogni giorno).
+      - name: Controllo vulnerabilità delle librerie Rust
+        working-directory: rust
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
+
+      # Nessun segreto o file di configurazione locale deve finire nel repository.
+      - name: Controllo segreti nel repository
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.claude/|(^|/)\.env($|\.)|\.(jks|p12|keystore|pem|key)$|keystore\.properties$|local\.properties$' || true)
+          if [ -n "$bad" ]; then echo "::error::file da non pubblicare nel repository:"; echo "$bad"; exit 1; fi
+          if git grep -nIE 'ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|gh[osu]_[A-Za-z0-9]{30,}|sk-ant-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY' -- . ':!.github/workflows/build.yml'; then
+            echo "::error::possibile segreto nel codice"; exit 1
+          fi
+          echo "Nessun segreto trovato"
+
+      # Ogni testo dell'interfaccia deve avere la traduzione in tutte le lingue.
+      - name: Controllo traduzioni
+        run: python3 scripts/i18n.py check
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Configura la firma
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/release.p12
+            printf 'storeFile=release.p12\nstorePassword=%s\nkeyAlias=sms\nkeyPassword=%s\n' \
+              "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/keystore.properties
+            echo "APK firmato con la chiave fissa del progetto"
+          else
+            echo "::warning::Segreti KEYSTORE_B64/KEYSTORE_PASSWORD assenti: firma con chiave di debug temporanea"
+          fi
+
+      - name: Compila APK
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}"
+          echo "NDK: $ANDROID_NDK_HOME"
+          (cd android && gradle assembleRelease)
+
+      # Sicurezza: regole di Android Lint dedicate alla sicurezza (la build si ferma se ne trova).
+      - name: Android Lint (sicurezza)
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}"
+          (cd android && gradle lintRelease)
+
+      # Stabilità: tutte le regole di Android Lint, solo come rapporto (non ferma la build).
+      - name: Android Lint (tutte le regole, rapporto)
+        continue-on-error: true
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}"
+          (cd android && gradle lintRelease -PlintCompleto)
+          f=android/app/build/reports/lint-completo.txt
+          if [ -f "$f" ]; then grep -E "^[^ ].*: (Error|Warning)" "$f" | sed -E 's/.*\[([A-Za-z0-9]+)\]$/\1/' | sort | uniq -c | sort -rn || true; echo; grep -E -A4 "^[^ ].*: (Error|Warning)" "$f" | head -300; tail -1 "$f"; fi
+
+      # Sicurezza: niente Internet, solo permessi previsti, nessun componente esposto senza protezione.
+      - name: Controllo del manifest dell'APK
+        run: ./scripts/check_apk.sh android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Verifica la firma dell'APK
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk \
+            | grep -E "certificate DN|SHA-256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sms-privato
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build.gradle.kts
+
+      - name: Rimuovi i file di firma
+        if: always()
+        run: rm -f android/keystore.properties android/release.p12
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sms-privato
+          path: artifact
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: notes
+      - name: Pubblica nella pagina Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd artifact
+          VERSION=$(grep -m1 versionName android/app/build.gradle.kts | cut -d'"' -f2)
+          TAG="v${VERSION}-build${GITHUB_RUN_NUMBER}"
+          mkdir -p release
+          cp android/app/build/outputs/apk/release/app-release.apk "release/SmsPrivato-${VERSION}.apk"
+          (cd release && sha256sum * > SHA256SUMS.txt)
+          NOTES="APK per telefoni Android 10+ (arm64)."
+          if [ -f "../src/notes/${VERSION}.md" ]; then NOTES="$(cat "../src/notes/${VERSION}.md")"$'\n\n'"$NOTES"; fi
+          gh release create "$TAG" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "SMS Privato ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+            --notes "$NOTES" \
+            --prerelease

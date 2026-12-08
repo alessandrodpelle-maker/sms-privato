@@ -1,0 +1,161 @@
+package org.smsprivato
+
+import android.app.Activity
+import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Bundle
+import android.view.View
+import android.view.WindowInsetsController
+
+/** Colori dell'unico tema, moderno: sfondo grigio chiaro o nero, schede arrotondate. */
+class Palette(val dark: Boolean, accent: Int = if (dark) 0xFF5B9BFF.toInt() else 0xFF2F6FED.toInt()) {
+    val bg = if (dark) 0xFF000000.toInt() else 0xFFF3F3F6.toInt()
+    /** Schede e barra di ricerca. */
+    val card = if (dark) 0xFF1A1A1C.toInt() else Color.WHITE
+    val surface = card
+    val text = if (dark) 0xFFF2F2F2.toInt() else 0xFF111111.toInt()
+    val textSecondary = if (dark) 0xFF8E8E93.toInt() else 0xFF7A7A80.toInt()
+    /** Colore d'accento (scelto in Aspetto, già corretto per la leggibilità). */
+    val primary = accent
+    val onPrimary = if (accent == 0xFF5B9BFF.toInt() || accent == 0xFF2F6FED.toInt()) Color.WHITE else Accent.onColor(accent)
+    val divider = if (dark) 0xFF2C2C2E.toInt() else 0xFFE5E5EA.toInt()
+    val green = 0xFF23A55A.toInt()
+    val red = 0xFFD93025.toInt()
+    val missed = if (dark) 0xFFFF6B6B.toInt() else 0xFFD93025.toInt()
+    val ripple = if (dark) 0x33FFFFFF else 0x1F000000
+}
+
+fun Context.isDarkTheme(): Boolean = when (Prefs(this).theme) {
+    1 -> false
+    2 -> true
+    else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+}
+
+/** Base comune: tema chiaro/scuro scelto dall'utente e barre di sistema intonate. */
+open class BaseActivity : Activity() {
+    lateinit var pal: Palette
+
+    /** false per la schermata di chiamata: le chiamate non si bloccano mai. */
+    open val lockable = true
+
+    /** Tema e colore d'accento con cui la schermata è stata costruita. */
+    private var createdLook = ""
+
+    private fun look() = "${Prefs(this).theme}/${Prefs(this).accent}/${isDarkTheme()}"
+
+    override fun onResume() {
+        super.onResume()
+        // tema o colore d'accento cambiati nelle impostazioni: la schermata si ricostruisce
+        if (createdLook.isNotEmpty() && createdLook != look()) { recreate(); return }
+        // screenshot e anteprima nelle app recenti: bloccati solo se l'utente lo sceglie
+        if (Prefs(this).blockScreenshots) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (lockable && AppLock.needsUnlock(this)) AppLock.showOverlay(this) else AppLock.hideOverlay(this)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val dark = isDarkTheme()
+        setTheme(
+            if (dark) android.R.style.Theme_DeviceDefault_NoActionBar
+            else android.R.style.Theme_DeviceDefault_Light_NoActionBar
+        )
+        pal = Palette(dark, Accent.primary(this, dark))
+        createdLook = look()
+        I18n.ensure(this)
+        super.onCreate(savedInstanceState)
+        if (!Anim.full) noTransition()
+        window.setBackgroundDrawable(ColorDrawable(pal.bg))
+    }
+
+    override fun finish() {
+        super.finish()
+        if (!Anim.full) noTransition()
+    }
+
+    /** Niente animazione di apertura/chiusura della schermata. */
+    private fun noTransition() {
+        @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+    }
+
+    /** Colore e contrasto delle barre di sistema: va fatto quando la finestra ha già la sua vista. */
+    open fun styleSystemBars(color: Int, darkBars: Boolean) {
+        runCatching {
+            @Suppress("DEPRECATION")
+            window.statusBarColor = color
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = color
+            val decor = window.decorView
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                decor.windowInsetsController?.setSystemBarsAppearance(if (darkBars) 0 else light, light)
+            } else {
+                @Suppress("DEPRECATION")
+                decor.systemUiVisibility = if (darkBars) 0
+                else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            }
+        }
+    }
+
+    /** Il contenuto evita barra di stato, barra di navigazione e tastiera (anche con l'edge-to-edge di Android 15). */
+    override fun setContentView(view: View) {
+        super.setContentView(view)
+        view.setOnApplyWindowInsetsListener { v, insets ->
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val i = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime())
+                v.setPadding(i.left, i.top, i.right, i.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
+            insets
+        }
+        view.requestApplyInsets()
+        styleSystemBars(pal.bg, pal.dark)
+    }
+}
+
+fun roundRect(color: Int, radius: Float) = GradientDrawable().apply {
+    shape = GradientDrawable.RECTANGLE
+    cornerRadius = radius
+    setColor(color)
+}
+
+fun oval(color: Int) = GradientDrawable().apply {
+    shape = GradientDrawable.OVAL
+    setColor(color)
+}
+
+/**
+ * Livello delle animazioni scelto dall'utente: 0 complete, 1 limitate, 2 disattivate.
+ * Limitate e disattivate: niente ripple né transizioni tra schermate, solo
+ * un'evidenziazione istantanea alla pressione (nessun lavoro di animazione).
+ */
+object Anim {
+    @Volatile var level = 1
+    val full get() = level == 0
+    /** Durata di un'animazione utile: accorciata se limitate, 0 se disattivate. */
+    fun duration(ms: Long): Long = when (level) { 0 -> ms; 1 -> ms / 2; else -> 0L }
+}
+
+/** Sfondo con effetto ripple; `content` null = solo ripple su sfondo trasparente. */
+fun ripple(rippleColor: Int, content: Drawable?, mask: Drawable? = null): Drawable {
+    if (Anim.full) return RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask ?: content ?: ColorDrawable(Color.WHITE))
+    // evidenziazione statica, con la stessa forma della maschera (tonda per i pulsanti tondi)
+    val shape = (mask ?: content)?.constantState?.newDrawable()?.mutate()
+    val pressed: Drawable = when (shape) {
+        is GradientDrawable -> shape.apply { setColor(rippleColor) }
+        else -> ColorDrawable(rippleColor)
+    }
+    val pressedLayer = if (content != null) android.graphics.drawable.LayerDrawable(arrayOf(content.constantState?.newDrawable()?.mutate() ?: content, pressed)) else pressed
+    return android.graphics.drawable.StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_pressed), pressedLayer)
+        addState(intArrayOf(), content ?: ColorDrawable(Color.TRANSPARENT))
+    }
+}

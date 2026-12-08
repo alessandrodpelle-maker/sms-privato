@@ -1,0 +1,297 @@
+# Deutsch (experimentell). id<TAB>Text, siehe it.txt
+1	Blau
+2	Hellblau
+3	Petrol
+4	Grün
+5	Limette
+6	Bernstein
+7	Orange
+8	Rot
+9	Rosa
+10	Violett
+11	SMS Privato
+12	PIN eingeben
+13	Mit Fingerabdruck, Gesicht oder Telefon-PIN entsperren
+14	Entsperren
+15	Falsche PIN. 30 Sekunden warten
+16	Falsche PIN
+17	Nach rechts wischen zum Öffnen
+18	Wischen zum Öffnen
+19	SMS Privato öffnen
+20	Notruf (112)
+21	Anruf fehlgeschlagen: wähle 112 über den Sperrbildschirm des Telefons
+22	Zurück
+23	Anrufen
+24	Weitere Optionen
+25	Nachricht schreiben
+26	Senden
+27	Zum Senden von SMS muss SMS Privato die Standard-SMS-App sein.
+28	Festlegen
+29	Abbrechen
+30	Nachricht nicht gesendet. Erneut versuchen?
+31	Wiederholen
+32	{0} SMS · {1}
+33	SIM wählen
+34	Senden mit
+35	Zu Kontakten hinzufügen
+36	Nummer kopieren
+37	In Spam verschieben
+38	Nummer blockieren
+39	Nummer blockiert: Du erhältst keine Nachrichten und Anrufe mehr von ihr
+40	Unterhaltung löschen
+41	Text kopieren
+42	Code {0} kopieren
+43	Weiterleiten
+44	Details
+45	Löschen
+46	Diese Nachricht löschen?
+47	SIM: {0}
+48	Status: {0}
+49	An: {0}
+50	Von: {0}
+51	SMS-Teile: {0}
+52	Schließen
+53	Kopiert
+54	Wird gesendet…
+55	Nicht gesendet · zum Wiederholen tippen
+56	Zugestellt
+57	Zustellung fehlgeschlagen
+58	Die App wurde wegen eines Fehlers beendet
+59	Kopieren
+60	SMS Privato muss die Standard-SMS-App sein
+61	Keine SMS zum Importieren
+62	SMS des Telefons importieren
+63	Auf dem Telefon sind {0} SMS der vorherigen App gespeichert, lesbar für jede App mit SMS-Berechtigung. In das verschlüsselte Archiv von SMS Privato übernehmen?
+64	Importieren und vom Telefon löschen
+65	Importieren und Kopie behalten
+66	Nicht jetzt
+67	Import läuft…
+68	Das verschlüsselte Archiv konnte nicht geöffnet werden: {0}
+69	Import abgebrochen: {0} Nachrichten importiert, nichts vom Telefon gelöscht
+70	{0} Nachrichten importiert, {1} vom Telefon gelöscht
+71	{0} Nachrichten importiert
+72	OK
+73	Nachrichten
+74	Neue Nachricht
+75	Keine Ergebnisse
+76	Keine ungelesenen Nachrichten
+77	Keine Nachrichten im Spam.\nHier landen die vom Filter gestoppten Nachrichten.
+78	Keine Unterhaltungen.\nTippe auf den Stift, um eine Nachricht zu schreiben.
+79	Als gelesen markieren
+80	Kein Spam
+81	In Nachrichten suchen
+82	Alle als gelesen markieren
+83	Einstellungen
+84	Unterhaltungen
+85	Ungelesen
+86	Spam
+87	Um SMS zu empfangen und zu senden, lege SMS Privato als Standard-SMS-App fest.
+88	Nicht gesendet: 
+89	Entwurf: 
+90	Du: 
+91	Die ganze Unterhaltung löschen? Das kann nicht rückgängig gemacht werden.
+92	Name oder Nummer
+93	Senden an {0}
+94	Nicht gesendete Nachrichten
+95	Hinweise der App
+96	Du
+97	{0} neue Nachrichten
+98	Annehmen
+99	{0} kopieren
+100	Nachricht nicht gesendet
+101	An {0}. Zum Wiederholen tippen
+102	Zum Wiederholen tippen
+103	MMS empfangen
+104	Diese Version kann MMS (Fotos und Gruppennachrichten) noch nicht öffnen. Sie kommen mit einem Update.
+105	Nachricht nicht gespeichert
+106	Das verschlüsselte Archiv konnte nicht geöffnet werden. Öffne die App für Details.
+107	Code
+108	Code kopiert
+109	# Ein Muster pro Zeile. * = beliebige Fortsetzung, ? = eine Ziffer\n+39899*   # Mehrwertnummern\n+39895*\n+39892*\n+39893*\n+39894*\n
+110	Standard
+111	Systemfarbe
+112	Eigene ({0})
+113	Akzentfarbe
+114	Anpassen
+115	Vorschau
+116	Für bessere Lesbarkeit angepasst: {0}
+117	Farbton
+118	Sättigung
+119	Helligkeit
+120	Übernehmen
+121	Speichern
+122	Darstellung
+123	Benachrichtigungen
+124	Sicherheit und Datenschutz
+125	Blockierte Nummern
+126	Spamfilter
+127	Info
+128	Verschlüsseltes Backup
+129	Systemdesign
+130	helles Design
+131	dunkles Design
+132	volle Animationen
+133	reduzierte Animationen
+134	Animationen aus
+135	Zustellberichte aktiv
+136	Ohne Zustellberichte
+137	für immer aufbewahrt
+138	Aus
+139	Mit Textvorschau
+140	Ohne Textvorschau
+141	Spam:
+142	an
+143	aus
+144	 · App-Sperre:
+145	Nachrichten und Einstellungen exportieren oder importieren
+146	Version {0} · Lizenzen
+147	Design und Animationen
+148	Design
+149	Systemstandard
+150	Hell
+151	Dunkel
+152	Animationen
+153	Voll
+154	Reduziert (reaktionsschneller)
+155	Aus (maximale Reaktion)
+156	Textgröße
+157	Klein
+158	Normal
+159	Groß
+160	Sprache
+161	Automatisch (Telefonsprache)
+162	App-Sprache
+163	Experimentelle Übersetzung: Fehler bitte unter Info › Fehler melden melden.
+164	Kontakte
+165	Namensformat
+166	Vorname zuerst
+167	Nachname zuerst
+168	1 Tag
+169	1 Woche
+170	1 Monat
+171	1 Jahr
+172	{0} Tage
+173	Senden
+174	Zustellberichte
+175	Bittet das Netz um Bestätigung, wenn die Nachricht ankommt. Manche Anbieter berechnen dafür Gebühren
+176	Mit der Eingabetaste senden
+177	Die Eingabetaste der Tastatur sendet die Nachricht statt einer neuen Zeile
+178	Jedes Mal fragen
+179	Nutzungsland
+180	Aufbewahrung
+181	Je weniger Nachrichten du aufbewahrst, desto weniger persönliche Daten bleiben auf dem Telefon.
+182	Für immer
+183	3 Monate
+184	Nachrichten löschen, die älter sind als
+185	Nachrichten, die älter als {0} sind, werden jetzt und dann täglich gelöscht. Fortfahren?
+186	Übernimmt die Nachrichten der vorherigen App ins verschlüsselte Archiv
+187	Benachrichtigungen für Nachrichten
+188	Textvorschau
+189	Den Nachrichtentext in der Benachrichtigung anzeigen
+190	Diskrete Benachrichtigungen auf dem Sperrbildschirm
+191	Bei gesperrtem Telefon nur „Neue Nachricht“, ohne Absender und Text
+192	Ton und Vibration
+193	Systemeinstellungen für Nachrichten-Benachrichtigungen
+194	Unerwünschte Nachrichten
+195	Aktiv
+196	Deaktiviert
+197	Verfügbar, wenn SMS Privato die Standard-SMS-App ist
+198	1 Nummer
+199	{0} Nummern
+200	Archiv
+201	Nachrichten werden nur in einem verschlüsselten Archiv (XChaCha20-Poly1305) in der App gespeichert. Der Schlüssel wird vom Sicherheitschip des Telefons geschützt: Keine andere App kann sie lesen, auch nicht mit SMS-Berechtigung.
+202	App-Sperre
+203	Bildschirm und Tastatur
+204	Screenshots blockieren
+205	Keine Screenshots oder Bildschirmaufnahmen in der App, Vorschau in den letzten Apps ausgeblendet
+206	Inkognito-Tastatur
+207	Bittet die Tastatur, die Wörter in deinen Nachrichten nicht zu lernen
+208	Um blockierte Nummern zu verwalten, muss SMS Privato die Standard-SMS-App sein.
+209	Von diesen Nummern erhältst du keine Nachrichten und Anrufe. Die Liste ist die des Systems, geteilt mit der Telefon-App.
+210	Nummer hinzufügen
+211	Telefonnummer
+212	Tippen zum Freigeben
+213	{0} freigeben?
+214	Der Filter arbeitet nur auf dem Telefon: Keine Nummer und kein Text wird an externe Dienste gesendet. Gestoppte Nachrichten landen ohne Benachrichtigung im Tab Spam.
+215	Spam-Nachrichten filtern
+216	Regeln
+217	Kontakte nie filtern
+218	Nummern aus deinen Kontakten kommen immer durch, auch ausländische oder gelistete
+219	Callcenter
+220	Nummern, die mit 0843 (Umfragen) oder 0844 (Telemarketing) beginnen
+221	Absender nicht in Kontakten
+222	Nur deine Kontakte erscheinen bei den Unterhaltungen. Absender mit Namen (Banken, Kuriere) kommen immer durch
+223	Ausländische Nummern
+224	Nummern mit einer anderen Vorwahl als +{0}
+225	Listen
+226	Persönliche Liste
+227	{0} Muster · z. B. stoppt +39899* Mehrwertnummern
+228	Spamliste (eine pro Zeile)
+229	Ausnahmen
+230	{0} Nummern immer erlaubt
+231	Immer erlaubt (eine pro Zeile)
+232	Automatisch (von SIM): {0}
+233	Automatisch (von SIM)
+234	Fragt beim Öffnen nach dem Entsperren. Benachrichtigungen kommen trotzdem an, und vom Sperrbildschirm kannst du 112 anrufen.
+235	Entsperrmethode
+236	Keine
+237	Fingerabdruck, Gesicht oder Telefon-PIN
+238	App-PIN
+239	Wischen (gegen versehentliches Öffnen)
+240	Richte zuerst eine Bildschirmsperre am Telefon ein
+241	Bestätigen
+242	PIN ändern
+243	Sofort
+244	15 Sekunden
+245	30 Sekunden
+246	1 Minute
+247	5 Minuten
+248	Erneut sperren nach
+249	Neue PIN (mindestens 4 Ziffern)
+250	PIN wiederholen
+251	Die PIN muss mindestens 4 Ziffern haben
+252	Die beiden PINs stimmen nicht überein
+253	Die Datei ist durch ein Passwort deiner Wahl geschützt: Ohne kann niemand sie lesen. Die App sendet sie nirgendwohin, du entscheidest, wo sie gespeichert wird. Sie dient auch zum Wechsel auf ein neues Telefon.
+254	Backup exportieren
+255	Nachrichten, Einstellungen und blockierte Nummern in einer verschlüsselten Datei
+256	Backup importieren
+257	Nachrichten werden mit den vorhandenen zusammengeführt, ohne Duplikate
+258	Keine App zur Dateiauswahl
+259	Passwort (mindestens {0} Zeichen)
+260	Passwort wiederholen
+261	Speicherort wählen
+262	Das Passwort muss mindestens {0} Zeichen haben
+263	Die beiden Passwörter stimmen nicht überein
+264	Export läuft…
+265	Backup gespeichert: {0} Nachrichten.
+266	Export fehlgeschlagen: {0}
+267	Backup-Passwort
+268	Öffnen
+269	Backup wird gelesen…
+270	Falsches Passwort oder beschädigte Datei
+271	Import fehlgeschlagen: {0}
+272	Auch Einstellungen und blockierte Nummern importieren ({0})
+273	Inhalt des Backups
+274	{0} Nachrichten. Bereits vorhandene werden nicht dupliziert.
+275	Importieren
+276	Version
+277	{0} (Build {1})
+278	Projekt
+279	Quellcode und Versionen · öffnet sich im Browser
+280	Fehler melden
+281	Öffnet im Browser ein vorausgefülltes Formular mit Version und Telefon. Ohne deine Bestätigung wird nichts gesendet
+282	**Was ist passiert**\n\n\n**Was hast du erwartet**\n\n\n**Wie man es reproduziert**\n1. \n\n---\nApp: {0} (Build {1})\nAndroid: {2} (API {3})\nTelefon: {4} {5}\n
+283	Lizenzen und Datenschutz
+284	Lizenz
+285	GNU GPL v3 oder neuer. Freie Software, ohne jede Garantie.
+286	Datenschutz
+287	Keine Internet-Berechtigung, keine Telemetrie, keine Google-Dienste. Nachrichten bleiben verschlüsselt nur auf dem Telefon.
+288	Komponenten
+289	Logik in Rust (sms_core): verschlüsseltes Archiv, Suche, Spamfilter, SMS-Zähler. Oberfläche von Dialer Privato übernommen.
+290	Wischen zum Annehmen
+291	Nach rechts wischen zum Annehmen
+292	Nach oben wischen zum Annehmen
+293	Nach links wischen zum Ablehnen
+294	Nach unten wischen zum Ablehnen
+295	Ablehnen
+296	Keine App für diese Aktion verfügbar

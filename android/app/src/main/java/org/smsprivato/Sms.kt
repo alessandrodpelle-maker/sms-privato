@@ -1,0 +1,201 @@
+package org.smsprivato
+
+import android.app.Activity
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.IBinder
+import android.provider.Telephony
+import android.telephony.SmsManager
+import android.telephony.SmsMessage
+import android.telephony.SubscriptionManager
+import android.util.Log
+
+private const val TAG = "SmsPrivato"
+
+/**
+ * SMS in arrivo (solo per l'app SMS predefinita). I numeri bloccati nel telefono li scarta già
+ * Android prima di arrivare qui; il filtro spam decide se il messaggio va nello Spam, senza notifica.
+ */
+class SmsReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action != Telephony.Sms.Intents.SMS_DELIVER_ACTION) return
+        val parts = runCatching { Telephony.Sms.Intents.getMessagesFromIntent(intent) }.getOrNull()?.filterNotNull()
+        if (parts.isNullOrEmpty()) return
+        val address = parts[0].displayOriginatingAddress ?: parts[0].originatingAddress ?: ""
+        val body = parts.joinToString("") { it.displayMessageBody ?: it.messageBody ?: "" }
+        val subId = intent.getIntExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, -1)
+        val pending = goAsync()
+        Thread({
+            try {
+                Incoming.handle(ctx.applicationContext, address, body, System.currentTimeMillis(), subId)
+            } catch (e: Exception) {
+                Log.e(TAG, "messaggio in arrivo non salvato", e)
+            } finally {
+                pending.finish()
+            }
+        }, "sms-in").start()
+    }
+}
+
+object Incoming {
+    fun handle(ctx: Context, address: String, body: String, date: Long, subId: Int) {
+        val spam = isSpam(ctx, address)
+        var id = -1L
+        MsgStore.submit(ctx) {
+            id = MsgStore.insert(ctx, address, body, date, if (spam) Folder.SPAM else Folder.INBOX, false, subId, Status.NONE)
+        }
+        if (id < 0) {
+            // archivio non disponibile: almeno si avvisa, senza perdere il testo in silenzio
+            Notifier.storeError(ctx)
+            return
+        }
+        if (!spam) Notifier.showThread(ctx, NativeCore.threadKey(address, Country.code(ctx)))
+    }
+
+    /** Regole del filtro spam (in Rust). I contatti passano sempre se l'opzione è attiva. */
+    fun isSpam(ctx: Context, address: String): Boolean {
+        val p = Prefs(ctx)
+        if (!p.spamEnabled) return false
+        val known = Contacts.inContacts(ctx, address)
+        if (known && p.neverBlockContacts) return false
+        return NativeCore.spamVerdict(
+            address, known, p.blockUnknown, p.blockForeign, p.blockTelemarketing,
+            Country.code(ctx), p.spamList, p.spamAllow,
+        ) != 0
+    }
+}
+
+/**
+ * MMS in arrivo: richiesto dal ruolo di app SMS. Foto e messaggi di gruppo arriveranno in una
+ * versione successiva; per ora si avvisa, così un MMS non va perso senza saperlo.
+ */
+class MmsReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action != Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION) return
+        Notifier.mmsUnsupported(ctx)
+    }
+}
+
+/** "Rispondi con un messaggio" dalla chiamata in arrivo (telefono o Dialer Privato). */
+class RespondService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val number = intent?.data?.schemeSpecificPart?.substringBefore('?')
+        val text = intent?.getStringExtra(Intent.EXTRA_TEXT)
+        if (intent?.action == "android.intent.action.RESPOND_VIA_MESSAGE" && !number.isNullOrBlank() && !text.isNullOrBlank()) {
+            Thread({
+                runCatching { SmsSender.send(applicationContext, number, text, -1) }
+                stopSelf(startId)
+            }, "sms-respond").start()
+        } else stopSelf(startId)
+        return START_NOT_STICKY
+    }
+}
+
+/** Invio: il messaggio si salva subito ("In invio") e si aggiorna con l'esito della rete. */
+object SmsSender {
+    const val ACTION_SENT = "org.smsprivato.SENT"
+    const val ACTION_DELIVERED = "org.smsprivato.DELIVERED"
+
+    /** Da chiamare fuori dal thread principale. Restituisce l'id del messaggio o -1. */
+    fun send(ctx: Context, address: String, body: String, subId: Int): Long {
+        var id = -1L
+        MsgStore.submit(ctx) {
+            id = MsgStore.insert(ctx, address, body, System.currentTimeMillis(), Folder.OUTBOX, true, subId, Status.PENDING)
+        }
+        if (id < 0) return -1
+        transmit(ctx, id, address, body, subId)
+        return id
+    }
+
+    /** Nuovo tentativo per un messaggio non inviato. */
+    fun retry(ctx: Context, m: Msg) {
+        MsgStore.submit(ctx) { NativeCore.storeSetStatus(m.id, Folder.OUTBOX, Status.PENDING) }
+        transmit(ctx, m.id, m.address, m.body, m.subId)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun manager(ctx: Context, subId: Int): SmsManager {
+        val sub = if (subId >= 0) subId else SubscriptionManager.getDefaultSmsSubscriptionId()
+        return if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val base = ctx.getSystemService(SmsManager::class.java)
+            if (sub >= 0) base.createForSubscriptionId(sub) else base
+        } else {
+            if (sub >= 0) SmsManager.getSmsManagerForSubscriptionId(sub) else SmsManager.getDefault()
+        }
+    }
+
+    private fun transmit(ctx: Context, id: Long, address: String, body: String, subId: Int) {
+        try {
+            val sm = manager(ctx, subId)
+            val parts = sm.divideMessage(body)
+            val reports = Prefs(ctx).deliveryReports
+            val sent = ArrayList<PendingIntent>(parts.size)
+            val delivered = if (reports) ArrayList<PendingIntent>(parts.size) else null
+            parts.indices.forEach { i ->
+                sent += pending(ctx, ACTION_SENT, id, i, parts.size)
+                delivered?.add(pending(ctx, ACTION_DELIVERED, id, i, parts.size))
+            }
+            if (parts.size <= 1) sm.sendTextMessage(address, null, body, sent.firstOrNull(), delivered?.firstOrNull())
+            else sm.sendMultipartTextMessage(address, null, parts, sent, delivered)
+        } catch (e: Exception) {
+            Log.e(TAG, "invio non riuscito", e)
+            MsgStore.submit(ctx) { NativeCore.storeSetStatus(id, Folder.FAILED, Status.FAILED) }
+            Notifier.sendFailed(ctx, address)
+        }
+    }
+
+    private fun pending(ctx: Context, action: String, id: Long, part: Int, total: Int): PendingIntent {
+        val i = Intent(ctx, SentReceiver::class.java).setAction(action)
+            .putExtra("id", id).putExtra("part", part).putExtra("total", total)
+            // dati univoci: ogni parte ha il suo PendingIntent
+            .setData(android.net.Uri.parse("smsprivato://$action/$id/$part"))
+        return PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
+    }
+}
+
+/** Esito dell'invio e conferme di consegna (non esportato: lo chiama solo il sistema tramite i nostri PendingIntent). */
+class SentReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val id = intent.getLongExtra("id", -1)
+        if (id < 0) return
+        val part = intent.getIntExtra("part", 0)
+        val total = intent.getIntExtra("total", 1)
+        val ok = resultCode == Activity.RESULT_OK
+        val action = intent.action
+        val pdu = intent.getByteArrayExtra("pdu")
+        val format = intent.getStringExtra("format")
+        val pending = goAsync()
+        Thread({
+            try {
+                when (action) {
+                    SmsSender.ACTION_SENT -> {
+                        if (!ok) {
+                            MsgStore.submit(ctx) { NativeCore.storeSetStatus(id, Folder.FAILED, Status.FAILED) }
+                            Notifier.sendFailed(ctx, null)
+                        } else if (part == total - 1) {
+                            val status = if (Prefs(ctx).deliveryReports) Status.PENDING else Status.NONE
+                            MsgStore.submit(ctx) { NativeCore.storeSetStatus(id, Folder.SENT, status) }
+                        }
+                    }
+                    SmsSender.ACTION_DELIVERED -> if (part == total - 1) {
+                        val st = runCatching { SmsMessage.createFromPdu(pdu, format).status }.getOrDefault(0)
+                        // 0x00-0x1F consegnato, 0x20-0x3F in attesa, oltre: fallito (3GPP TS 23.040)
+                        val status = when {
+                            st < 0x20 -> Status.COMPLETE
+                            st < 0x40 -> Status.PENDING
+                            else -> Status.FAILED
+                        }
+                        MsgStore.submit(ctx) { NativeCore.storeSetStatus(id, Folder.SENT, status) }
+                    }
+                }
+            } finally {
+                pending.finish()
+            }
+        }, "sms-status").start()
+    }
+}

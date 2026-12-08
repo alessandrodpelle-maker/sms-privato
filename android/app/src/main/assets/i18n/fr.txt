@@ -1,0 +1,297 @@
+# Français (expérimental). id<TAB>texte, voir it.txt
+1	Bleu
+2	Bleu clair
+3	Sarcelle
+4	Vert
+5	Citron vert
+6	Ambre
+7	Orange
+8	Rouge
+9	Rose
+10	Violet
+11	SMS Privato
+12	Saisissez le code PIN
+13	Déverrouiller avec l'empreinte, le visage ou le code du téléphone
+14	Déverrouiller
+15	Code PIN erroné. Attendez 30 secondes
+16	Code PIN erroné
+17	Balayez vers la droite pour ouvrir
+18	Balayez pour ouvrir
+19	Ouvrir SMS Privato
+20	Appel d'urgence (112)
+21	Échec de l'appel : composez le 112 depuis l'écran de verrouillage du téléphone
+22	Retour
+23	Appeler
+24	Plus d'options
+25	Écrire un message
+26	Envoyer
+27	Pour envoyer des SMS, SMS Privato doit être l'appli SMS par défaut.
+28	Définir
+29	Annuler
+30	Message non envoyé. Réessayer ?
+31	Réessayer
+32	{0} SMS · {1}
+33	Choisir la SIM
+34	Envoyer avec
+35	Ajouter aux contacts
+36	Copier le numéro
+37	Déplacer dans les spams
+38	Bloquer le numéro
+39	Numéro bloqué : vous ne recevrez plus ses messages ni ses appels
+40	Supprimer la conversation
+41	Copier le texte
+42	Copier le code {0}
+43	Transférer
+44	Détails
+45	Supprimer
+46	Supprimer ce message ?
+47	SIM : {0}
+48	État : {0}
+49	À : {0}
+50	De : {0}
+51	Parties SMS : {0}
+52	Fermer
+53	Copié
+54	Envoi…
+55	Non envoyé · touchez pour réessayer
+56	Distribué
+57	Échec de la distribution
+58	L'application s'est fermée à cause d'une erreur
+59	Copier
+60	SMS Privato doit être l'appli SMS par défaut
+61	Aucun SMS à importer
+62	Importer les SMS du téléphone
+63	Le téléphone contient {0} SMS enregistrés par l'appli précédente, lisibles par toute appli ayant l'autorisation SMS. Les placer dans l'archive chiffrée de SMS Privato ?
+64	Importer et supprimer du téléphone
+65	Importer et garder une copie
+66	Pas maintenant
+67	Importation…
+68	L'archive chiffrée n'a pas pu être ouverte : {0}
+69	Importation interrompue : {0} messages importés, rien supprimé du téléphone
+70	{0} messages importés, {1} supprimés du téléphone
+71	{0} messages importés
+72	OK
+73	Messages
+74	Nouveau message
+75	Aucun résultat
+76	Aucun message non lu
+77	Aucun message dans les spams.\nLes messages arrêtés par le filtre arrivent ici.
+78	Aucune conversation.\nTouchez le crayon pour écrire un message.
+79	Marquer comme lu
+80	Pas un spam
+81	Rechercher dans les messages
+82	Tout marquer comme lu
+83	Paramètres
+84	Conversations
+85	Non lus
+86	Spam
+87	Pour recevoir et envoyer des SMS, définissez SMS Privato comme appli SMS par défaut.
+88	Non envoyé : 
+89	Brouillon : 
+90	Vous : 
+91	Supprimer toute la conversation ? Action irréversible.
+92	Nom ou numéro
+93	Envoyer à {0}
+94	Messages non envoyés
+95	Avis de l'appli
+96	Vous
+97	{0} nouveaux messages
+98	Répondre
+99	Copier {0}
+100	Message non envoyé
+101	À {0}. Touchez pour réessayer
+102	Touchez pour réessayer
+103	MMS reçu
+104	Cette version ne peut pas encore ouvrir les MMS (photos et messages de groupe). Ils arriveront dans une mise à jour.
+105	Message non enregistré
+106	L'archive chiffrée n'a pas pu être ouverte. Ouvrez l'appli pour plus de détails.
+107	Code
+108	Code copié
+109	# Un motif par ligne. * = n'importe quelle suite, ? = un chiffre\n+39899*   # numéros surtaxés\n+39895*\n+39892*\n+39893*\n+39894*\n
+110	Par défaut
+111	Couleur du système
+112	Personnalisée ({0})
+113	Couleur d'accent
+114	Personnaliser
+115	Aperçu
+116	Ajustée pour rester lisible : {0}
+117	Teinte
+118	Saturation
+119	Luminosité
+120	Appliquer
+121	Enregistrer
+122	Apparence
+123	Notifications
+124	Sécurité et confidentialité
+125	Numéros bloqués
+126	Filtre anti-spam
+127	À propos
+128	Sauvegarde chiffrée
+129	thème du système
+130	thème clair
+131	thème sombre
+132	animations complètes
+133	animations réduites
+134	animations désactivées
+135	Accusés de réception activés
+136	Sans accusés de réception
+137	conservés pour toujours
+138	Désactivés
+139	Avec aperçu du texte
+140	Sans aperçu du texte
+141	Spam :
+142	activé
+143	désactivé
+144	 · Verrouillage :
+145	Exporter ou importer messages et paramètres
+146	Version {0} · licences
+147	Thème et animations
+148	Thème
+149	Thème du système
+150	Clair
+151	Sombre
+152	Animations
+153	Complètes
+154	Réduites (plus réactive)
+155	Désactivées (réactivité maximale)
+156	Taille du texte
+157	Petit
+158	Normale
+159	Grand
+160	Langue
+161	Automatique (langue du téléphone)
+162	Langue de l'application
+163	Traduction expérimentale : si vous trouvez des erreurs, signalez-les depuis À propos › Signaler un bug.
+164	Contacts
+165	Format du nom
+166	Prénom d'abord
+167	Nom d'abord
+168	1 jour
+169	1 semaine
+170	1 mois
+171	1 an
+172	{0} jours
+173	Envoi
+174	Accusés de réception
+175	Demande au réseau de signaler l'arrivée du message. Certains opérateurs les facturent
+176	Envoyer avec la touche Entrée
+177	La touche Entrée du clavier envoie le message au lieu d'aller à la ligne
+178	Toujours demander
+179	Pays d'utilisation
+180	Conservation
+181	Moins vous gardez de messages, moins il reste de données personnelles sur le téléphone.
+182	Pour toujours
+183	3 mois
+184	Supprimer les messages de plus de
+185	Les messages de plus de {0} seront supprimés maintenant puis chaque jour. Continuer ?
+186	Place les messages de l'appli précédente dans l'archive chiffrée
+187	Notifications des messages
+188	Aperçu du texte
+189	Afficher le texte du message dans la notification
+190	Notifications discrètes sur l'écran de verrouillage
+191	Téléphone verrouillé, seul « Nouveau message » s'affiche, sans expéditeur ni texte
+192	Son et vibration
+193	Paramètres système des notifications de messages
+194	Messages indésirables
+195	Activé
+196	Désactivé
+197	Disponible lorsque SMS Privato est l'appli SMS par défaut
+198	1 numéro
+199	{0} numéros
+200	Archive
+201	Les messages sont enregistrés uniquement dans une archive chiffrée (XChaCha20-Poly1305) dans l'appli. La clé est protégée par la puce de sécurité du téléphone : aucune autre appli ne peut les lire, même avec l'autorisation SMS.
+202	Verrouillage de l'app
+203	Écran et clavier
+204	Bloquer les captures d'écran
+205	Pas de captures ni d'enregistrements d'écran dans l'app, aperçu masqué dans les apps récentes
+206	Clavier incognito
+207	Demande au clavier de ne pas apprendre les mots que vous tapez dans les messages
+208	Pour gérer les numéros bloqués, SMS Privato doit être l'appli SMS par défaut.
+209	Vous ne recevrez ni messages ni appels de ces numéros. La liste est celle du système, partagée avec l'appli Téléphone.
+210	Ajouter un numéro
+211	Numéro de téléphone
+212	Touchez pour débloquer
+213	Débloquer {0} ?
+214	Le filtre fonctionne uniquement sur le téléphone : aucun numéro ni texte n'est envoyé à des services externes. Les messages arrêtés vont dans l'onglet Spam, sans notification.
+215	Filtrer les messages indésirables
+216	Règles
+217	Ne jamais filtrer les contacts
+218	Les numéros de vos contacts passent toujours, même étrangers ou listés
+219	Centres d'appels
+220	Numéros commençant par 0843 (sondages) ou 0844 (télémarketing)
+221	Expéditeurs hors contacts
+222	Seuls vos contacts arrivent dans les conversations. Les expéditeurs nommés (banques, livreurs) passent toujours
+223	Numéros étrangers
+224	Numéros avec un indicatif différent de +{0}
+225	Listes
+226	Liste personnelle
+227	{0} motifs · ex. +39899* arrête les numéros surtaxés
+228	Liste de spam (un par ligne)
+229	Exceptions
+230	{0} numéros toujours autorisés
+231	Toujours autorisés (un par ligne)
+232	Automatique (depuis la SIM) : {0}
+233	Automatique (depuis la SIM)
+234	Demande de déverrouiller l'appli à l'ouverture. Les notifications arrivent quand même, et depuis l'écran de verrouillage vous pouvez appeler le 112.
+235	Méthode de déverrouillage
+236	Aucune
+237	Empreinte, visage ou code du téléphone
+238	Code PIN de l'app
+239	Balayage (contre les ouvertures accidentelles)
+240	Définissez d'abord un verrouillage d'écran sur le téléphone
+241	Confirmer
+242	Changer le code PIN
+243	Immédiatement
+244	15 secondes
+245	30 secondes
+246	1 minute
+247	5 minutes
+248	Reverrouiller après
+249	Nouveau code PIN (au moins 4 chiffres)
+250	Répétez le code PIN
+251	Le code PIN doit comporter au moins 4 chiffres
+252	Les deux codes PIN ne correspondent pas
+253	Le fichier est protégé par un mot de passe de votre choix : sans lui, personne ne peut le lire. L'appli ne l'envoie nulle part, vous choisissez où l'enregistrer. Il sert aussi à passer à un nouveau téléphone.
+254	Exporter la sauvegarde
+255	Messages, paramètres et numéros bloqués dans un fichier chiffré
+256	Importer une sauvegarde
+257	Les messages sont fusionnés avec ceux existants, sans doublons
+258	Aucune application pour choisir des fichiers
+259	Mot de passe (au moins {0} caractères)
+260	Répéter le mot de passe
+261	Choisir où enregistrer
+262	Le mot de passe doit comporter au moins {0} caractères
+263	Les deux mots de passe ne correspondent pas
+264	Exportation…
+265	Sauvegarde enregistrée : {0} messages.
+266	Échec de l'exportation : {0}
+267	Mot de passe de la sauvegarde
+268	Ouvrir
+269	Lecture de la sauvegarde…
+270	Mot de passe erroné ou fichier endommagé
+271	Échec de l'importation : {0}
+272	Importer aussi les paramètres et les numéros bloqués ({0})
+273	Contenu de la sauvegarde
+274	{0} messages. Ceux déjà présents ne sont pas dupliqués.
+275	Importer
+276	Version
+277	{0} (build {1})
+278	Projet
+279	Code source et versions · s'ouvre dans le navigateur
+280	Signaler un bug
+281	Ouvre dans le navigateur un formulaire prérempli avec la version et le téléphone. Rien n'est envoyé sans votre confirmation
+282	**Ce qui s'est passé**\n\n\n**Ce que vous attendiez**\n\n\n**Comment le reproduire**\n1. \n\n---\nApp : {0} (build {1})\nAndroid : {2} (API {3})\nTéléphone : {4} {5}\n
+283	Licences et confidentialité
+284	Licence
+285	GNU GPL v3 ou ultérieure. Logiciel libre, sans aucune garantie.
+286	Confidentialité
+287	Aucune autorisation Internet, aucune télémétrie, aucun service Google. Les messages restent uniquement sur le téléphone, chiffrés.
+288	Composants
+289	Logique en Rust (sms_core) : archive chiffrée, recherche, filtre anti-spam, compteur SMS. Interface reprise de Dialer Privato.
+290	Balayez pour répondre
+291	Balayez vers la droite pour répondre
+292	Balayez vers le haut pour répondre
+293	Balayez vers la gauche pour refuser
+294	Balayez vers le bas pour refuser
+295	Refuser
+296	Aucune application disponible pour cette action

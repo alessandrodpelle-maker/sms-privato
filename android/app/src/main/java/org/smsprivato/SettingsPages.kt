@@ -1,0 +1,383 @@
+package org.smsprivato
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.telephony.SubscriptionManager
+import android.text.InputType
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.Toast
+
+// Pagine delle impostazioni. Stessi elementi e stesso aspetto del dialer.
+
+internal fun SettingsActivity.main() {
+    val theme = listOf(tr("tema di sistema"), tr("tema chiaro"), tr("tema scuro")).getOrElse(prefs.theme) { tr("tema di sistema") }
+    val anim = listOf(tr("animazioni complete"), tr("animazioni limitate"), tr("animazioni disattivate")).getOrElse(prefs.animations) { "" }
+    row(tr("Aspetto"), "${theme.replaceFirstChar { it.uppercase() }} · $anim", R.drawable.ic_palette) { open("display") }
+    row(
+        tr("Messaggi"),
+        (if (prefs.deliveryReports) tr("Conferme di consegna attive") else tr("Senza conferme di consegna")) +
+            " · " + (if (prefs.retentionDays > 0) retentionLabel(prefs.retentionDays) else tr("conservati per sempre")),
+        R.drawable.ic_message,
+    ) { open("messages") }
+    row(
+        tr("Notifiche"),
+        if (!prefs.notify) tr("Disattivate") else if (prefs.notifyPreview) tr("Con anteprima del testo") else tr("Senza anteprima del testo"),
+        R.drawable.ic_notifications,
+    ) { open("notifications") }
+    row(
+        tr("Sicurezza e privacy"),
+        tr("Spam: ") + (if (prefs.spamEnabled) tr("attivo") else tr("spento")) + tr(" · Blocco app: ") + (if (prefs.lockMode == AppLock.OFF) tr("spento") else tr("attivo")),
+        R.drawable.ic_shield,
+    ) { open("security") }
+    row(tr("Backup cifrato"), tr("Esporta o importa messaggi e impostazioni"), R.drawable.ic_backup) { open("backup") }
+    val v = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
+    row(tr("Informazioni"), tr("Versione {0} · licenze", v), R.drawable.ic_info) { open("about") }
+}
+
+internal fun SettingsActivity.display() {
+    header(tr("Tema e animazioni"))
+    choice(tr("Tema"), listOf(0 to tr("Predefinito di sistema"), 1 to tr("Chiaro"), 2 to tr("Scuro")), prefs.theme, iconRes = R.drawable.ic_brightness) {
+        prefs.theme = it; recreate()
+    }
+    choice(tr("Animazioni"), listOf(0 to tr("Complete"), 1 to tr("Limitate (più reattiva)"), 2 to tr("Disattivate (massima reattività)")), prefs.animations, iconRes = R.drawable.ic_animation) {
+        prefs.animations = it; recreate()
+    }
+    accentRow()
+    choice(tr("Dimensione del testo"), listOf(0 to tr("Piccolo"), 1 to tr("Normale"), 2 to tr("Grande")), prefs.textSize, iconRes = R.drawable.ic_font) { prefs.textSize = it }
+    header(tr("Lingua"))
+    val cur = prefs.language
+    val langs = listOf("" to tr("Automatica (lingua del telefono)")) + I18n.LANGS
+    choice(tr("Lingua dell'app"), langs, cur, iconRes = R.drawable.ic_translate) { code ->
+        if (code == cur) return@choice
+        prefs.language = code
+        I18n.ensure(this)
+        Notifier.createChannels(this)
+        startActivities(arrayOf(
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            Intent(this, SettingsActivity::class.java),
+            Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, "display"),
+        ))
+    }
+    if (I18n.experimental) note(tr("Traduzione sperimentale: se trovi errori, segnalali da Informazioni › Segnala un bug."))
+    header(tr("Contatti"))
+    choice(tr("Formato nome"), listOf(false to tr("Prima il nome"), true to tr("Prima il cognome")), prefs.nameLastFirst, iconRes = R.drawable.ic_badge) { prefs.nameLastFirst = it }
+}
+
+private fun retentionLabel(days: Int) = when (days) {
+    1 -> tr("1 giorno")
+    7 -> tr("1 settimana")
+    30 -> tr("1 mese")
+    365 -> tr("1 anno")
+    else -> tr("{0} giorni", days)
+}
+
+internal fun SettingsActivity.messages() {
+    header(tr("Invio"))
+    switchRow(
+        tr("Conferme di consegna"),
+        tr("Chiede alla rete di avvisare quando il messaggio arriva. Alcuni operatori le fanno pagare"),
+        { prefs.deliveryReports }, iconRes = R.drawable.ic_check_circle,
+    ) { prefs.deliveryReports = it }
+    switchRow(tr("Invio con il tasto Invio"), tr("Il tasto Invio della tastiera manda il messaggio invece di andare a capo"), { prefs.enterSends }, iconRes = R.drawable.ic_quickreply) { prefs.enterSends = it }
+    val subs = if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
+        runCatching { getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList.orEmpty() }.getOrDefault(emptyList()) else emptyList()
+    if (subs.size > 1) {
+        val opts = listOf(-1 to tr("Chiedi ogni volta")) + subs.map { it.subscriptionId to "SIM ${it.simSlotIndex + 1} · ${it.displayName}" }
+        choice(tr("Invia con"), opts, prefs.sendSubId, iconRes = R.drawable.ic_sim_card) { prefs.sendSubId = it }
+    }
+    row(tr("Paese di utilizzo"), countryLabel(), R.drawable.ic_globe) { pickCountry() }
+
+    header(tr("Conservazione"))
+    note(tr("Meno messaggi conservi, meno dati personali restano sul telefono."))
+    val opts = listOf(0 to tr("Per sempre"), 30 to tr("1 mese"), 90 to tr("3 mesi"), 365 to tr("1 anno"))
+    choice(tr("Elimina i messaggi più vecchi di"), opts, prefs.retentionDays, iconRes = R.drawable.ic_auto_delete) { d ->
+        if (d == 0 || d >= prefs.retentionDays && prefs.retentionDays != 0) { prefs.retentionDays = d; MsgStore.applyRetention(this); return@choice }
+        AlertDialog.Builder(this)
+            .setMessage(tr("I messaggi più vecchi di {0} verranno eliminati subito e poi ogni giorno. Continuare?", retentionLabel(d)))
+            .setPositiveButton(tr("Elimina")) { _, _ -> prefs.retentionDays = d; MsgStore.applyRetention(this); build() }
+            .setNegativeButton(tr("Annulla"), null).show()
+    }
+    row(tr("Importa gli SMS del telefono"), tr("Porta nell'archivio cifrato i messaggi della app precedente"), R.drawable.ic_file_download) {
+        ImportSms.offer(this, force = true)
+    }
+}
+
+internal fun SettingsActivity.notifications() {
+    switchRow(tr("Notifiche dei messaggi"), null, { prefs.notify }, iconRes = R.drawable.ic_notifications) { prefs.notify = it }
+    switchRow(tr("Anteprima del testo"), tr("Mostra il testo del messaggio nella notifica"), { prefs.notifyPreview }, prefs.notify, iconRes = R.drawable.ic_speaker_notes) { prefs.notifyPreview = it }
+    switchRow(
+        tr("Notifiche discrete sulla schermata di blocco"),
+        tr("A telefono bloccato si vede solo \"Nuovo messaggio\", senza mittente né testo"),
+        { prefs.discreetLock }, prefs.notify, iconRes = R.drawable.ic_lock_screen,
+    ) { prefs.discreetLock = it }
+    row(tr("Suono e vibrazione"), tr("Impostazioni di sistema per le notifiche dei messaggi"), R.drawable.ic_ringtone) {
+        launch(
+            Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, Notifier.CH_MESSAGES),
+        )
+    }
+}
+
+internal fun SettingsActivity.security() {
+    header(tr("Messaggi indesiderati"))
+    row(tr("Filtro spam"), if (prefs.spamEnabled) tr("Attivo") else tr("Disattivato"), R.drawable.ic_report) { open("spam") }
+    val blocked = if (Blocked.available(this)) Blocked.list(this).size else -1
+    row(
+        tr("Numeri bloccati"),
+        if (blocked < 0) tr("Disponibile quando SMS Privato è l'app SMS predefinita") else if (blocked == 1) tr("1 numero") else tr("{0} numeri", blocked),
+        R.drawable.ic_block,
+    ) { open("blocked") }
+
+    header(tr("Archivio"))
+    note(tr("I messaggi sono salvati solo in un archivio cifrato (XChaCha20-Poly1305) dentro l'app. La chiave è protetta dal chip di sicurezza del telefono: nessun'altra app può leggerli, nemmeno con il permesso SMS."))
+
+    header(tr("Blocco app"))
+    lock()
+
+    header(tr("Schermo e tastiera"))
+    switchRow(
+        tr("Blocca gli screenshot"),
+        tr("Niente screenshot o registrazioni dello schermo nell'app, e anteprima nascosta tra le app recenti"),
+        { prefs.blockScreenshots }, iconRes = R.drawable.ic_screenshot_block,
+    ) { prefs.blockScreenshots = it; recreate() }
+    switchRow(
+        tr("Tastiera in incognito"),
+        tr("Chiede alla tastiera di non imparare le parole che scrivi nei messaggi"),
+        { prefs.incognitoKeyboard }, iconRes = R.drawable.ic_visibility_off,
+    ) { prefs.incognitoKeyboard = it }
+}
+
+internal fun SettingsActivity.blocked() {
+    if (!Blocked.available(this)) {
+        note(tr("Per gestire i numeri bloccati SMS Privato deve essere l'app SMS predefinita."))
+        return
+    }
+    note(tr("Non riceverai messaggi né chiamate da questi numeri. L'elenco è quello di sistema, condiviso con l'app Telefono."))
+    row(tr("Aggiungi un numero"), null, R.drawable.ic_block) {
+        editText(tr("Blocca numero"), "", false, tr("Numero di telefono")) { if (it.isNotBlank()) Blocked.add(this, it.trim()) }
+    }
+    Blocked.list(this).forEach { e ->
+        row(e.number, tr("Tocca per sbloccare"), R.drawable.ic_phone_locked) {
+            AlertDialog.Builder(this).setMessage(tr("Sbloccare {0}?", e.number))
+                .setPositiveButton(tr("Sblocca")) { _, _ -> Blocked.remove(this, e.id); build() }
+                .setNegativeButton(tr("Annulla"), null).show()
+        }
+    }
+}
+
+internal fun SettingsActivity.spam() {
+    note(tr("Il filtro funziona solo sul telefono: nessun numero o testo viene inviato a servizi esterni. I messaggi fermati finiscono nella scheda Spam, senza notifica."))
+    switchRow(tr("Filtra i messaggi spam"), null, { prefs.spamEnabled }, iconRes = R.drawable.ic_report) { prefs.spamEnabled = it }
+    val on = prefs.spamEnabled
+    header(tr("Regole"))
+    switchRow(tr("Non filtrare mai i contatti"), tr("I numeri in rubrica passano sempre, anche se sono esteri o in elenco"), { prefs.neverBlockContacts }, on, iconRes = R.drawable.ic_verified_user) { prefs.neverBlockContacts = it }
+    switchRow(tr("Call center"), tr("Numeri che iniziano con 0843 (sondaggi) o 0844 (telemarketing)"), { prefs.blockTelemarketing }, on, iconRes = R.drawable.ic_report) { prefs.blockTelemarketing = it }
+    switchRow(tr("Mittenti non in rubrica"), tr("Solo i tuoi contatti arrivano tra le conversazioni. I mittenti con nome (banche, corrieri) passano sempre"), { prefs.blockUnknown }, on, iconRes = R.drawable.ic_person_off) { prefs.blockUnknown = it }
+    switchRow(tr("Numeri esteri"), tr("Numeri con prefisso diverso da +{0}", prefs.countryCode), { prefs.blockForeign }, on, iconRes = R.drawable.ic_public) { prefs.blockForeign = it }
+    header(tr("Elenchi"))
+    val listCount = prefs.spamList.lines().count { it.substringBefore('#').isNotBlank() }
+    row(tr("Elenco personale"), tr("{0} schemi · es. +39899* ferma i numeri a sovrapprezzo", listCount), iconRes = R.drawable.ic_rule) {
+        editText(tr("Elenco spam (uno per riga)"), prefs.spamList, true) { prefs.spamList = it }
+    }
+    val allowCount = prefs.spamAllow.lines().count { it.substringBefore('#').isNotBlank() }
+    row(tr("Eccezioni"), tr("{0} numeri sempre consentiti", allowCount), iconRes = R.drawable.ic_check_circle) {
+        editText(tr("Sempre consentiti (uno per riga)"), prefs.spamAllow, true) { prefs.spamAllow = it }
+    }
+}
+
+internal fun SettingsActivity.countryLabel(): String {
+    val iso = Country.currentIso(this)
+    val base = "${Country.name(iso)} (+${Country.codeOf(iso) ?: "?"})"
+    return if (prefs.country.isEmpty()) tr("Automatico (da SIM): {0}", base) else base
+}
+
+/** Paese di utilizzo: decide il prefisso di casa, come si raggruppano le conversazioni e i numeri "esteri". */
+internal fun SettingsActivity.pickCountry() {
+    val sim = Country.simIso(this)
+    val auto = tr("Automatico (da SIM)") + (sim?.let { ": ${Country.name(it)} (+${Country.codeOf(it)})" } ?: "")
+    val list = Country.all()
+    val labels = listOf(auto) + list.map { "${it.second} (+${it.third})" }
+    val idx = if (prefs.country.isEmpty()) 0 else list.indexOfFirst { it.first == prefs.country } + 1
+    AlertDialog.Builder(this).setTitle(tr("Paese di utilizzo"))
+        .setSingleChoiceItems(labels.toTypedArray(), idx.coerceAtLeast(0)) { d, i ->
+            prefs.country = if (i == 0) "" else list[i - 1].first
+            d.dismiss(); build()
+        }.setNegativeButton(tr("Annulla"), null).show()
+}
+
+internal fun SettingsActivity.lock() {
+    note(tr("Chiede di sbloccare l'app quando la apri. Le notifiche arrivano lo stesso, e dal blocco puoi chiamare il 112."))
+    choice(
+        tr("Metodo di sblocco"),
+        listOf(
+            AppLock.OFF to tr("Nessuno"),
+            AppLock.SYSTEM to tr("Impronta, volto o PIN del telefono"),
+            AppLock.PIN to tr("PIN dell'app"),
+            AppLock.SWIPE to tr("Scorrimento (contro le aperture accidentali)"),
+        ),
+        prefs.lockMode, iconRes = R.drawable.ic_lock,
+    ) { m ->
+        when (m) {
+            AppLock.PIN -> askNewPin { prefs.lockMode = AppLock.PIN; AppLock.markUnlocked(); build() }
+            AppLock.SYSTEM -> {
+                val km = getSystemService(android.app.KeyguardManager::class.java)
+                if (km?.isDeviceSecure != true) {
+                    Toast.makeText(this, tr("Imposta prima un blocco schermo nel telefono"), Toast.LENGTH_LONG).show()
+                } else Security.requireUnlock(this, tr("Conferma")) { prefs.lockMode = m; AppLock.markUnlocked(); build() }
+            }
+            else -> { prefs.lockMode = m; AppLock.markUnlocked() }
+        }
+    }
+    if (prefs.lockMode == AppLock.PIN) row(tr("Cambia PIN"), null, iconRes = R.drawable.ic_pin) { askNewPin { build() } }
+    val presets = listOf(0 to tr("Subito"), 15 to tr("15 secondi"), 30 to tr("30 secondi"), 60 to tr("1 minuto"), 300 to tr("5 minuti"))
+    choice(tr("Blocca di nuovo dopo"), presets, prefs.lockTimeoutSec, iconRes = R.drawable.ic_lock_clock) { prefs.lockTimeoutSec = it }
+}
+
+internal fun SettingsActivity.askNewPin(onSet: () -> Unit) {
+    fun field(h: String) = EditText(this).apply {
+        hint = h
+        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+    }
+    val a = field(tr("Nuovo PIN (almeno 4 cifre)"))
+    val b = field(tr("Ripeti il PIN"))
+    AlertDialog.Builder(this).setTitle(tr("PIN dell'app"))
+        .setView(vbox(a, b).apply { setPadding(dp(20), dp(8), dp(20), 0) })
+        .setPositiveButton(tr("Salva")) { _, _ ->
+            val p = a.text.toString()
+            when {
+                p.length < 4 -> Toast.makeText(this, tr("Il PIN deve avere almeno 4 cifre"), Toast.LENGTH_LONG).show()
+                p != b.text.toString() -> Toast.makeText(this, tr("I due PIN non coincidono"), Toast.LENGTH_LONG).show()
+                else -> { AppLock.setPin(this, p); onSet() }
+            }
+        }
+        .setNegativeButton(tr("Annulla"), null).show()
+}
+
+// ---------- backup ----------
+
+private const val MIN_PASSWORD = 8
+
+private object Pending {
+    var password: CharArray? = null
+    fun clear() { password?.fill('\u0000'); password = null }
+}
+
+private fun SettingsActivity.passwordField(hint: String) = EditText(this).apply {
+    this.hint = hint
+    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+    isSingleLine = true
+}
+
+internal fun SettingsActivity.backupPage() {
+    note(tr("Il file è protetto da una password scelta da te: senza, nessuno può leggerlo. L'app non lo invia da nessuna parte, decidi tu dove salvarlo. Serve anche per passare a un nuovo telefono."))
+    row(tr("Esporta backup"), tr("Messaggi, impostazioni e numeri bloccati in un file cifrato"), R.drawable.ic_file_upload) { exportDialog() }
+    row(tr("Importa backup"), tr("I messaggi si uniscono a quelli presenti, senza doppioni"), R.drawable.ic_file_download) {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        runCatching { @Suppress("DEPRECATION") startActivityForResult(i, SettingsActivity.REQ_BACKUP_OPEN) }
+            .onFailure { toast(tr("Nessuna app per scegliere i file")) }
+    }
+}
+
+private fun SettingsActivity.exportDialog() {
+    val pw = passwordField(tr("Password (almeno {0} caratteri)", MIN_PASSWORD))
+    val pw2 = passwordField(tr("Ripeti la password"))
+    AlertDialog.Builder(this).setTitle(tr("Esporta backup"))
+        .setView(vbox(pw, pw2).apply { setPadding(dp(20), dp(8), dp(20), 0) })
+        .setPositiveButton(tr("Scegli dove salvare")) { _, _ ->
+            val p = pw.text.toString()
+            when {
+                p.length < MIN_PASSWORD -> toast(tr("La password deve avere almeno {0} caratteri", MIN_PASSWORD))
+                p != pw2.text.toString() -> toast(tr("Le due password non coincidono"))
+                else -> {
+                    Pending.clear(); Pending.password = p.toCharArray()
+                    val name = "sms-privato-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()) + ".spbk"
+                    val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name)
+                    runCatching { @Suppress("DEPRECATION") startActivityForResult(i, SettingsActivity.REQ_BACKUP_SAVE) }
+                        .onFailure { Pending.clear(); toast(tr("Nessuna app per scegliere i file")) }
+                }
+            }
+        }
+        .setNegativeButton(tr("Annulla"), null).show()
+}
+
+internal fun SettingsActivity.backupResult(requestCode: Int, uri: Uri?) {
+    if (uri == null) { Pending.clear(); return }
+    if (requestCode == SettingsActivity.REQ_BACKUP_SAVE) {
+        val password = Pending.password ?: return
+        Pending.password = null
+        toast(tr("Esportazione in corso…"))
+        Thread {
+            val r = runCatching { Backup.export(applicationContext, uri, password) }
+            password.fill('\u0000')
+            runOnUiThread {
+                r.onSuccess { n -> AlertDialog.Builder(this).setMessage(tr("Backup salvato: {0} messaggi.", n)).setPositiveButton(tr("OK"), null).show() }
+                    .onFailure { toast(tr("Esportazione non riuscita: {0}", it.message)) }
+            }
+        }.start()
+        return
+    }
+    val pw = passwordField(tr("Password del backup"))
+    AlertDialog.Builder(this).setTitle(tr("Importa backup"))
+        .setView(vbox(pw).apply { setPadding(dp(20), dp(8), dp(20), 0) })
+        .setPositiveButton(tr("Apri")) { _, _ ->
+            val password = pw.text.toString().toCharArray()
+            toast(tr("Lettura del backup…"))
+            Thread {
+                val r = runCatching { Backup.read(applicationContext, uri, password) }
+                password.fill('\u0000')
+                runOnUiThread {
+                    r.onSuccess { confirmImport(it) }.onFailure {
+                        toast(if (it is Backup.WrongPassword) tr("Password errata o file danneggiato") else tr("Importazione non riuscita: {0}", it.message))
+                    }
+                }
+            }.start()
+        }
+        .setNegativeButton(tr("Annulla"), null).show()
+}
+
+private fun SettingsActivity.confirmImport(c: Backup.Content) {
+    val withPrefs = CheckBox(this).apply { text = tr("Importa anche impostazioni e numeri bloccati ({0})", c.blocked.size) }
+    AlertDialog.Builder(this).setTitle(tr("Contenuto del backup"))
+        .setMessage(tr("{0} messaggi. Quelli già presenti non vengono duplicati.", c.messageCount))
+        .setView(vbox(withPrefs).apply { setPadding(dp(20), dp(8), dp(20), 0) })
+        .setPositiveButton(tr("Importa")) { _, _ ->
+            val prefsToo = withPrefs.isChecked
+            Thread {
+                val n = runCatching { Backup.apply(applicationContext, c, prefsToo) }.getOrDefault(-1)
+                runOnUiThread {
+                    MsgStore.changed()
+                    if (n < 0) toast(tr("Importazione non riuscita: {0}", MsgStore.lastError ?: "?"))
+                    else AlertDialog.Builder(this).setMessage(tr("{0} messaggi importati", n)).setPositiveButton(tr("OK")) { _, _ -> recreate() }.show()
+                }
+            }.start()
+        }
+        .setNegativeButton(tr("Annulla")) { _, _ -> c.messages.fill(0) }
+        .show()
+}
+
+// ---------- informazioni ----------
+
+internal fun SettingsActivity.about() {
+    val v = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+    header(tr("SMS Privato"))
+    row(tr("Versione"), tr("{0} (build {1})", v?.versionName, v?.longVersionCode), R.drawable.ic_info, null)
+    row(tr("Progetto"), SettingsActivity.PROJECT_URL + "\n" + tr("Codice sorgente e versioni · si apre nel browser"), R.drawable.ic_link) {
+        launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://${SettingsActivity.PROJECT_URL}")))
+    }
+    row(tr("Segnala un bug"), tr("Apre nel browser un modulo già compilato con versione e telefono. Nulla viene inviato senza la tua conferma"), R.drawable.ic_bug) {
+        val body = tr("**Cosa è successo**\n\n\n**Cosa ti aspettavi**\n\n\n**Come riprodurlo**\n1. \n\n---\nApp: {0} (build {1})\nAndroid: {2} (API {3})\nTelefono: {4} {5}\n", v?.versionName, v?.longVersionCode, android.os.Build.VERSION.RELEASE, android.os.Build.VERSION.SDK_INT, android.os.Build.MANUFACTURER, android.os.Build.MODEL)
+        val uri = Uri.parse("https://${SettingsActivity.PROJECT_URL}/issues/new").buildUpon()
+            .appendQueryParameter("title", "Bug: ").appendQueryParameter("body", body).build()
+        launch(Intent(Intent.ACTION_VIEW, uri))
+    }
+    header(tr("Licenze e privacy"))
+    row(tr("Licenza"), tr("GNU GPL v3 o successiva. Software libero, senza alcuna garanzia."), R.drawable.ic_description, null)
+    row(tr("Privacy"), tr("Nessun permesso Internet, nessuna telemetria, nessun servizio Google. I messaggi restano solo sul telefono, cifrati."), R.drawable.ic_privacy, null)
+    row(tr("Componenti"), tr("Logica in Rust (sms_core): archivio cifrato, ricerca, filtro spam, conteggio SMS. Interfaccia ripresa da Dialer Privato."), R.drawable.ic_code, null)
+}

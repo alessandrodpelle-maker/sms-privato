@@ -1,0 +1,162 @@
+package org.smsprivato
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+
+/** Cartelle e stati, con gli stessi valori di `Telephony.Sms` (più SPAM, solo nostro). */
+object Folder {
+    const val INBOX = 1
+    const val SENT = 2
+    const val DRAFT = 3
+    const val OUTBOX = 4
+    const val FAILED = 5
+    const val QUEUED = 6
+    const val SPAM = 7
+}
+
+object Status {
+    const val NONE = -1
+    const val COMPLETE = 0
+    const val PENDING = 32
+    const val FAILED = 64
+}
+
+data class Msg(
+    val id: Long,
+    val thread: String,
+    val address: String,
+    val body: String,
+    val date: Long,
+    val folder: Int,
+    val read: Boolean,
+    val subId: Int,
+    val status: Int,
+) {
+    val outgoing get() = folder != Folder.INBOX && folder != Folder.SPAM
+}
+
+data class ThreadInfo(
+    val thread: String,
+    val address: String,
+    val snippet: String,
+    val date: Long,
+    val folder: Int,
+    val unread: Int,
+    val count: Int,
+)
+
+/**
+ * Archivio cifrato dei messaggi (in Rust, vedi rust/src/store.rs). Tutte le operazioni passano da un
+ * unico thread: nessuna lettura o scrittura sul thread principale e nessun accesso concorrente.
+ */
+object MsgStore {
+    private const val TAG = "SmsPrivato"
+    private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "msg-store") }
+    private val main = Handler(Looper.getMainLooper())
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+    @Volatile var lastError: String? = null
+        private set
+
+    /** Esegue [work] sul thread dell'archivio (aperto se serve) e passa il risultato a [done] sul thread principale. */
+    fun <T : Any> run(ctx: Context, work: () -> T, failed: (() -> Unit)? = null, done: ((T) -> Unit)? = null) {
+        val app = ctx.applicationContext
+        io.execute {
+            val r = runCatching { if (open(app)) work() else null }
+                .onFailure { Log.e(TAG, "archivio", it) }.getOrNull()
+            if (r != null) { if (done != null) main.post { done(r) } }
+            else if (failed != null) main.post { failed() }
+        }
+    }
+
+    /** Come [run], senza risultato; avvisa chi osserva l'archivio. */
+    fun write(ctx: Context, work: () -> Unit, done: (() -> Unit)? = null) {
+        run(ctx, { work(); true }, done = { done?.invoke(); changed() })
+    }
+
+    /** Esegue [work] sul thread dell'archivio e aspetta (solo fuori dal thread principale, es. ricevitori con goAsync). */
+    fun submit(ctx: Context, work: () -> Unit) {
+        val app = ctx.applicationContext
+        io.submit { runCatching { if (open(app)) work() }.onFailure { Log.e(TAG, "archivio", it) } }.get()
+        main.post { changed() }
+    }
+
+    @Synchronized
+    private fun open(ctx: Context): Boolean {
+        if (NativeCore.storeIsOpen()) return true
+        val key = KeyVault.dataKey(ctx)
+        val err = try {
+            NativeCore.storeOpen(File(ctx.noBackupFilesDir, "messaggi.store").absolutePath, key)
+        } finally {
+            key.fill(0)
+        }
+        lastError = err
+        if (err != null) Log.e(TAG, "archivio non aperto: $err")
+        return err == null
+    }
+
+    fun addListener(l: () -> Unit) { listeners += l }
+    fun removeListener(l: () -> Unit) { listeners -= l }
+    fun changed() = listeners.forEach { it() }
+
+    // --- decodifica dei dati che arrivano da Rust (little endian, stringhe u32 + UTF-8) ---
+
+    private fun ByteBuffer.str(): String {
+        val n = int
+        val s = String(array(), arrayOffset() + position(), n, Charsets.UTF_8)
+        position(position() + n)
+        return s
+    }
+
+    fun decodeMessages(b: ByteArray?): List<Msg> {
+        if (b == null || b.size < 4) return emptyList()
+        val bb = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+        val n = bb.int
+        val out = ArrayList<Msg>(n)
+        repeat(n) {
+            out += Msg(
+                id = bb.long, thread = bb.str(), address = bb.str(), body = bb.str(), date = bb.long,
+                folder = bb.get().toInt(), read = bb.get().toInt() != 0, subId = bb.int, status = bb.int,
+            )
+        }
+        b.fill(0)
+        return out
+    }
+
+    fun decodeThreads(b: ByteArray?): List<ThreadInfo> {
+        if (b == null || b.size < 4) return emptyList()
+        val bb = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+        val n = bb.int
+        val out = ArrayList<ThreadInfo>(n)
+        repeat(n) {
+            out += ThreadInfo(
+                thread = bb.str(), address = bb.str(), snippet = bb.str(), date = bb.long,
+                folder = bb.get().toInt(), unread = bb.int, count = bb.int,
+            )
+        }
+        b.fill(0)
+        return out
+    }
+
+    // --- operazioni comode (da chiamare dentro run/write) ---
+
+    fun threads(spam: Boolean = false) = decodeThreads(NativeCore.storeThreads(spam))
+    fun messages(thread: String) = decodeMessages(NativeCore.storeMessages(thread))
+    fun search(q: String, limit: Int = 200) = decodeMessages(NativeCore.storeSearch(q, limit))
+
+    fun insert(ctx: Context, address: String, body: String, date: Long, folder: Int, read: Boolean, subId: Int, status: Int): Long =
+        NativeCore.storeInsert(address, body, date, folder, read, subId, status, Country.code(ctx))
+
+    /** Eliminazione automatica dei messaggi vecchi, se attiva. */
+    fun applyRetention(ctx: Context) {
+        val days = Prefs(ctx).retentionDays
+        if (days <= 0) return
+        write(ctx, { NativeCore.storeDeleteOlderThan(System.currentTimeMillis() - days * 86_400_000L) })
+    }
+}

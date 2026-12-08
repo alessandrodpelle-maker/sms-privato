@@ -1,0 +1,297 @@
+# English (experimental). id<TAB>text, see it.txt
+1	Blue
+2	Light blue
+3	Teal
+4	Green
+5	Lime
+6	Amber
+7	Orange
+8	Red
+9	Pink
+10	Purple
+11	SMS Privato
+12	Enter PIN
+13	Unlock with fingerprint, face or phone PIN
+14	Unlock
+15	Wrong PIN. Wait 30 seconds
+16	Wrong PIN
+17	Swipe right to open
+18	Swipe to open
+19	Open SMS Privato
+20	Emergency call (112)
+21	Call failed: dial 112 from the phone's lock screen
+22	Back
+23	Call
+24	More options
+25	Write a message
+26	Send
+27	To send SMS, SMS Privato must be the default SMS app.
+28	Set
+29	Cancel
+30	Message not sent. Try again?
+31	Retry
+32	{0} SMS · {1}
+33	Choose SIM
+34	Send with
+35	Add to contacts
+36	Copy number
+37	Move to spam
+38	Block number
+39	Number blocked: you will no longer receive messages or calls from it
+40	Delete conversation
+41	Copy text
+42	Copy code {0}
+43	Forward
+44	Details
+45	Delete
+46	Delete this message?
+47	SIM: {0}
+48	Status: {0}
+49	To: {0}
+50	From: {0}
+51	SMS parts: {0}
+52	Close
+53	Copied
+54	Sending…
+55	Not sent · tap to retry
+56	Delivered
+57	Delivery failed
+58	The app closed because of an error
+59	Copy
+60	SMS Privato must be the default SMS app
+61	No SMS to import
+62	Import the phone's SMS
+63	There are {0} SMS on the phone saved by the previous app, readable by any app with SMS permission. Move them into SMS Privato's encrypted archive?
+64	Import and delete from phone
+65	Import and keep a copy
+66	Not now
+67	Importing…
+68	The encrypted archive could not be opened: {0}
+69	Import interrupted: {0} messages imported, nothing deleted from the phone
+70	{0} messages imported, {1} deleted from the phone
+71	{0} messages imported
+72	OK
+73	Messages
+74	New message
+75	No results
+76	No unread messages
+77	No messages in spam.\nMessages stopped by the filter end up here.
+78	No conversations.\nTap the pencil to write a message.
+79	Mark as read
+80	Not spam
+81	Search messages
+82	Mark all as read
+83	Settings
+84	Conversations
+85	Unread
+86	Spam
+87	To receive and send SMS, set SMS Privato as the default SMS app.
+88	Not sent: 
+89	Draft: 
+90	You: 
+91	Delete the whole conversation? This cannot be undone.
+92	Name or number
+93	Send to {0}
+94	Unsent messages
+95	App notices
+96	You
+97	{0} new messages
+98	Answer
+99	Copy {0}
+100	Message not sent
+101	To {0}. Tap to retry
+102	Tap to retry
+103	MMS received
+104	This version cannot open MMS yet (photos and group messages). They will come in an update.
+105	Message not saved
+106	The encrypted archive could not be opened. Open the app for details.
+107	Code
+108	Code copied
+109	# One pattern per line. * = anything after, ? = one digit\n+39899*   # premium-rate numbers\n+39895*\n+39892*\n+39893*\n+39894*\n
+110	Default
+111	System colour
+112	Custom ({0})
+113	Accent colour
+114	Customise
+115	Preview
+116	Adjusted to stay readable: {0}
+117	Hue
+118	Saturation
+119	Lightness
+120	Apply
+121	Save
+122	Appearance
+123	Notifications
+124	Security and privacy
+125	Blocked numbers
+126	Spam filter
+127	About
+128	Encrypted backup
+129	system theme
+130	light theme
+131	dark theme
+132	full animations
+133	reduced animations
+134	animations off
+135	Delivery reports on
+136	No delivery reports
+137	kept forever
+138	Off
+139	With message preview
+140	Without message preview
+141	Spam:
+142	on
+143	off
+144	 · App lock:
+145	Export or import messages and settings
+146	Version {0} · licenses
+147	Theme and animations
+148	Theme
+149	System default
+150	Light
+151	Dark
+152	Animations
+153	Full
+154	Reduced (more responsive)
+155	Off (most responsive)
+156	Text size
+157	Small
+158	Normal
+159	Large
+160	Language
+161	Automatic (phone language)
+162	App language
+163	Experimental translation: if you find mistakes, report them from About › Report a bug.
+164	Contacts
+165	Name format
+166	First name first
+167	Last name first
+168	1 day
+169	1 week
+170	1 month
+171	1 year
+172	{0} days
+173	Sending
+174	Delivery reports
+175	Asks the network to report when the message arrives. Some carriers charge for it
+176	Send with the Enter key
+177	The keyboard's Enter key sends the message instead of starting a new line
+178	Ask every time
+179	Country of use
+180	Retention
+181	The fewer messages you keep, the less personal data stays on the phone.
+182	Forever
+183	3 months
+184	Delete messages older than
+185	Messages older than {0} will be deleted now and then every day. Continue?
+186	Moves the previous app's messages into the encrypted archive
+187	Message notifications
+188	Message preview
+189	Show the message text in the notification
+190	Discreet notifications on the lock screen
+191	On a locked phone only "New message" is shown, without sender or text
+192	Sound and vibration
+193	System settings for message notifications
+194	Unwanted messages
+195	On
+196	Off
+197	Available when SMS Privato is the default SMS app
+198	1 number
+199	{0} numbers
+200	Archive
+201	Messages are stored only in an encrypted archive (XChaCha20-Poly1305) inside the app. The key is protected by the phone's security chip: no other app can read them, not even with SMS permission.
+202	App lock
+203	Screen and keyboard
+204	Block screenshots
+205	No screenshots or screen recordings in the app, and the preview is hidden in recent apps
+206	Incognito keyboard
+207	Asks the keyboard not to learn the words you type in messages
+208	To manage blocked numbers, SMS Privato must be the default SMS app.
+209	You will not receive messages or calls from these numbers. The list is the system one, shared with the Phone app.
+210	Add a number
+211	Phone number
+212	Tap to unblock
+213	Unblock {0}?
+214	The filter works only on the phone: no number or text is sent to external services. Stopped messages go to the Spam tab, without notification.
+215	Filter spam messages
+216	Rules
+217	Never filter contacts
+218	Numbers in your contacts always get through, even if foreign or listed
+219	Call centers
+220	Numbers starting with 0843 (surveys) or 0844 (telemarketing)
+221	Senders not in contacts
+222	Only your contacts reach the conversations. Named senders (banks, couriers) always get through
+223	Foreign numbers
+224	Numbers with a prefix other than +{0}
+225	Lists
+226	Personal list
+227	{0} patterns · e.g. +39899* stops premium-rate numbers
+228	Spam list (one per line)
+229	Exceptions
+230	{0} numbers always allowed
+231	Always allowed (one per line)
+232	Automatic (from SIM): {0}
+233	Automatic (from SIM)
+234	Asks to unlock the app when you open it. Notifications still arrive, and from the lock screen you can call 112.
+235	Unlock method
+236	None
+237	Fingerprint, face or phone PIN
+238	App PIN
+239	Swipe (against accidental opening)
+240	Set a screen lock on the phone first
+241	Confirm
+242	Change PIN
+243	Immediately
+244	15 seconds
+245	30 seconds
+246	1 minute
+247	5 minutes
+248	Lock again after
+249	New PIN (at least 4 digits)
+250	Repeat the PIN
+251	The PIN must have at least 4 digits
+252	The two PINs do not match
+253	The file is protected by a password you choose: without it nobody can read it. The app does not send it anywhere, you decide where to save it. It also works for moving to a new phone.
+254	Export backup
+255	Messages, settings and blocked numbers in an encrypted file
+256	Import backup
+257	Messages are merged with the existing ones, without duplicates
+258	No app to choose files
+259	Password (at least {0} characters)
+260	Repeat the password
+261	Choose where to save
+262	The password must be at least {0} characters
+263	The two passwords do not match
+264	Exporting…
+265	Backup saved: {0} messages.
+266	Export failed: {0}
+267	Backup password
+268	Open
+269	Reading the backup…
+270	Wrong password or damaged file
+271	Import failed: {0}
+272	Also import settings and blocked numbers ({0})
+273	Backup contents
+274	{0} messages. Those already present are not duplicated.
+275	Import
+276	Version
+277	{0} (build {1})
+278	Project
+279	Source code and releases · opens in the browser
+280	Report a bug
+281	Opens a pre-filled form in the browser with version and phone. Nothing is sent without your confirmation
+282	**What happened**\n\n\n**What you expected**\n\n\n**How to reproduce**\n1. \n\n---\nApp: {0} (build {1})\nAndroid: {2} (API {3})\nPhone: {4} {5}\n
+283	Licenses and privacy
+284	License
+285	GNU GPL v3 or later. Free software, with no warranty.
+286	Privacy
+287	No Internet permission, no telemetry, no Google services. Messages stay only on the phone, encrypted.
+288	Components
+289	Logic in Rust (sms_core): encrypted archive, search, spam filter, SMS counter. Interface taken from Dialer Privato.
+290	Swipe to answer
+291	Swipe right to answer
+292	Swipe up to answer
+293	Swipe left to decline
+294	Swipe down to decline
+295	Decline
+296	No app available for this action

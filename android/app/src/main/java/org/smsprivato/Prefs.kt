@@ -1,0 +1,87 @@
+package org.smsprivato
+
+import android.content.Context
+
+/** Impostazioni locali (nessuna sincronizzazione, nessun backup di sistema). */
+class Prefs(private val ctx: Context) {
+    private val p = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    private fun bool(key: String, def: Boolean) = p.getBoolean(key, def)
+    private fun setBool(key: String, v: Boolean) = p.edit().putBoolean(key, v).apply()
+    private fun int(key: String, def: Int) = p.getInt(key, def)
+    private fun setInt(key: String, v: Int) = p.edit().putInt(key, v).apply()
+    private fun str(key: String, def: String) = p.getString(key, def) ?: def
+    private fun setStr(key: String, v: String) = p.edit().putString(key, v).apply()
+
+    // --- Aspetto ---
+    /** 0 sistema, 1 chiaro, 2 scuro */
+    var theme get() = int("theme", 0); set(v) = setInt("theme", v)
+    /** Colore d'accento: 0 predefinito, 1 colore di sistema, altrimenti il colore (ARGB). */
+    var accent get() = int("accent", Accent.DEFAULT); set(v) = setInt("accent", v)
+    /** true = mostra "Cognome, Nome" */
+    var nameLastFirst get() = bool("name_last_first", false); set(v) = setBool("name_last_first", v)
+    /** Animazioni: 0 complete, 1 limitate (predefinito), 2 disattivate. */
+    var animations get() = int("animations", 1); set(v) { setInt("animations", v); Anim.level = v }
+    /** Lingua dell'interfaccia (codice), vuoto = quella del telefono. */
+    var language get() = str("language", ""); set(v) = setStr("language", v)
+    /** Dimensione del testo nei messaggi: 0 piccolo, 1 normale, 2 grande. */
+    var textSize get() = int("text_size", 1); set(v) = setInt("text_size", v)
+
+    // --- Messaggi ---
+    /** Chiede alla rete la conferma di consegna (spenta di default: alcuni operatori la fanno pagare). */
+    var deliveryReports get() = bool("delivery_reports", false); set(v) = setBool("delivery_reports", v)
+    /** Tasto Invio della tastiera = invia (spento: Invio va a capo). */
+    var enterSends get() = bool("enter_sends", false); set(v) = setBool("enter_sends", v)
+    /** SIM per inviare: -1 = chiedi ogni volta (con due SIM) o predefinita di sistema. */
+    var sendSubId get() = int("send_sub", -1); set(v) = setInt("send_sub", v)
+    /** Giorni dopo cui i messaggi si eliminano, 0 = mai (spento di default). */
+    var retentionDays get() = int("retention_days", 0); set(v) = setInt("retention_days", v)
+    /** I messaggi con codici di verifica si eliminano dopo un giorno (spento di default). */
+    var autoDeleteOtp get() = bool("auto_delete_otp", false); set(v) = setBool("auto_delete_otp", v)
+
+    // --- Notifiche ---
+    var notify get() = bool("notify", true); set(v) = setBool("notify", v)
+    /** Mostra il testo del messaggio nella notifica (con lo schermo sbloccato). */
+    var notifyPreview get() = bool("notify_preview", true); set(v) = setBool("notify_preview", v)
+    /** Sulla schermata di blocco le notifiche non mostrano mittente e testo (attivo di default). */
+    var discreetLock get() = bool("discreet_lock", true); set(v) = setBool("discreet_lock", v)
+
+    // --- Blocco app (spento di default) ---
+    var lockMode get() = int("lock_mode", AppLock.OFF); set(v) = setInt("lock_mode", v)
+    var lockTimeoutSec get() = int("lock_timeout", 30); set(v) = setInt("lock_timeout", v)
+    var lockPinHash get() = str("lock_pin", ""); set(v) = setStr("lock_pin", v)
+
+    // --- Privacy dello schermo ---
+    /** Blocca screenshot, registrazioni dello schermo e anteprima nelle app recenti (attivo di default: sono messaggi privati). */
+    var blockScreenshots get() = bool("no_screenshots", true); set(v) = setBool("no_screenshots", v)
+    /** La tastiera non impara le parole scritte (flag "nessun apprendimento personalizzato"). */
+    var incognitoKeyboard get() = bool("incognito_keyboard", true); set(v) = setBool("incognito_keyboard", v)
+
+    // --- Filtro spam ---
+    var spamEnabled get() = bool("spam_on", true); set(v) = setBool("spam_on", v)
+    /** Mittenti non in rubrica finiscono nello Spam (spento di default). */
+    var blockUnknown get() = bool("spam_unknown", false); set(v) = setBool("spam_unknown", v)
+    var blockForeign get() = bool("spam_foreign", false); set(v) = setBool("spam_foreign", v)
+    /** Call center italiani: prefissi 0843 e 0844 (attivo di default). */
+    var blockTelemarketing get() = bool("spam_callcenter", true); set(v) = setBool("spam_callcenter", v)
+    /** I numeri in rubrica passano sempre, prima di qualunque regola (attivo di default). */
+    var neverBlockContacts get() = bool("spam_contacts_pass", true); set(v) = setBool("spam_contacts_pass", v)
+    var spamList get() = str("spam_list", DEFAULT_SPAM); set(v) = setStr("spam_list", v)
+    var spamAllow get() = str("spam_allow", ""); set(v) = setStr("spam_allow", v)
+
+    // --- Paese ---
+    /** Paese scelto a mano (codice ISO); vuoto = automatico dalla SIM. */
+    var country get() = str("country", ""); set(v) = setStr("country", v)
+    /** Ultimo paese rilevato dalla SIM, usato se la SIM manca. */
+    var lastAutoCountry get() = str("country_auto", "it"); set(v) = setStr("country_auto", v)
+    /** Prefisso internazionale in uso (senza +). */
+    val countryCode get() = Country.code(ctx)
+
+    // --- Stato ---
+    /** Importazione dei vecchi SMS già proposta. */
+    var importOffered get() = bool("import_offered", false); set(v) = setBool("import_offered", v)
+
+    companion object {
+        val DEFAULT_SPAM get() = tr("# Uno schema per riga. * = qualsiasi seguito, ? = una cifra\n+39899*   # numeri a sovrapprezzo\n+39895*\n+39892*\n+39893*\n+39894*\n")
+    }
+}

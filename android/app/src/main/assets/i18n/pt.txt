@@ -1,0 +1,297 @@
+# Português (experimental). id<TAB>texto, ver it.txt
+1	Azul
+2	Azul-claro
+3	Verde-azulado
+4	Verde
+5	Lima
+6	Âmbar
+7	Laranja
+8	Vermelho
+9	Rosa
+10	Violeta
+11	SMS Privato
+12	Introduza o PIN
+13	Desbloquear com impressão digital, rosto ou PIN do telefone
+14	Desbloquear
+15	PIN errado. Aguarde 30 segundos
+16	PIN errado
+17	Deslize para a direita para abrir
+18	Deslize para abrir
+19	Abrir SMS Privato
+20	Chamada de emergência (112)
+21	A chamada falhou: ligue 112 a partir do ecrã de bloqueio do telefone
+22	Voltar
+23	Ligar
+24	Mais opções
+25	Escreva uma mensagem
+26	Enviar
+27	Para enviar SMS, o SMS Privato deve ser o app de SMS padrão.
+28	Definir
+29	Cancelar
+30	Mensagem não enviada. Tentar novamente?
+31	Tentar novamente
+32	{0} SMS · {1}
+33	Escolher SIM
+34	Enviar com
+35	Adicionar aos contactos
+36	Copiar número
+37	Mover para spam
+38	Bloquear número
+39	Número bloqueado: você não receberá mais mensagens nem chamadas dele
+40	Excluir conversa
+41	Copiar texto
+42	Copiar código {0}
+43	Encaminhar
+44	Detalhes
+45	Eliminar
+46	Excluir esta mensagem?
+47	SIM: {0}
+48	Estado: {0}
+49	Para: {0}
+50	De: {0}
+51	Partes SMS: {0}
+52	Fechar
+53	Copiado
+54	Enviando…
+55	Não enviada · toque para tentar novamente
+56	Entregue
+57	Falha na entrega
+58	A app fechou devido a um erro
+59	Copiar
+60	O SMS Privato deve ser o app de SMS padrão
+61	Nenhum SMS para importar
+62	Importar os SMS do telefone
+63	Há {0} SMS no telefone salvos pelo app anterior, legíveis por qualquer app com permissão de SMS. Movê-los para o arquivo criptografado do SMS Privato?
+64	Importar e apagar do telefone
+65	Importar e manter uma cópia
+66	Agora não
+67	Importando…
+68	Não foi possível abrir o arquivo criptografado: {0}
+69	Importação interrompida: {0} mensagens importadas, nada apagado do telefone
+70	{0} mensagens importadas, {1} apagadas do telefone
+71	{0} mensagens importadas
+72	OK
+73	Mensagens
+74	Nova mensagem
+75	Sem resultados
+76	Nenhuma mensagem não lida
+77	Nenhuma mensagem no spam.\nAs mensagens paradas pelo filtro vêm para cá.
+78	Nenhuma conversa.\nToque no lápis para escrever uma mensagem.
+79	Marcar como lida
+80	Não é spam
+81	Pesquisar nas mensagens
+82	Marcar tudo como lido
+83	Definições
+84	Conversas
+85	Não lidas
+86	Spam
+87	Para receber e enviar SMS, defina o SMS Privato como app de SMS padrão.
+88	Não enviada: 
+89	Rascunho: 
+90	Você: 
+91	Excluir toda a conversa? Não é possível desfazer.
+92	Nome ou número
+93	Enviar para {0}
+94	Mensagens não enviadas
+95	Avisos do app
+96	Você
+97	{0} novas mensagens
+98	Atender
+99	Copiar {0}
+100	Mensagem não enviada
+101	Para {0}. Toque para tentar novamente
+102	Toque para tentar novamente
+103	MMS recebido
+104	Esta versão ainda não abre MMS (fotos e mensagens de grupo). Virão numa atualização.
+105	Mensagem não salva
+106	Não foi possível abrir o arquivo criptografado. Abra o app para ver os detalhes.
+107	Código
+108	Código copiado
+109	# Um padrão por linha. * = qualquer continuação, ? = um dígito\n+39899*   # números de valor acrescentado\n+39895*\n+39892*\n+39893*\n+39894*\n
+110	Predefinido
+111	Cor do sistema
+112	Personalizada ({0})
+113	Cor de destaque
+114	Personalizar
+115	Pré-visualização
+116	Ajustada para continuar legível: {0}
+117	Matiz
+118	Saturação
+119	Luminosidade
+120	Aplicar
+121	Guardar
+122	Aspeto
+123	Notificações
+124	Segurança e privacidade
+125	Números bloqueados
+126	Filtro de spam
+127	Informações
+128	Cópia de segurança encriptada
+129	tema do sistema
+130	tema claro
+131	tema escuro
+132	animações completas
+133	animações reduzidas
+134	animações desativadas
+135	Confirmações de entrega ativas
+136	Sem confirmações de entrega
+137	guardadas para sempre
+138	Desativadas
+139	Com prévia do texto
+140	Sem prévia do texto
+141	Spam:
+142	ativo
+143	desligado
+144	 · Bloqueio da app:
+145	Exportar ou importar mensagens e configurações
+146	Versão {0} · licenças
+147	Tema e animações
+148	Tema
+149	Predefinido do sistema
+150	Claro
+151	Escuro
+152	Animações
+153	Completas
+154	Reduzidas (mais rápida)
+155	Desativadas (máxima rapidez)
+156	Tamanho do texto
+157	Pequeno
+158	Normal
+159	Grande
+160	Idioma
+161	Automático (idioma do telefone)
+162	Idioma da app
+163	Tradução experimental: se encontrar erros, reporte-os em Informações › Reportar um erro.
+164	Contactos
+165	Formato do nome
+166	Nome próprio primeiro
+167	Apelido primeiro
+168	1 dia
+169	1 semana
+170	1 mês
+171	1 ano
+172	{0} dias
+173	Envio
+174	Confirmações de entrega
+175	Pede à rede para avisar quando a mensagem chega. Algumas operadoras cobram por isso
+176	Enviar com a tecla Enter
+177	A tecla Enter do teclado envia a mensagem em vez de mudar de linha
+178	Perguntar sempre
+179	País de utilização
+180	Conservação
+181	Quanto menos mensagens guardar, menos dados pessoais ficam no telefone.
+182	Para sempre
+183	3 meses
+184	Excluir mensagens com mais de
+185	As mensagens com mais de {0} serão excluídas agora e depois todos os dias. Continuar?
+186	Move as mensagens do app anterior para o arquivo criptografado
+187	Notificações de mensagens
+188	Prévia do texto
+189	Mostrar o texto da mensagem na notificação
+190	Notificações discretas no ecrã de bloqueio
+191	Com o telefone bloqueado aparece só "Nova mensagem", sem remetente nem texto
+192	Som e vibração
+193	Configurações do sistema para notificações de mensagens
+194	Mensagens indesejadas
+195	Ativo
+196	Desativado
+197	Disponível quando o SMS Privato é o app de SMS padrão
+198	1 número
+199	{0} números
+200	Arquivo
+201	As mensagens ficam salvas apenas num arquivo criptografado (XChaCha20-Poly1305) dentro do app. A chave é protegida pelo chip de segurança do telefone: nenhum outro app pode lê-las, nem com permissão de SMS.
+202	Bloqueio da app
+203	Tela e teclado
+204	Bloquear capturas de ecrã
+205	Sem capturas nem gravações de ecrã na app, e pré-visualização oculta nas apps recentes
+206	Teclado anônimo
+207	Pede ao teclado para não aprender as palavras que você escreve nas mensagens
+208	Para gerenciar os números bloqueados, o SMS Privato deve ser o app de SMS padrão.
+209	Você não receberá mensagens nem chamadas destes números. A lista é a do sistema, compartilhada com o app Telefone.
+210	Adicionar um número
+211	Número de telefone
+212	Toque para desbloquear
+213	Desbloquear {0}?
+214	O filtro funciona só no telefone: nenhum número ou texto é enviado a serviços externos. As mensagens paradas vão para a aba Spam, sem notificação.
+215	Filtrar mensagens de spam
+216	Regras
+217	Nunca filtrar os contatos
+218	Os números dos seus contatos passam sempre, mesmo estrangeiros ou listados
+219	Call centers
+220	Números que começam com 0843 (pesquisas) ou 0844 (telemarketing)
+221	Remetentes fora dos contatos
+222	Só os seus contatos chegam às conversas. Remetentes com nome (bancos, transportadoras) passam sempre
+223	Números estrangeiros
+224	Números com indicativo diferente de +{0}
+225	Listas
+226	Lista pessoal
+227	{0} padrões · ex. +39899* para números de tarifa especial
+228	Lista de spam (um por linha)
+229	Exceções
+230	{0} números sempre permitidos
+231	Sempre permitidos (um por linha)
+232	Automático (do SIM): {0}
+233	Automático (do SIM)
+234	Pede para desbloquear o app ao abri-lo. As notificações chegam mesmo assim, e do bloqueio você pode ligar para o 112.
+235	Método de desbloqueio
+236	Nenhum
+237	Impressão digital, rosto ou PIN do telefone
+238	PIN da app
+239	Deslizar (contra aberturas acidentais)
+240	Defina primeiro um bloqueio de ecrã no telefone
+241	Confirmar
+242	Alterar PIN
+243	Imediatamente
+244	15 segundos
+245	30 segundos
+246	1 minuto
+247	5 minutos
+248	Bloquear de novo após
+249	Novo PIN (pelo menos 4 dígitos)
+250	Repita o PIN
+251	O PIN deve ter pelo menos 4 dígitos
+252	Os dois PIN não coincidem
+253	O arquivo é protegido por uma senha escolhida por você: sem ela, ninguém pode lê-lo. O app não o envia para lugar nenhum, você decide onde salvá-lo. Serve também para passar a um telefone novo.
+254	Exportar cópia
+255	Mensagens, configurações e números bloqueados num arquivo criptografado
+256	Importar cópia
+257	As mensagens são unidas às existentes, sem duplicados
+258	Nenhuma app para escolher ficheiros
+259	Palavra-passe (pelo menos {0} caracteres)
+260	Repita a palavra-passe
+261	Escolher onde salvar
+262	A senha deve ter pelo menos {0} caracteres
+263	As duas senhas não coincidem
+264	Exportando…
+265	Backup salvo: {0} mensagens.
+266	Falha na exportação: {0}
+267	Palavra-passe da cópia
+268	Abrir
+269	Lendo o backup…
+270	Senha errada ou arquivo danificado
+271	Falha na importação: {0}
+272	Importar também configurações e números bloqueados ({0})
+273	Conteúdo da cópia
+274	{0} mensagens. As já presentes não são duplicadas.
+275	Importar
+276	Versão
+277	{0} (build {1})
+278	Projeto
+279	Código-fonte e versões · abre no navegador
+280	Reportar um erro
+281	Abre no navegador um formulário já preenchido com versão e telefone. Nada é enviado sem a sua confirmação
+282	**O que aconteceu**\n\n\n**O que esperava**\n\n\n**Como reproduzir**\n1. \n\n---\nApp: {0} (build {1})\nAndroid: {2} (API {3})\nTelefone: {4} {5}\n
+283	Licenças e privacidade
+284	Licença
+285	GNU GPL v3 ou posterior. Software livre, sem qualquer garantia.
+286	Privacidade
+287	Sem permissão de Internet, sem telemetria, sem serviços Google. As mensagens ficam só no telefone, criptografadas.
+288	Componentes
+289	Lógica em Rust (sms_core): arquivo criptografado, pesquisa, filtro de spam, contador de SMS. Interface retirada do Dialer Privato.
+290	Deslize para atender
+291	Deslize para a direita para atender
+292	Deslize para cima para atender
+293	Deslize para a esquerda para recusar
+294	Deslize para baixo para recusar
+295	Recusar
+296	Nenhuma app disponível para esta ação

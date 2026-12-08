@@ -1,0 +1,187 @@
+package org.smsprivato
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import android.os.Bundle
+import android.os.SystemClock
+import android.telecom.TelecomManager
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.Toast
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+/**
+ * Blocco facoltativo per aprire l'app (spento di default).
+ * Le notifiche dei messaggi arrivano comunque (con il testo nascosto se scelto),
+ * e dalla schermata di blocco si può chiamare il 112.
+ */
+object AppLock {
+    const val OFF = 0
+    const val SYSTEM = 1 // impronta/volto o PIN/sequenza del telefono
+    const val PIN = 2 // PIN dell'app
+    const val SWIPE = 3 // solo scorrimento (contro le aperture accidentali)
+
+    @Volatile private var unlocked = false
+    private var started = 0
+    private var backgroundSince = 0L
+
+    fun install(app: Application) {
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: Activity) {
+                if (started++ == 0 && backgroundSince > 0) {
+                    val timeout = Prefs(a).lockTimeoutSec * 1000L
+                    if (SystemClock.elapsedRealtime() - backgroundSince >= timeout) unlocked = false
+                    backgroundSince = 0
+                }
+            }
+            override fun onActivityStopped(a: Activity) {
+                if (--started <= 0) { started = 0; backgroundSince = SystemClock.elapsedRealtime() }
+            }
+            override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
+            override fun onActivityResumed(a: Activity) = Unit
+            override fun onActivityPaused(a: Activity) = Unit
+            override fun onActivitySaveInstanceState(a: Activity, b: Bundle) = Unit
+            override fun onActivityDestroyed(a: Activity) = Unit
+        })
+    }
+
+    fun needsUnlock(ctx: Context) = !unlocked && Prefs(ctx).lockMode != OFF
+
+    fun markUnlocked() { unlocked = true }
+
+    // ---------- PIN (PBKDF2 con sale, mai salvato in chiaro) ----------
+
+    private fun hash(pin: String, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, 120_000, 256)
+        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded.also { spec.clearPassword() }
+    }
+
+    fun setPin(ctx: Context, pin: String) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        Prefs(ctx).lockPinHash = b64(salt) + ":" + b64(hash(pin, salt))
+    }
+
+    fun hasPin(ctx: Context) = Prefs(ctx).lockPinHash.contains(':')
+
+    fun checkPin(ctx: Context, pin: String): Boolean {
+        val parts = Prefs(ctx).lockPinHash.split(':')
+        if (parts.size != 2) return false
+        val salt = android.util.Base64.decode(parts[0], android.util.Base64.NO_WRAP)
+        return MessageDigest.isEqual(hash(pin, salt), android.util.Base64.decode(parts[1], android.util.Base64.NO_WRAP))
+    }
+
+    private fun b64(b: ByteArray) = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
+
+    // ---------- schermata di blocco (sovrapposta all'activity) ----------
+
+    /** Copre il contenuto finché l'utente non sblocca. */
+    fun showOverlay(a: BaseActivity) {
+        val decor = a.window.decorView as ViewGroup
+        if (decor.findViewWithTag<View>(TAG) != null) return
+        val pal = a.pal
+        val mode = Prefs(a).lockMode
+        lateinit var overlay: FrameLayout
+        val done = {
+            markUnlocked()
+            decor.removeView(overlay)
+        }
+        val title = a.text(tr("SMS Privato"), 28f, pal.text, gravity = Gravity.CENTER)
+        val hint = a.text(
+            when (mode) {
+                PIN -> tr("Inserisci il PIN")
+                SWIPE -> ""
+                else -> tr("Sblocca con impronta, volto o PIN del telefono")
+            }, 15f, pal.textSecondary, gravity = Gravity.CENTER,
+        )
+        val box = a.vbox(title, hint).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(a.dp(32), a.dp(96), a.dp(32), a.dp(32))
+        }
+        when (mode) {
+            PIN -> {
+                val input = EditText(a).apply {
+                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                    gravity = Gravity.CENTER
+                    textSize = 24f
+                    setTextColor(pal.text)
+                    background = roundRect(pal.card, a.dpf(20f))
+                    setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12))
+                    contentDescription = "PIN"
+                }
+                var fails = 0
+                val ok = a.text(tr("Sblocca"), 16f, pal.onPrimary, medium = true, gravity = Gravity.CENTER).apply {
+                    background = ripple(pal.ripple, roundRect(pal.primary, a.dpf(24f)))
+                    setPadding(a.dp(24), a.dp(12), a.dp(24), a.dp(12))
+                    setOnClickListener {
+                        if (checkPin(a, input.text.toString())) done()
+                        else {
+                            fails++
+                            input.setText("")
+                            Toast.makeText(a, if (fails >= 5) tr("PIN errato. Attendi 30 secondi") else tr("PIN errato"), Toast.LENGTH_SHORT).show()
+                            if (fails >= 5) { isEnabled = false; postDelayed({ isEnabled = true; fails = 0 }, 30_000) }
+                        }
+                    }
+                }
+                box.addView(input, lp(a.dp(220), WRAP).apply { topMargin = a.dp(32); gravity = Gravity.CENTER_HORIZONTAL })
+                box.addView(ok, lp(WRAP, WRAP).apply { topMargin = a.dp(20); gravity = Gravity.CENTER_HORIZONTAL })
+            }
+            SWIPE -> box.addView(
+                SwipeAnswerView(a, onAnswer = done, onDecline = {}, horizontal = true,
+                    answerHint = tr("Scorri a destra per aprire"), declineHint = "", iconRes = R.drawable.ic_message,
+                    allowDecline = false, description = tr("Scorri per aprire")),
+                lp(MATCH, a.dp(240)).apply { topMargin = a.dp(48) },
+            )
+            else -> {
+                val ok = a.text(tr("Sblocca"), 16f, pal.onPrimary, medium = true, gravity = Gravity.CENTER).apply {
+                    background = ripple(pal.ripple, roundRect(pal.primary, a.dpf(24f)))
+                    setPadding(a.dp(24), a.dp(12), a.dp(24), a.dp(12))
+                    setOnClickListener { Security.requireUnlock(a, tr("Apri SMS Privato")) { done() } }
+                }
+                box.addView(ok, lp(WRAP, WRAP).apply { topMargin = a.dp(32); gravity = Gravity.CENTER_HORIZONTAL })
+                Security.requireUnlock(a, tr("Apri SMS Privato")) { done() }
+            }
+        }
+        val sos = a.text(tr("Chiamata di emergenza (112)"), 15f, pal.red, medium = true, gravity = Gravity.CENTER).apply {
+            setPadding(a.dp(16), a.dp(16), a.dp(16), a.dp(16))
+            setOnClickListener {
+                // chiamata diretta; se Android la rifiuta (permesso tolto, telefonia occupata) si apre il
+                // tastierino d'emergenza di sistema con 112 già composto, che funziona anche col telefono bloccato
+                val tel = Uri.fromParts("tel", "112", null)
+                val placed = runCatching {
+                    a.getSystemService(TelecomManager::class.java)!!.placeCall(tel, null)
+                }.isSuccess
+                if (!placed) runCatching {
+                    a.startActivity(android.content.Intent("com.android.phone.EmergencyDialer.DIAL", tel)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure {
+                    android.widget.Toast.makeText(a, tr("Chiamata non riuscita: componi 112 dalla schermata di blocco del telefono"), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        overlay = FrameLayout(a).apply {
+            tag = TAG
+            setBackgroundColor(pal.bg)
+            isClickable = true // blocca i tocchi verso il contenuto sotto
+            isFocusable = true
+            addView(box, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
+            addView(sos, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = a.dp(48) })
+        }
+        decor.addView(overlay, ViewGroup.LayoutParams(MATCH, MATCH))
+    }
+
+    fun hideOverlay(a: Activity) {
+        val decor = a.window.decorView as ViewGroup
+        decor.findViewWithTag<View>(TAG)?.let { decor.removeView(it) }
+    }
+
+    private const val TAG = "app_lock_overlay"
+}

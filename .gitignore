@@ -1,0 +1,26 @@
+rust/target/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/jniLibs/
+android/local.properties
+android/keystore.properties
+*.jks
+*.p12
+*.keystore
+dist/
+screenshots/
+android/app/src/main/assets/aziende.bin
+
+# Mai nel repository: configurazioni locali di Claude Code/IDE, segreti e log
+.claude/
+CLAUDE.local.md
+.env
+.env.*
+*.pem
+*.key
+*.log
+*.hprof
+.idea/
+.vscode/
+__pycache__/
