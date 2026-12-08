@@ -133,7 +133,9 @@ class ConversationActivity : BaseActivity() {
             setOnClickListener { pickSim() }
         }
         infoRow = hbox(simChip, View(this), counter).apply {
-            (getChildAt(1).layoutParams as LinearLayout.LayoutParams).apply { width = 0; weight = 1f }
+            // spazio vuoto tra SIM e contatore: altezza 0, altrimenti una View vuota "wrap_content"
+            // prende tutta l'altezza disponibile e la barra di scrittura riempie lo schermo
+            (getChildAt(1).layoutParams as LinearLayout.LayoutParams).apply { width = 0; height = 0; weight = 1f }
             setPadding(dp(12), 0, 0, 0)
             visibility = View.GONE
         }
