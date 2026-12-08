@@ -92,7 +92,14 @@ pub struct Message {
     pub status: i32,
     /// Allegati MMS (vuoto per gli SMS). Il contenuto sta in file cifrati a parte.
     pub attachments: Vec<Attachment>,
+    /// FLAG_E2E, FLAG_E2E_FAILED...
+    pub flags: u8,
 }
+
+/// Messaggio arrivato o partito con cifratura end-to-end (vedi `e2e`).
+pub const FLAG_E2E: u8 = 1;
+/// SMS cifrato che non si è potuto decifrare (chiave mancante o diversa): il corpo è il testo cifrato.
+pub const FLAG_E2E_FAILED: u8 = 2;
 
 /// Allegato di un MMS. `file` è il nome del file cifrato nella cartella degli allegati.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -508,6 +515,36 @@ impl Store {
         n
     }
 
+    /// Piccolo file cifrato con la chiave dell'archivio (es. il portachiavi end-to-end),
+    /// riscritto in modo atomico. `name` è un nome fisso scelto da noi.
+    pub fn save_blob(&self, name: &str, data: &[u8]) -> Result<(), StoreError> {
+        let path = self.blob_path(name);
+        let mut out = Vec::with_capacity(8 + NONCE + data.len() + TAG);
+        out.extend_from_slice(ATT_MAGIC);
+        out.extend_from_slice(&seal(&self.cipher, data, &att_aad(name))?);
+        let tmp = path.with_extension("tmp");
+        {
+            let mut f = OpenOptions::new().write(true).create(true).truncate(true).open(&tmp)?;
+            f.write_all(&out)?;
+            f.sync_all()?;
+        }
+        fs::rename(&tmp, &path)?;
+        Ok(())
+    }
+
+    /// `Ok(None)` se il file non esiste ancora.
+    pub fn load_blob(&self, name: &str) -> Result<Option<Zeroizing<Vec<u8>>>, StoreError> {
+        match fs::read(self.blob_path(name)) {
+            Ok(raw) => open_att(&self.cipher, name, &raw).map(Some),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    fn blob_path(&self, name: &str) -> PathBuf {
+        self.path.with_file_name(format!("{}.bin", name.replace(['/', '\\', '.'], "_")))
+    }
+
     fn remove_files(&self, files: &[String]) {
         for f in files.iter().filter(|f| valid_att_name(f)) {
             let _ = fs::remove_file(self.att_dir.join(f));
@@ -557,8 +594,15 @@ impl Store {
             fs::write(&tmp, &out)?;
             fs::rename(&tmp, self.att_dir.join(f))?;
         }
+        let blobs: Vec<(String, Zeroizing<Vec<u8>>)> = ["chiavi_e2e"]
+            .iter()
+            .filter_map(|n| self.load_blob(n).ok().flatten().map(|b| (n.to_string(), b)))
+            .collect();
         self.key.copy_from_slice(new_key);
         self.cipher = new_cipher;
+        for (n, b) in &blobs {
+            self.save_blob(n, b)?;
+        }
         self.compact()
     }
 }
@@ -756,6 +800,7 @@ impl R<'_> {
             sub_id: self.i32()?,
             status: self.i32()?,
             attachments: Vec::new(),
+            flags: 0,
         })
     }
     pub fn atts(&mut self) -> Option<Vec<Attachment>> {
@@ -781,8 +826,10 @@ fn encode_op(op: &Op) -> Vec<u8> {
     let mut w = W(Vec::with_capacity(128));
     match op {
         // op 1 resta per gli SMS (archivi vecchi compatibili), op 7 = messaggio con allegati
-        Op::Put(m) if m.attachments.is_empty() => w.u8(1).msg(m),
-        Op::Put(m) => w.u8(7).msg(m).atts(&m.attachments),
+        Op::Put(m) if m.attachments.is_empty() && m.flags == 0 => w.u8(1).msg(m),
+        Op::Put(m) if m.flags == 0 => w.u8(7).msg(m).atts(&m.attachments),
+        // op 8: anche i flag (cifratura end-to-end)
+        Op::Put(m) => w.u8(8).msg(m).atts(&m.attachments).u8(m.flags),
         Op::SetRead { id, read } => w.u8(2).u64(*id).u8(*read as u8),
         Op::ReadThread(t) => w.u8(3).str(t),
         Op::SetStatus { id, folder, status } => w.u8(4).u64(*id).u8(*folder as u8).i32(*status),
@@ -802,6 +849,11 @@ fn decode_op(b: &[u8]) -> Option<Op> {
         5 => Op::Delete(r.u64()?),
         6 => Op::DeleteThread(r.str()?),
         7 => Op::Put(r.msg_atts()?),
+        8 => Op::Put({
+            let mut m = r.msg_atts()?;
+            m.flags = r.u8()?;
+            m
+        }),
         _ => return None,
     };
     r.0.is_empty().then_some(op)
@@ -829,7 +881,31 @@ mod tests {
             sub_id: -1,
             status: STATUS_NONE,
             attachments: Vec::new(),
+            flags: 0,
         }
+    }
+
+    #[test]
+    fn flag_e_file_cifrati() {
+        let dir = std::env::temp_dir().join(format!("sms_flag_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("messaggi.store");
+        let id = {
+            let mut s = Store::open(&p, &K).unwrap();
+            let mut m = msg("+391", "segreto", 1, Folder::Inbox);
+            m.flags = FLAG_E2E;
+            assert_eq!(s.load_blob("chiavi_e2e").unwrap(), None);
+            s.save_blob("chiavi_e2e", b"chiave segreta").unwrap();
+            s.insert(m).unwrap()
+        };
+        let raw = fs::read(dir.join("chiavi_e2e.bin")).unwrap();
+        assert!(!raw.windows(6).any(|w| w == b"chiave"));
+        let mut s = Store::open(&p, &K).unwrap();
+        assert_eq!(s.get(id).unwrap().flags, FLAG_E2E);
+        s.rekey(&[5; 32]).unwrap();
+        assert_eq!(&s.load_blob("chiavi_e2e").unwrap().unwrap()[..], b"chiave segreta");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

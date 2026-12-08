@@ -68,7 +68,7 @@ object ImportSms {
                     val folder = c.getInt(3).takeIf { it in 1..6 } ?: Folder.INBOX
                     val key = "${NativeCore.threadKey(address, cc)}|$date|$folder|${body.hashCode()}"
                     if (!existing.add(key)) continue
-                    val id = NativeCore.storeInsert(address, body, date, folder, c.getInt(4) != 0, c.getInt(5), c.getInt(6), cc)
+                    val id = NativeCore.storeInsert(address, body, date, folder, c.getInt(4) != 0, c.getInt(5), c.getInt(6), cc, 0)
                     if (id < 0) { ok = false; break }
                     added++
                 }

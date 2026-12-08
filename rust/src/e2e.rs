@@ -1,0 +1,451 @@
+//! Cifratura end-to-end degli SMS con una chiave condivisa tra due persone.
+//!
+//! Primitive: solo XChaCha20-Poly1305 (crate `chacha20poly1305` di RustCrypto, verificato da
+//! NCC Group), la stessa già usata per l'archivio. Nessun algoritmo fatto in casa.
+//!
+//! - La chiave (32 byte casuali) la crea una delle due persone e la passa all'altra a voce, di
+//!   persona o con un canale di sua scelta, come codice di 56 caratteri con controllo.
+//! - Chi crea la chiave ha il ruolo 0, chi la inserisce il ruolo 1. Il ruolo di chi scrive è nei
+//!   dati autenticati: un messaggio rimandato indietro al suo autore non viene accettato.
+//! - Nonce casuale di 24 byte per ogni messaggio; il destinatario ricorda gli ultimi nonce visti
+//!   e rifiuta un SMS ripetuto (replay).
+//! - Formato nel SMS: `SPE1:` + base64 di [ruolo | nonce 24 | cifrato(ora u32 | testo) + tag 16].
+//!   Solo caratteri dell'alfabeto GSM base, quindi 160 caratteri per SMS (non 70).
+//!
+//! Il gestore vede ancora chi scrive a chi e quando, non il contenuto.
+
+use crate::store::{R, W};
+use chacha20poly1305::aead::{Aead, KeyInit, Payload};
+use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+use std::collections::VecDeque;
+use zeroize::Zeroizing;
+
+pub const PREFIX: &str = "SPE1:";
+const AAD: &[u8] = b"SMS Privato E2E v1";
+/// Nonce ricordati per conversazione (contro i messaggi ripetuti).
+const SEEN_MAX: usize = 2000;
+/// Lunghezza del codice della chiave: 32 byte di chiave + 3 di controllo, in base32.
+const CODE_BYTES: usize = 35;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum E2eError {
+    /// Non è un messaggio cifrato di SMS Privato.
+    NotEncrypted,
+    /// Struttura non valida (SMS troncato o alterato).
+    Malformed,
+    /// Chiave diversa da quella del mittente, o testo alterato.
+    BadKey,
+    /// Lo stesso messaggio è già arrivato (o è un nostro messaggio rimandato indietro).
+    Replay,
+}
+
+/// Chiave di una conversazione.
+#[derive(Clone)]
+pub struct Entry {
+    pub thread: String,
+    pub key: Zeroizing<[u8; 32]>,
+    /// 0 = l'ho creata io, 1 = l'ho ricevuta.
+    pub role: u8,
+    pub created_s: u64,
+    /// Invio cifrato attivo (si può sospendere senza perdere la chiave).
+    pub send_encrypted: bool,
+    seen: VecDeque<[u8; 8]>,
+}
+
+impl Entry {
+    pub fn new(thread: &str, key: [u8; 32], role: u8, now_s: u64) -> Entry {
+        Entry {
+            thread: thread.to_string(),
+            key: Zeroizing::new(key),
+            role,
+            created_s: now_s,
+            send_encrypted: true,
+            seen: VecDeque::new(),
+        }
+    }
+
+    fn cipher(&self) -> XChaCha20Poly1305 {
+        XChaCha20Poly1305::new(self.key.as_ref().into())
+    }
+
+    /// Cifra un testo per l'invio.
+    pub fn encrypt(&self, text: &str, now_s: u64) -> Option<String> {
+        let mut nonce = [0u8; 24];
+        getrandom::getrandom(&mut nonce).ok()?;
+        let mut plain = Zeroizing::new(Vec::with_capacity(4 + text.len()));
+        plain.extend_from_slice(&(now_s as u32).to_be_bytes());
+        plain.extend_from_slice(text.as_bytes());
+        let ct = self
+            .cipher()
+            .encrypt(XNonce::from_slice(&nonce), Payload { msg: &plain, aad: &aad(self.role) })
+            .ok()?;
+        let mut out = Vec::with_capacity(1 + 24 + ct.len());
+        out.push(self.role);
+        out.extend_from_slice(&nonce);
+        out.extend_from_slice(&ct);
+        Some(format!("{PREFIX}{}", base64(&out)))
+    }
+
+    /// Decifra un SMS ricevuto; restituisce testo e ora di scrittura (secondi, 32 bit).
+    pub fn decrypt(&mut self, sms: &str) -> Result<(Zeroizing<String>, u32), E2eError> {
+        let raw = parse(sms)?;
+        let sender = raw[0];
+        if sender > 1 {
+            return Err(E2eError::Malformed);
+        }
+        // il mittente ha il ruolo opposto al nostro
+        if sender == self.role {
+            return Err(E2eError::Replay);
+        }
+        let nonce = &raw[1..25];
+        let mut tag8 = [0u8; 8];
+        tag8.copy_from_slice(&nonce[..8]);
+        if self.seen.contains(&tag8) {
+            return Err(E2eError::Replay);
+        }
+        let plain = Zeroizing::new(
+            self.cipher()
+                .decrypt(XNonce::from_slice(nonce), Payload { msg: &raw[25..], aad: &aad(sender) })
+                .map_err(|_| E2eError::BadKey)?,
+        );
+        if plain.len() < 4 {
+            return Err(E2eError::Malformed);
+        }
+        let ts = u32::from_be_bytes(plain[..4].try_into().unwrap());
+        let text = String::from_utf8(plain[4..].to_vec()).map_err(|_| E2eError::Malformed)?;
+        self.seen.push_back(tag8);
+        while self.seen.len() > SEEN_MAX {
+            self.seen.pop_front();
+        }
+        Ok((Zeroizing::new(text), ts))
+    }
+
+    /// Codice da dare all'altra persona.
+    pub fn code(&self) -> Zeroizing<String> {
+        code_for(&self.key)
+    }
+
+    /// Codice di verifica breve (uguale sui due telefoni se la chiave è la stessa).
+    pub fn fingerprint(&self) -> String {
+        let t = mac(&self.key, b"fingerprint");
+        let n = u64::from_be_bytes(t[..8].try_into().unwrap());
+        // 4 gruppi da 5 cifre, facili da leggere a voce
+        let d = format!("{n:020}");
+        format!("{} {} {} {}", &d[0..5], &d[5..10], &d[10..15], &d[15..20])
+    }
+}
+
+fn aad(role: u8) -> Vec<u8> {
+    [AAD, &[role]].concat()
+}
+
+/// MAC Poly1305 (tramite l'AEAD) di un'etichetta: serve per controllo e impronta,
+/// senza mai esporre la chiave.
+fn mac(key: &[u8; 32], label: &[u8]) -> [u8; 16] {
+    let c = XChaCha20Poly1305::new(key.into());
+    let ct = c
+        .encrypt(XNonce::from_slice(&[0u8; 24]), Payload { msg: &[], aad: &[b"SMS Privato ", label].concat() })
+        .expect("cifratura di un messaggio vuoto");
+    let mut t = [0u8; 16];
+    t.copy_from_slice(&ct);
+    t
+}
+
+/// Decifratura una tantum con un codice inserito a mano (senza salvarlo né ricordare i nonce).
+pub fn decrypt_with_key(key: &[u8; 32], sms: &str) -> Result<Zeroizing<String>, E2eError> {
+    let raw = parse(sms)?;
+    let sender = raw[0];
+    if sender > 1 {
+        return Err(E2eError::Malformed);
+    }
+    let c = XChaCha20Poly1305::new(key.into());
+    let plain = Zeroizing::new(
+        c.decrypt(XNonce::from_slice(&raw[1..25]), Payload { msg: &raw[25..], aad: &aad(sender) })
+            .map_err(|_| E2eError::BadKey)?,
+    );
+    if plain.len() < 4 {
+        return Err(E2eError::Malformed);
+    }
+    String::from_utf8(plain[4..].to_vec()).map(Zeroizing::new).map_err(|_| E2eError::Malformed)
+}
+
+pub fn looks_encrypted(sms: &str) -> bool {
+    sms.trim_start().starts_with(PREFIX)
+}
+
+fn parse(sms: &str) -> Result<Vec<u8>, E2eError> {
+    let s = sms.trim();
+    let body = s.strip_prefix(PREFIX).ok_or(E2eError::NotEncrypted)?;
+    let raw = unbase64(body).ok_or(E2eError::Malformed)?;
+    if raw.len() < 1 + 24 + 16 + 4 {
+        return Err(E2eError::Malformed);
+    }
+    Ok(raw)
+}
+
+pub fn new_key() -> Option<[u8; 32]> {
+    let mut k = [0u8; 32];
+    getrandom::getrandom(&mut k).ok()?;
+    Some(k)
+}
+
+fn code_for(key: &[u8; 32]) -> Zeroizing<String> {
+    let mut b = Zeroizing::new(Vec::with_capacity(CODE_BYTES));
+    b.extend_from_slice(key);
+    b.extend_from_slice(&mac(key, b"code")[..3]);
+    let s = base32(&b);
+    let groups: Vec<&str> = (0..s.len()).step_by(4).map(|i| &s[i..(i + 4).min(s.len())]).collect();
+    Zeroizing::new(groups.join("-"))
+}
+
+/// Legge un codice inserito a mano (spazi, trattini e minuscole ammessi; 0/O, 1/I e 8/B confusi
+/// vengono corretti). `None` se il controllo non torna: errore di battitura.
+pub fn parse_code(code: &str) -> Option<[u8; 32]> {
+    let clean: String = code
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| match c.to_ascii_uppercase() {
+            '0' => 'O',
+            '1' => 'I',
+            '8' => 'B',
+            c => c,
+        })
+        .collect();
+    let b = Zeroizing::new(unbase32(&clean)?);
+    if b.len() != CODE_BYTES {
+        return None;
+    }
+    let mut key = [0u8; 32];
+    key.copy_from_slice(&b[..32]);
+    (mac(&key, b"code")[..3] == b[32..]).then_some(key)
+}
+
+// ---------------------------------------------------------------- portachiavi
+
+/// Tutte le chiavi, salvate cifrate con la chiave dell'archivio (vedi `Store::save_blob`).
+#[derive(Default)]
+pub struct KeyRing {
+    pub entries: Vec<Entry>,
+}
+
+impl KeyRing {
+    pub fn get(&self, thread: &str) -> Option<&Entry> {
+        self.entries.iter().find(|e| e.thread == thread)
+    }
+    pub fn get_mut(&mut self, thread: &str) -> Option<&mut Entry> {
+        self.entries.iter_mut().find(|e| e.thread == thread)
+    }
+    pub fn set(&mut self, e: Entry) {
+        self.entries.retain(|x| x.thread != e.thread);
+        self.entries.push(e);
+    }
+    pub fn remove(&mut self, thread: &str) {
+        self.entries.retain(|x| x.thread != thread);
+    }
+
+    pub fn encode(&self) -> Zeroizing<Vec<u8>> {
+        let mut w = W(Vec::new());
+        w.u8(1).u32(self.entries.len() as u32);
+        for e in &self.entries {
+            w.str(&e.thread);
+            w.0.extend_from_slice(e.key.as_ref());
+            w.u8(e.role).u64(e.created_s).u8(e.send_encrypted as u8).u32(e.seen.len() as u32);
+            for s in &e.seen {
+                w.0.extend_from_slice(s);
+            }
+        }
+        Zeroizing::new(w.0)
+    }
+
+    pub fn decode(b: &[u8]) -> Option<KeyRing> {
+        let mut r = R(b);
+        if r.u8()? != 1 {
+            return None;
+        }
+        let n = r.u32()? as usize;
+        let mut entries = Vec::with_capacity(n.min(4096));
+        for _ in 0..n {
+            let thread = r.str()?;
+            let mut key = Zeroizing::new([0u8; 32]);
+            key.copy_from_slice(r.bytes(32)?);
+            let role = r.u8()?;
+            let created_s = r.u64()?;
+            let send_encrypted = r.u8()? != 0;
+            let k = r.u32()? as usize;
+            let mut seen = VecDeque::with_capacity(k.min(SEEN_MAX));
+            for _ in 0..k {
+                let mut s = [0u8; 8];
+                s.copy_from_slice(r.bytes(8)?);
+                seen.push_back(s);
+            }
+            entries.push(Entry { thread, key, role, created_s, send_encrypted, seen });
+        }
+        Some(KeyRing { entries })
+    }
+}
+
+// ---------------------------------------------------------------- codifiche
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// Base64 standard senza "=" (tutti caratteri dell'alfabeto GSM base).
+fn base64(b: &[u8]) -> String {
+    let mut s = String::with_capacity(b.len() * 4 / 3 + 3);
+    for c in b.chunks(3) {
+        let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+        for i in 0..=c.len() {
+            s.push(B64[((n >> (18 - 6 * i)) & 63) as usize] as char);
+        }
+    }
+    s
+}
+
+fn unbase64(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len() * 3 / 4);
+    let mut acc: u32 = 0;
+    let mut bits = 0;
+    for c in s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=') {
+        let v = B64.iter().position(|&x| x == c)? as u32;
+        acc = (acc << 6) | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+/// Base32 RFC 4648 (lettere maiuscole e cifre 2-7: niente 0/1/8 da confondere).
+const B32: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+fn base32(b: &[u8]) -> String {
+    let mut s = String::new();
+    let mut acc: u32 = 0;
+    let mut bits = 0;
+    for &c in b {
+        acc = (acc << 8) | u32::from(c);
+        bits += 8;
+        while bits >= 5 {
+            bits -= 5;
+            s.push(B32[((acc >> bits) & 31) as usize] as char);
+        }
+        acc &= (1 << bits) - 1;
+    }
+    if bits > 0 {
+        s.push(B32[((acc << (5 - bits)) & 31) as usize] as char);
+    }
+    s
+}
+
+fn unbase32(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut acc: u32 = 0;
+    let mut bits = 0;
+    for c in s.bytes() {
+        let v = B32.iter().position(|&x| x == c)? as u32;
+        acc = (acc << 5) | v;
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pair() -> (Entry, Entry) {
+        let k = new_key().unwrap();
+        let a = Entry::new("+391", k, 0, 1000);
+        let code = a.code();
+        let b = Entry::new("+392", parse_code(&code).unwrap(), 1, 1000);
+        (a, b)
+    }
+
+    #[test]
+    fn andata_e_ritorno() {
+        let (a, mut b) = pair();
+        let sms = a.encrypt("Ciao è così 🎉", 1_700_000_000).unwrap();
+        assert!(looks_encrypted(&sms));
+        assert!(!sms.contains("Ciao"));
+        // solo caratteri GSM base: 160 per SMS
+        assert!(sms.chars().all(|c| c.is_ascii_alphanumeric() || "+/:".contains(c)));
+        let (t, ts) = b.decrypt(&sms).unwrap();
+        assert_eq!(t.as_str(), "Ciao è così 🎉");
+        assert_eq!(ts, 1_700_000_000);
+        // risposta
+        let mut a = a;
+        let r = b.encrypt("ricevuto", 1).unwrap();
+        assert_eq!(a.decrypt(&r).unwrap().0.as_str(), "ricevuto");
+        assert_eq!(a.fingerprint(), b.fingerprint());
+    }
+
+    #[test]
+    fn ripetuto_rimandato_e_alterato() {
+        let (a, mut b) = pair();
+        let sms = a.encrypt("uno", 1).unwrap();
+        b.decrypt(&sms).unwrap();
+        assert_eq!(b.decrypt(&sms).unwrap_err(), E2eError::Replay);
+        // il mio messaggio rimandato a me
+        let mut a2 = a.clone();
+        assert_eq!(a2.decrypt(&sms).unwrap_err(), E2eError::Replay);
+        // un carattere cambiato
+        let mut bad: Vec<char> = a.encrypt("due", 1).unwrap().chars().collect();
+        let i = bad.len() - 3;
+        bad[i] = if bad[i] == 'A' { 'B' } else { 'A' };
+        assert!(matches!(b.decrypt(&bad.iter().collect::<String>()), Err(E2eError::BadKey | E2eError::Malformed)));
+        // chiave diversa
+        let mut other = Entry::new("x", new_key().unwrap(), 1, 0);
+        assert_eq!(other.decrypt(&a.encrypt("tre", 1).unwrap()).unwrap_err(), E2eError::BadKey);
+        assert_eq!(b.decrypt("ciao").unwrap_err(), E2eError::NotEncrypted);
+        // decifratura a mano con il codice
+        let sms = a.encrypt("a mano", 1).unwrap();
+        assert_eq!(decrypt_with_key(&parse_code(&a.code()).unwrap(), &sms).unwrap().as_str(), "a mano");
+        assert_eq!(b.decrypt("SPE1:AAAA").unwrap_err(), E2eError::Malformed);
+    }
+
+    #[test]
+    fn codice_della_chiave() {
+        let k = [7u8; 32];
+        let c = code_for(&k);
+        assert_eq!(c.replace('-', "").len(), 56);
+        assert_eq!(parse_code(&c), Some(k));
+        // minuscole, spazi e cifre confuse con lettere
+        let typed = c.to_lowercase().replace('-', " ").replace('o', "0");
+        assert_eq!(parse_code(&typed), Some(k));
+        // errore di battitura: rifiutato
+        let mut wrong: Vec<char> = c.chars().collect();
+        wrong[0] = if wrong[0] == 'A' { 'C' } else { 'A' };
+        assert_eq!(parse_code(&wrong.iter().collect::<String>()), None);
+    }
+
+    #[test]
+    fn portachiavi_salvato() {
+        let (a, mut b) = pair();
+        b.decrypt(&a.encrypt("x", 1).unwrap()).unwrap();
+        let mut ring = KeyRing::default();
+        ring.set(a.clone());
+        ring.set(b);
+        let back = KeyRing::decode(&ring.encode()).unwrap();
+        assert_eq!(back.entries.len(), 2);
+        let mut b2 = back.get("+392").unwrap().clone();
+        assert_eq!(b2.role, 1);
+        // il nonce visto sopravvive al salvataggio
+        assert!(b2.decrypt(&a.encrypt("y", 1).unwrap()).is_ok());
+    }
+
+    #[test]
+    fn base64_e_base32() {
+        for n in 0..40u8 {
+            let v: Vec<u8> = (0..n).map(|i| i.wrapping_mul(37)).collect();
+            assert_eq!(unbase64(&base64(&v)).unwrap(), v);
+            assert_eq!(unbase32(&base32(&v)).unwrap(), v);
+        }
+    }
+}

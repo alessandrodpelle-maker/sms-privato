@@ -350,3 +350,41 @@
 357	MMS (experimental)
 358	Agendado: 
 359	Fotos e mensagens de grupo. Função nova, ainda não testada com todas as operadoras: se causar problemas, desative-a
+360	Criptografia de ponta a ponta
+361	Ativa: as mensagens saem criptografadas
+362	Chave atribuída, envio criptografado pausado
+363	Desativada
+364	Criptografado · {0} SMS
+365	Mensagem criptografada
+366	SMS criptografados de ponta a ponta com {0}
+367	Mensagem criptografada: toque para descriptografar com a chave
+368	Chave
+369	Não foi possível gerar a chave
+370	Dê este código só a {0}, de preferência pessoalmente ou de viva voz. Quem o conhece pode ler suas mensagens criptografadas.
+371	Chave aleatória de 256 bits. Dê só a quem deve ler suas mensagens, de preferência pessoalmente ou de viva voz.
+372	Nova chave
+373	Usar nesta conversa
+374	Chave atribuída: as mensagens para {0} serão enviadas criptografadas
+375	Código da chave
+376	Chave para {0}
+377	Atribuir
+378	Código inválido: verifique se digitou corretamente
+379	Chave atribuída. Mensagens descriptografadas: {0}
+380	Chave atribuída
+381	Usar sempre esta chave para {0}
+382	Descriptografar mensagem
+383	Descriptografar
+384	Chave errada ou código inválido
+385	Gerar uma chave nova
+386	Inserir a chave recebida
+387	Código de verificação
+388	Mostrar a chave
+389	Pausar o envio criptografado
+390	Retomar o envio criptografado
+391	Remover a chave
+392	Remover a chave? As mensagens já descriptografadas continuam legíveis, as próximas criptografadas não.
+393	Remover
+394	Compare com o do telefone de {0}: se for igual, vocês têm a mesma chave.
+395	Para criptografar SMS com alguém: abra a conversa, toque no nome e escolha "Criptografia de ponta a ponta". A outra pessoa também precisa usar o SMS Privato com a mesma chave. A operadora ainda vê quem escreve para quem e quando, não o texto.
+396	Gerador de chaves
+397	Criar uma chave aleatória de 256 bits para compartilhar

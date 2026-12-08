@@ -40,13 +40,18 @@ data class Msg(
     val subId: Int,
     val status: Int,
     val attachments: List<Attachment> = emptyList(),
+    val flags: Int = 0,
 ) {
+    /** Arrivato o partito con cifratura end-to-end. */
+    val e2e get() = flags and E2e.FLAG_OK != 0
+    /** SMS cifrato che non si è potuto leggere (manca la chiave giusta). */
+    val e2eLocked get() = flags and E2e.FLAG_FAILED != 0
     val outgoing get() = folder != Folder.INBOX && folder != Folder.SPAM
     val isMms get() = attachments.isNotEmpty() || address.contains(',')
     /** MMS arrivato ma non ancora scaricato. */
     val pendingMms get() = attachments.firstOrNull { it.mime == Attachment.PENDING }
     /** Testo da mostrare in notifiche e anteprime anche quando il messaggio è solo una foto. */
-    val preview: String get() = body.ifBlank {
+    val preview: String get() = if (e2eLocked) tr("Messaggio cifrato") else body.ifBlank {
         when {
             pendingMms != null -> tr("MMS da scaricare")
             attachments.any { it.isImage } -> tr("Foto")
@@ -144,6 +149,7 @@ object MsgStore {
                 id = bb.long, thread = bb.str(), address = bb.str(), body = bb.str(), date = bb.long,
                 folder = bb.get().toInt(), read = bb.get().toInt() != 0, subId = bb.int, status = bb.int,
                 attachments = List(bb.int) { Attachment(bb.str(), bb.str(), bb.str(), bb.long) },
+                flags = bb.get().toInt(),
             )
         }
         b.fill(0)
@@ -174,8 +180,8 @@ object MsgStore {
     /** Contenuto in chiaro di un allegato (solo in memoria). Dentro run/write. */
     fun attachment(file: String): ByteArray? = NativeCore.storeAttachment(file)
 
-    fun insert(ctx: Context, address: String, body: String, date: Long, folder: Int, read: Boolean, subId: Int, status: Int): Long =
-        NativeCore.storeInsert(address, body, date, folder, read, subId, status, Country.code(ctx))
+    fun insert(ctx: Context, address: String, body: String, date: Long, folder: Int, read: Boolean, subId: Int, status: Int, flags: Int = 0): Long =
+        NativeCore.storeInsert(address, body, date, folder, read, subId, status, Country.code(ctx), flags)
 
     /** Eliminazione automatica dei messaggi vecchi, se attiva. */
     fun applyRetention(ctx: Context) {

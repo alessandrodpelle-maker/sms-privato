@@ -350,3 +350,41 @@
 357	MMS (experimental)
 358	Programado: 
 359	Fotos y mensajes de grupo. Función nueva aún no probada con todos los operadores: si da problemas, desactívala
+360	Cifrado de extremo a extremo
+361	Activado: los mensajes se envían cifrados
+362	Clave asignada, envío cifrado en pausa
+363	Desactivado
+364	Cifrado · {0} SMS
+365	Mensaje cifrado
+366	SMS cifrados de extremo a extremo con {0}
+367	Mensaje cifrado: toca para descifrarlo con la clave
+368	Clave
+369	No se pudo generar la clave
+370	Da este código solo a {0}, mejor en persona o de viva voz. Quien lo conozca puede leer vuestros mensajes cifrados.
+371	Clave aleatoria de 256 bits. Dásela solo a quien deba leer tus mensajes, mejor en persona o de viva voz.
+372	Nueva clave
+373	Usar en este chat
+374	Clave asignada: los mensajes a {0} se enviarán cifrados
+375	Código de la clave
+376	Clave para {0}
+377	Asignar
+378	Código no válido: comprueba que lo has escrito bien
+379	Clave asignada. Mensajes descifrados: {0}
+380	Clave asignada
+381	Usar siempre esta clave para {0}
+382	Descifrar el mensaje
+383	Descifrar
+384	Clave incorrecta o código no válido
+385	Generar una clave nueva
+386	Introducir la clave recibida
+387	Código de verificación
+388	Mostrar la clave
+389	Pausar el envío cifrado
+390	Reanudar el envío cifrado
+391	Quitar la clave
+392	¿Quitar la clave? Los mensajes ya descifrados seguirán legibles, los próximos mensajes cifrados no.
+393	Quitar
+394	Compáralo con el del teléfono de {0}: si coincide, tenéis la misma clave.
+395	Para cifrar los SMS con alguien: abre el chat, toca su nombre y elige "Cifrado de extremo a extremo". La otra persona también debe usar SMS Privato con la misma clave. El operador sigue viendo quién escribe a quién y cuándo, no el texto.
+396	Generador de claves
+397	Crea una clave aleatoria de 256 bits para compartir

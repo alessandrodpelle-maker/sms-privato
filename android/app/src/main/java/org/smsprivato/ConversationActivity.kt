@@ -221,6 +221,7 @@ class ConversationActivity : BaseActivity() {
         resumed = true
         Notifier.cancel(this, thread)
         reload()
+        if (contactName.isNotEmpty()) refreshE2e()
     }
 
     override fun onPause() {
@@ -259,6 +260,9 @@ class ConversationActivity : BaseActivity() {
     private lateinit var addContact: ImageView
     private lateinit var callBtn: View
     private lateinit var recipientHint: TextView
+    /** Invio cifrato end-to-end attivo per questa chat. */
+    private var e2eOn = false
+    private var contactName = ""
     private lateinit var previewRow: LinearLayout
     private lateinit var previewImage: ImageView
     /** Foto scelta per il prossimo MMS (già ridotta e senza EXIF). */
@@ -290,6 +294,8 @@ class ConversationActivity : BaseActivity() {
                 avatar.setAvatar(c?.first, thread, c?.second, 40)
                 addContact.visibility = if (c == null && address.none { it.isLetter() }) View.VISIBLE else View.GONE
                 recipientHint.text = tr("Invio di SMS a {0}", name.substringBefore(' '))
+                contactName = name
+                refreshE2e()
                 // ai mittenti alfanumerici (banche, corrieri) non si può rispondere
                 recipientHint.visibility = if (address.any { it.isLetter() }) View.GONE else View.VISIBLE
             }
@@ -474,9 +480,11 @@ class ConversationActivity : BaseActivity() {
 
     private fun updateCounter() {
         val text = input.text.toString()
-        val c = if (text.isEmpty()) null else NativeCore.smsCount(text)
+        // cifrato: si contano gli SMS del testo che parte davvero (più lungo, solo caratteri base)
+        val c = if (text.isEmpty()) null else if (e2eOn) NativeCore.smsCount("A".repeat(E2e.cipherLength(text))) else NativeCore.smsCount(text)
         counter.text = when {
             picked != null || isGroup -> tr("MMS (sperimentale)")
+            e2eOn && c != null -> tr("Cifrato · {0} SMS", c[0])
             c == null -> ""
             c[0] > 1 -> tr("{0} SMS · {1}", c[0], c[1])
             c[1] <= 20 -> c[1].toString()
@@ -528,9 +536,24 @@ class ConversationActivity : BaseActivity() {
         updateCounter()
     }
 
+    /** Stato della cifratura: suggerimento nel campo, riga sopra la barra e contatore. */
+    private fun refreshE2e() {
+        if (isGroup) return
+        val t = thread
+        MsgStore.run(this, { NativeCore.e2eStatus(t) }) { st ->
+            if (isDestroyed || t != thread) return@run
+            e2eOn = st == 1
+            input.hint = if (e2eOn) tr("Messaggio cifrato") else tr("Messaggio")
+            recipientHint.text = if (e2eOn) "🔒 " + tr("SMS cifrati end-to-end con {0}", contactName.substringBefore(' '))
+            else tr("Invio di SMS a {0}", contactName.substringBefore(' '))
+            updateCounter()
+        }
+    }
+
     private fun onMessageTap(m: Msg) {
         val pending = m.pendingMms
         when {
+            m.e2eLocked -> E2e.askDecrypt(this, m, contactName.ifBlank { address })
             m.folder == Folder.FAILED -> retry(m)
             m.folder == Folder.QUEUED -> queuedMenu(m)
             pending != null -> {
@@ -728,6 +751,7 @@ class ConversationActivity : BaseActivity() {
             val img = m.attachments.firstOrNull { it.isImage }
             val others = m.attachments.filter { !it.isImage && it.mime != Attachment.PENDING }
             body.text = when {
+                m.e2eLocked -> "🔒 " + tr("Messaggio cifrato: tocca per decifrarlo con la chiave")
                 pending != null -> tr("MMS da scaricare ({0} KB): tocca per scaricare", (pending.size + 1023) / 1024)
                 others.isNotEmpty() -> (listOf(m.body).filter { it.isNotBlank() } + others.map { "📎 " + it.name.ifBlank { it.mime } }).joinToString("\n")
                 else -> m.body
@@ -761,7 +785,8 @@ class ConversationActivity : BaseActivity() {
             val status = statusLabel(m)
             val time = DateUtils.formatDateTime(context, m.date, DateUtils.FORMAT_SHOW_TIME)
             meta.visibility = if (!joinedBelow || status != null) View.VISIBLE else View.GONE
-            meta.text = status?.let { "$time · $it" } ?: time
+            val shown = status?.let { "$time · $it" } ?: time
+            meta.text = if (m.e2e) "🔒 $shown" else shown
             meta.setTextColor(if (failed) pal.red else pal.textSecondary)
             setPadding(dp(4), if (joinedAbove) dp(1) else dp(4), dp(4), if (joinedBelow) dp(1) else dp(2))
             val g = if (mine) Gravity.END else Gravity.START

@@ -350,3 +350,41 @@
 357	MMS (sperimentale)
 358	Pianificato: 
 359	Foto e messaggi di gruppo. Funzione nuova e non ancora provata con tutti gli operatori: se dà problemi, disattivala
+360	Crittografia end-to-end
+361	Attiva: i messaggi partono cifrati
+362	Chiave assegnata, invio cifrato sospeso
+363	Non attiva
+364	Cifrato · {0} SMS
+365	Messaggio cifrato
+366	SMS cifrati end-to-end con {0}
+367	Messaggio cifrato: tocca per decifrarlo con la chiave
+368	Chiave
+369	Impossibile generare la chiave
+370	Dai questo codice solo a {0}, meglio di persona o a voce. Chi lo conosce può leggere i vostri messaggi cifrati.
+371	Chiave casuale a 256 bit. Dalla solo a chi deve leggere i tuoi messaggi, meglio di persona o a voce.
+372	Nuova chiave
+373	Usa per questa chat
+374	Chiave assegnata: i messaggi a {0} partiranno cifrati
+375	Codice della chiave
+376	Chiave per {0}
+377	Assegna
+378	Codice non valido: controlla di averlo scritto bene
+379	Chiave assegnata. Messaggi decifrati: {0}
+380	Chiave assegnata
+381	Usa sempre questa chiave per {0}
+382	Decifra il messaggio
+383	Decifra
+384	Chiave sbagliata o codice non valido
+385	Genera una chiave nuova
+386	Inserisci la chiave ricevuta
+387	Codice di verifica
+388	Mostra la chiave
+389	Sospendi l'invio cifrato
+390	Riprendi l'invio cifrato
+391	Rimuovi la chiave
+392	Rimuovere la chiave? I messaggi già decifrati restano leggibili, i prossimi messaggi cifrati no.
+393	Rimuovi
+394	Confrontalo con quello sul telefono di {0}: se è uguale, avete la stessa chiave.
+395	Per cifrare gli SMS con una persona: apri la chat, tocca il suo nome e scegli "Crittografia end-to-end". Anche l'altra persona deve usare SMS Privato con la stessa chiave. Il gestore vede ancora chi scrive a chi e quando, non il testo.
+396	Generatore di chiavi
+397	Crea una chiave casuale a 256 bit da condividere

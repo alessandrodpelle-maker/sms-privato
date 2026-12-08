@@ -25,7 +25,8 @@ object Scheduler {
                 val parts = listOfNotNull(photo, text.takeIf { it.isNotBlank() }?.let { MmsPart.text(it) })
                 NativeCore.storeInsertMms(address, MmsPart.encode(parts), at, Folder.QUEUED, subId, Status.PENDING, Country.code(ctx))
             } else {
-                MsgStore.insert(ctx, address, text, at, Folder.QUEUED, true, subId, Status.PENDING)
+                val flags = if (E2e.sendEncrypted(NativeCore.threadKey(address, Country.code(ctx)))) E2e.FLAG_OK else 0
+                MsgStore.insert(ctx, address, text, at, Folder.QUEUED, true, subId, Status.PENDING, flags)
             }
         }
         rearm(ctx)

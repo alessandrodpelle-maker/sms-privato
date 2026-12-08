@@ -137,6 +137,12 @@ internal fun SettingsActivity.security() {
     header(tr("Archivio"))
     note(tr("I messaggi sono salvati solo in un archivio cifrato (XChaCha20-Poly1305) dentro l'app. La chiave è protetta dal chip di sicurezza del telefono: nessun'altra app può leggerli, nemmeno con il permesso SMS."))
 
+    header(tr("Crittografia end-to-end"))
+    note(tr("Per cifrare gli SMS con una persona: apri la chat, tocca il suo nome e scegli \"Crittografia end-to-end\". Anche l'altra persona deve usare SMS Privato con la stessa chiave. Il gestore vede ancora chi scrive a chi e quando, non il testo."))
+    row(tr("Generatore di chiavi"), tr("Crea una chiave casuale a 256 bit da condividere"), R.drawable.ic_key) {
+        E2e.showGenerator(this, null, null)
+    }
+
     header(tr("Blocco app"))
     lock()
 

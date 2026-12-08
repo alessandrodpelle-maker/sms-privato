@@ -94,3 +94,13 @@ aggiornamenti non si installano sopra la versione precedente.
 ## Licenza
 
 GNU GPL v3 o successiva, come Dialer Privato. Vedi [LICENSE](LICENSE).
+
+## Crittografia end-to-end (SMS)
+
+Due persone che usano SMS Privato possono cifrare i loro SMS con una chiave condivisa:
+dettagli della chat → "Crittografia end-to-end" → genera una chiave e passala all'altra persona
+(meglio di persona o a voce), oppure inserisci quella ricevuta. Il "codice di verifica" deve
+essere uguale sui due telefoni. Gli SMS partono come `SPE1:…` (XChaCha20-Poly1305, nonce casuale,
+protezione dai messaggi ripetuti e rimandati indietro) e occupano circa il doppio dello spazio.
+Il gestore vede ancora chi scrive a chi e quando, non il testo. Gli MMS non sono cifrati.
+Le chiavi stanno cifrate nell'archivio dell'app e non sono incluse nel backup.

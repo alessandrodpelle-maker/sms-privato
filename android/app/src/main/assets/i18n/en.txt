@@ -350,3 +350,41 @@
 357	MMS (experimental)
 358	Scheduled: 
 359	Photos and group messages. A new feature not yet tested with every carrier: if it causes problems, turn it off
+360	End-to-end encryption
+361	On: messages are sent encrypted
+362	Key assigned, encrypted sending paused
+363	Off
+364	Encrypted · {0} SMS
+365	Encrypted message
+366	End-to-end encrypted SMS with {0}
+367	Encrypted message: tap to decrypt it with the key
+368	Key
+369	Couldn't generate the key
+370	Give this code only to {0}, ideally in person or by voice. Anyone who knows it can read your encrypted messages.
+371	Random 256-bit key. Give it only to whoever must read your messages, ideally in person or by voice.
+372	New key
+373	Use for this chat
+374	Key assigned: messages to {0} will be sent encrypted
+375	Key code
+376	Key for {0}
+377	Assign
+378	Invalid code: check that you typed it correctly
+379	Key assigned. Messages decrypted: {0}
+380	Key assigned
+381	Always use this key for {0}
+382	Decrypt message
+383	Decrypt
+384	Wrong key or invalid code
+385	Generate a new key
+386	Enter the key you received
+387	Verification code
+388	Show key
+389	Pause encrypted sending
+390	Resume encrypted sending
+391	Remove key
+392	Remove the key? Messages already decrypted stay readable, future encrypted messages won't be.
+393	Remove
+394	Compare it with the one on {0}'s phone: if it matches, you have the same key.
+395	To encrypt SMS with someone: open the chat, tap their name and choose "End-to-end encryption". The other person must also use SMS Privato with the same key. The carrier still sees who texts whom and when, not the text.
+396	Key generator
+397	Create a random 256-bit key to share

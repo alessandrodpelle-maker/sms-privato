@@ -25,6 +25,8 @@ class ContactDetailsActivity : BaseActivity() {
     private val isGroup get() = address.contains(',')
     private val numeric get() = address.none { it.isLetter() }
     private lateinit var notifySubtitle: TextView
+    private lateinit var e2eSubtitle: TextView
+    private var displayName = ""
     private lateinit var archiveLabel: TextView
     private lateinit var contactAction: Pair<ImageView, TextView>
 
@@ -57,6 +59,11 @@ class ContactDetailsActivity : BaseActivity() {
             setPadding(dp(8), dp(20), dp(8), dp(20))
         }
 
+        e2eSubtitle = text("", 13f, pal.textSecondary)
+        val e2eRow = option(R.drawable.ic_lock, text(tr("Crittografia end-to-end"), 16f, pal.text), e2eSubtitle) {
+            E2e.manage(this, thread, displayName.ifBlank { address }) { refresh() }
+        }
+        if (isGroup) e2eRow.visibility = View.GONE
         notifySubtitle = text("", 13f, pal.textSecondary)
         val notify = option(R.drawable.ic_notifications, text(tr("Notifiche"), 16f, pal.text), notifySubtitle) { chooseNotifications() }
         archiveLabel = text("", 16f, pal.text)
@@ -78,7 +85,7 @@ class ContactDetailsActivity : BaseActivity() {
         val content = vbox(
             hbox(back).apply { setPadding(dp(4), dp(8), 0, 0) },
             avatar, name, number, actions,
-            notify, archive, delete, block, participants,
+            e2eRow, notify, archive, delete, block, participants,
         ).apply {
             avatar.layoutParams = lp(dp(96), dp(96)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) }
             name.setPadding(dp(24), dp(16), dp(24), dp(2))
@@ -99,6 +106,7 @@ class ContactDetailsActivity : BaseActivity() {
                 val first = found.first().second
                 name.text = if (isGroup) found.joinToString(", ") { (a, c) -> c?.first?.takeIf { it.isNotBlank() } ?: a }
                 else first?.first?.takeIf { it.isNotBlank() } ?: address
+                displayName = name.text.toString()
                 avatar.setAvatar(if (isGroup) null else first?.first, thread, if (isGroup) null else first?.second, 96)
                 if (!isGroup && first == null) contactAction.second.text = tr("Aggiungi contatto")
                 if (!isGroup && first == null) number.visibility = View.GONE
@@ -115,6 +123,14 @@ class ContactDetailsActivity : BaseActivity() {
             until == ThreadPrefs.FOREVER -> tr("Disattivate")
             else -> tr("Disattivate fino alle {0}", DateUtils.formatDateTime(this, until, DateUtils.FORMAT_SHOW_TIME or
                 (if (DateUtils.isToday(until)) 0 else DateUtils.FORMAT_SHOW_WEEKDAY)))
+        }
+        val t = thread
+        MsgStore.run(this, { NativeCore.e2eStatus(t) }) { st ->
+            e2eSubtitle.text = when (st) {
+                1 -> tr("Attiva: i messaggi partono cifrati")
+                2 -> tr("Chiave assegnata, invio cifrato sospeso")
+                else -> tr("Non attiva")
+            }
         }
         archiveLabel.text = if (ThreadPrefs.isArchived(this, thread)) tr("Ripristina dall'archivio") else tr("Archivia")
     }

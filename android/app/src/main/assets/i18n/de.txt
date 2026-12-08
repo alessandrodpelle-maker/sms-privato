@@ -350,3 +350,41 @@
 357	MMS (experimentell)
 358	Geplant: 
 359	Fotos und Gruppennachrichten. Neue Funktion, noch nicht mit allen Anbietern getestet: bei Problemen ausschalten
+360	Ende-zu-Ende-Verschlüsselung
+361	An: Nachrichten werden verschlüsselt gesendet
+362	Schlüssel zugewiesen, verschlüsseltes Senden pausiert
+363	Aus
+364	Verschlüsselt · {0} SMS
+365	Verschlüsselte Nachricht
+366	Ende-zu-Ende-verschlüsselte SMS mit {0}
+367	Verschlüsselte Nachricht: tippen, um sie mit dem Schlüssel zu entschlüsseln
+368	Schlüssel
+369	Schlüssel konnte nicht erzeugt werden
+370	Gib diesen Code nur {0}, am besten persönlich oder mündlich. Wer ihn kennt, kann eure verschlüsselten Nachrichten lesen.
+371	Zufälliger 256-Bit-Schlüssel. Gib ihn nur der Person, die deine Nachrichten lesen soll, am besten persönlich oder mündlich.
+372	Neuer Schlüssel
+373	Für diesen Chat verwenden
+374	Schlüssel zugewiesen: Nachrichten an {0} werden verschlüsselt gesendet
+375	Schlüsselcode
+376	Schlüssel für {0}
+377	Zuweisen
+378	Ungültiger Code: prüfe die Eingabe
+379	Schlüssel zugewiesen. Entschlüsselte Nachrichten: {0}
+380	Schlüssel zugewiesen
+381	Diesen Schlüssel immer für {0} verwenden
+382	Nachricht entschlüsseln
+383	Entschlüsseln
+384	Falscher Schlüssel oder ungültiger Code
+385	Neuen Schlüssel erzeugen
+386	Erhaltenen Schlüssel eingeben
+387	Prüfcode
+388	Schlüssel anzeigen
+389	Verschlüsseltes Senden pausieren
+390	Verschlüsseltes Senden fortsetzen
+391	Schlüssel entfernen
+392	Schlüssel entfernen? Bereits entschlüsselte Nachrichten bleiben lesbar, künftige verschlüsselte nicht.
+393	Entfernen
+394	Vergleiche ihn mit dem auf dem Telefon von {0}: Stimmt er überein, habt ihr denselben Schlüssel.
+395	So verschlüsselst du SMS mit jemandem: Chat öffnen, auf den Namen tippen und „Ende-zu-Ende-Verschlüsselung“ wählen. Die andere Person muss ebenfalls SMS Privato mit demselben Schlüssel verwenden. Der Anbieter sieht weiterhin, wer wem wann schreibt, aber nicht den Text.
+396	Schlüsselgenerator
+397	Einen zufälligen 256-Bit-Schlüssel zum Teilen erzeugen

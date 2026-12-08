@@ -12,7 +12,7 @@ object NativeCore {
     @JvmStatic external fun storeIsOpen(): Boolean
     /** Salva un messaggio; restituisce l'id o -1. */
     @JvmStatic external fun storeInsert(
-        address: String, body: String, dateMs: Long, folder: Int, read: Boolean, subId: Int, status: Int, homeCc: String,
+        address: String, body: String, dateMs: Long, folder: Int, read: Boolean, subId: Int, status: Int, homeCc: String, flags: Int,
     ): Long
     @JvmStatic external fun storeSetStatus(id: Long, folder: Int, status: Int): Boolean
     @JvmStatic external fun storeSetRead(id: Long, read: Boolean): Boolean
@@ -65,6 +65,20 @@ object NativeCore {
     @JvmStatic external fun mmsEncodeSend(addresses: String, parts: ByteArray, deliveryReport: Boolean): ByteArray?
     @JvmStatic external fun mmsSendConfStatus(pdu: ByteArray): Int
     @JvmStatic external fun mmsEncodeNotifyResp(transactionId: String, retrieved: Boolean): ByteArray?
+
+    // --- cifratura end-to-end (vedi rust/src/e2e.rs) ---
+    /** 0 nessuna chiave, 1 chiave e invio cifrato, 2 chiave ma invio in chiaro. */
+    @JvmStatic external fun e2eStatus(thread: String): Int
+    @JvmStatic external fun e2eGenerate(): String?
+    @JvmStatic external fun e2eAssign(thread: String, code: String, created: Boolean): Boolean
+    @JvmStatic external fun e2eRemove(thread: String): Boolean
+    @JvmStatic external fun e2eSetSendEncrypted(thread: String, on: Boolean): Boolean
+    @JvmStatic external fun e2eCode(thread: String): String?
+    @JvmStatic external fun e2eFingerprint(thread: String): String?
+    @JvmStatic external fun e2eEncrypt(thread: String, text: String): String?
+    @JvmStatic external fun e2eDecrypt(thread: String, sms: String): String?
+    @JvmStatic external fun e2eDecryptWithCode(code: String, sms: String): String?
+    @JvmStatic external fun storeSetBody(id: Long, body: String, flags: Int): Boolean
 
     // --- invio pianificato ---
     @JvmStatic external fun storeQueued(): ByteArray?

@@ -350,3 +350,41 @@
 357	MMS (expérimental)
 358	Programmé : 
 359	Photos et messages de groupe. Fonction nouvelle, pas encore testée avec tous les opérateurs : en cas de problème, désactivez-la
+360	Chiffrement de bout en bout
+361	Activé : les messages partent chiffrés
+362	Clé attribuée, envoi chiffré en pause
+363	Désactivé
+364	Chiffré · {0} SMS
+365	Message chiffré
+366	SMS chiffrés de bout en bout avec {0}
+367	Message chiffré : touchez pour le déchiffrer avec la clé
+368	Clé
+369	Impossible de générer la clé
+370	Ne donnez ce code qu'à {0}, de préférence en personne ou de vive voix. Quiconque le connaît peut lire vos messages chiffrés.
+371	Clé aléatoire de 256 bits. Ne la donnez qu'à qui doit lire vos messages, de préférence en personne ou de vive voix.
+372	Nouvelle clé
+373	Utiliser pour ce chat
+374	Clé attribuée : les messages à {0} partiront chiffrés
+375	Code de la clé
+376	Clé pour {0}
+377	Attribuer
+378	Code non valide : vérifiez la saisie
+379	Clé attribuée. Messages déchiffrés : {0}
+380	Clé attribuée
+381	Toujours utiliser cette clé pour {0}
+382	Déchiffrer le message
+383	Déchiffrer
+384	Clé incorrecte ou code non valide
+385	Générer une nouvelle clé
+386	Saisir la clé reçue
+387	Code de vérification
+388	Afficher la clé
+389	Suspendre l'envoi chiffré
+390	Reprendre l'envoi chiffré
+391	Supprimer la clé
+392	Supprimer la clé ? Les messages déjà déchiffrés restent lisibles, les prochains messages chiffrés non.
+393	Supprimer
+394	Comparez-le avec celui du téléphone de {0} : s'il est identique, vous avez la même clé.
+395	Pour chiffrer les SMS avec quelqu'un : ouvrez le chat, touchez son nom et choisissez « Chiffrement de bout en bout ». L'autre personne doit aussi utiliser SMS Privato avec la même clé. L'opérateur voit toujours qui écrit à qui et quand, pas le texte.
+396	Générateur de clés
+397	Créer une clé aléatoire de 256 bits à partager
