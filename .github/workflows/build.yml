@@ -70,7 +70,9 @@ jobs:
               echo "::error::KEYSTORE_PASSWORD non apre il keystore di KEYSTORE_B64, oppure manca l'alias 'sms'"
               rm -f android/release.p12; exit 1
             fi
-            printf 'storeFile=release.p12\nstorePassword=%s\nkeyAlias=sms\nkeyPassword=%s\n' "$PW" "$PW" > android/keystore.properties
+            # nel file .properties la barra rovesciata è un carattere speciale: va raddoppiata
+            PWP=$(printf '%s' "$PW" | sed 's/\\/\\\\/g')
+            printf 'storeFile=release.p12\nstorePassword=%s\nkeyAlias=sms\nkeyPassword=%s\n' "$PWP" "$PWP" > android/keystore.properties
             echo "APK firmato con la chiave fissa del progetto"
           else
             echo "::warning::Segreti KEYSTORE_B64/KEYSTORE_PASSWORD assenti: firma con chiave di debug temporanea"
