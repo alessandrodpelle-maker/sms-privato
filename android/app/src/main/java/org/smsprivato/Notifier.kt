@@ -80,7 +80,7 @@ object Notifier {
         val me = Person.Builder().setName(tr("Tu")).build()
         val style = Notification.MessagingStyle(me)
         unread.takeLast(6).forEach { m ->
-            style.addMessage(if (p.notifyPreview) m.body else tr("Nuovo messaggio"), m.date, sender)
+            style.addMessage(if (p.notifyPreview) m.preview else tr("Nuovo messaggio"), m.date, sender)
         }
         val otp = NativeCore.otpCode(last.body)
         val publicVersion = Notification.Builder(ctx, CH_MESSAGES)
@@ -156,11 +156,6 @@ object Notifier {
             .build()
         runCatching { nm(ctx)?.notify(ID_INFO, n) }
     }
-
-    fun mmsUnsupported(ctx: Context) = info(
-        ctx, tr("MMS ricevuto"),
-        tr("Questa versione non apre ancora gli MMS (foto e messaggi di gruppo). Arriveranno in un aggiornamento."),
-    )
 
     fun storeError(ctx: Context) = info(
         ctx, tr("Messaggio non salvato"),

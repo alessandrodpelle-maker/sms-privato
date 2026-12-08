@@ -68,17 +68,6 @@ object Incoming {
     }
 }
 
-/**
- * MMS in arrivo: richiesto dal ruolo di app SMS. Foto e messaggi di gruppo arriveranno in una
- * versione successiva; per ora si avvisa, così un MMS non va perso senza saperlo.
- */
-class MmsReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action != Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION) return
-        Notifier.mmsUnsupported(ctx)
-    }
-}
-
 /** "Rispondi con un messaggio" dalla chiamata in arrivo (telefono o Dialer Privato). */
 class RespondService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null

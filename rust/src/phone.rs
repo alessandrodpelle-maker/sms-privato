@@ -77,9 +77,29 @@ pub fn thread_key(address: &str, default_cc: &str) -> String {
     to_e164(address, default_cc)
 }
 
+/// Chiave di una conversazione di gruppo: le chiavi dei partecipanti, ordinate e senza
+/// doppioni, unite da virgole. Con un solo partecipante è la normale `thread_key`.
+pub fn group_key(addresses: &[String], default_cc: &str) -> String {
+    let mut keys: Vec<String> = addresses
+        .iter()
+        .filter(|a| !a.trim().is_empty())
+        .map(|a| thread_key(a, default_cc))
+        .collect();
+    keys.sort();
+    keys.dedup();
+    keys.join(",")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gruppi() {
+        let a = vec!["+39 333 1234567".to_string(), "340 7654321".to_string(), "+393331234567".to_string()];
+        assert_eq!(group_key(&a, "39"), "+393331234567,+393407654321");
+        assert_eq!(group_key(&["333 1234567".to_string()], "39"), "+393331234567");
+    }
 
     #[test]
     fn normalizza() {

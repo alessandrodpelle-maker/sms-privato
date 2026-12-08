@@ -39,8 +39,27 @@ data class Msg(
     val read: Boolean,
     val subId: Int,
     val status: Int,
+    val attachments: List<Attachment> = emptyList(),
 ) {
     val outgoing get() = folder != Folder.INBOX && folder != Folder.SPAM
+    val isMms get() = attachments.isNotEmpty() || address.contains(',')
+    /** MMS arrivato ma non ancora scaricato. */
+    val pendingMms get() = attachments.firstOrNull { it.mime == Attachment.PENDING }
+    /** Testo da mostrare in notifiche e anteprime anche quando il messaggio è solo una foto. */
+    val preview: String get() = body.ifBlank {
+        when {
+            pendingMms != null -> tr("MMS da scaricare")
+            attachments.any { it.isImage } -> tr("Foto")
+            attachments.isNotEmpty() -> tr("Allegato")
+            else -> ""
+        }
+    }
+}
+
+/** Allegato MMS: il contenuto è un file cifrato (`file`), letto solo in memoria con [MsgStore.attachment]. */
+data class Attachment(val mime: String, val name: String, val file: String, val size: Long) {
+    val isImage get() = mime.startsWith("image/")
+    companion object { const val PENDING = "application/x-mms-pending" }
 }
 
 data class ThreadInfo(
@@ -124,6 +143,7 @@ object MsgStore {
             out += Msg(
                 id = bb.long, thread = bb.str(), address = bb.str(), body = bb.str(), date = bb.long,
                 folder = bb.get().toInt(), read = bb.get().toInt() != 0, subId = bb.int, status = bb.int,
+                attachments = List(bb.int) { Attachment(bb.str(), bb.str(), bb.str(), bb.long) },
             )
         }
         b.fill(0)
@@ -150,6 +170,9 @@ object MsgStore {
     fun threads(spam: Boolean = false) = decodeThreads(NativeCore.storeThreads(spam))
     fun messages(thread: String) = decodeMessages(NativeCore.storeMessages(thread))
     fun search(q: String, limit: Int = 200) = decodeMessages(NativeCore.storeSearch(q, limit))
+
+    /** Contenuto in chiaro di un allegato (solo in memoria). Dentro run/write. */
+    fun attachment(file: String): ByteArray? = NativeCore.storeAttachment(file)
 
     fun insert(ctx: Context, address: String, body: String, date: Long, folder: Int, read: Boolean, subId: Int, status: Int): Long =
         NativeCore.storeInsert(address, body, date, folder, read, subId, status, Country.code(ctx))

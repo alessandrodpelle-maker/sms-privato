@@ -98,8 +98,6 @@
 100	Nachricht nicht gesendet
 101	An {0}. Zum Wiederholen tippen
 102	Zum Wiederholen tippen
-103	MMS empfangen
-104	Diese Version kann MMS (Fotos und Gruppennachrichten) noch nicht öffnen. Sie kommen mit einem Update.
 105	Nachricht nicht gespeichert
 106	Das verschlüsselte Archiv konnte nicht geöffnet werden. Öffne die App für Details.
 107	Code
@@ -300,4 +298,12 @@
 303	Nachricht
 304	Anhängen
 305	SMS an {0} senden
-306	Fotos kommen mit der MMS-Unterstützung in der nächsten Version
+307	Foto
+308	Foto entfernen
+309	MMS an {0} senden
+310	Keine App zum Auswählen von Fotos
+311	Foto kann nicht geöffnet werden
+312	Wird heruntergeladen
+313	MMS zum Herunterladen ({0} KB): zum Herunterladen tippen
+314	MMS zum Herunterladen
+315	Anhang

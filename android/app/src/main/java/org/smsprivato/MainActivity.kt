@@ -403,7 +403,7 @@ class ThreadRow(ctx: Context, private val pal: Palette) : LinearLayout(ctx) {
         val unread = t.unread > 0 && item.match == null
         name.typeface = android.graphics.Typeface.create("sans-serif", if (unread) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         val m = item.match
-        val body = m?.body ?: t.snippet
+        val body = (m?.preview ?: t.snippet).ifBlank { "MMS" }
         val mine = if (m != null) m.outgoing else (t.folder != Folder.INBOX && t.folder != Folder.SPAM)
         val prefix = when {
             !mine -> ""

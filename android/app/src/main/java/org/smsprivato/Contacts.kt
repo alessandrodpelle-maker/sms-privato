@@ -35,6 +35,11 @@ object Contacts {
 
     /** (nome, foto) dal numero; null se non è in rubrica o è un mittente alfanumerico. */
     fun lookup(ctx: Context, number: String): Pair<String, String?>? {
+        // gruppo (MMS): i nomi dei partecipanti
+        if (number.contains(',')) {
+            return number.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                .joinToString(", ") { a -> lookup(ctx, a)?.first?.takeIf { it.isNotBlank() } ?: a } to null
+        }
         if (number.isBlank() || number.any { it.isLetter() } || !can(ctx)) return null
         cache.get(number)?.let { return it }
         if (number in missing) return null

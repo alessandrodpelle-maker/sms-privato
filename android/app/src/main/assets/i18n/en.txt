@@ -98,8 +98,6 @@
 100	Message not sent
 101	To {0}. Tap to retry
 102	Tap to retry
-103	MMS received
-104	This version cannot open MMS yet (photos and group messages). They will come in an update.
 105	Message not saved
 106	The encrypted archive could not be opened. Open the app for details.
 107	Code
@@ -300,4 +298,12 @@
 303	Message
 304	Attach
 305	Sending SMS to {0}
-306	Photos arrive with MMS support, in the next version
+307	Photo
+308	Remove photo
+309	Sending MMS to {0}
+310	No app available to pick photos
+311	Couldn't open the photo
+312	Downloading
+313	MMS to download ({0} KB): tap to download
+314	MMS to download
+315	Attachment

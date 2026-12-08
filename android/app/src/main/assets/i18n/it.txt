@@ -98,8 +98,6 @@
 100	Messaggio non inviato
 101	A {0}. Tocca per riprovare
 102	Tocca per riprovare
-103	MMS ricevuto
-104	Questa versione non apre ancora gli MMS (foto e messaggi di gruppo). Arriveranno in un aggiornamento.
 105	Messaggio non salvato
 106	L'archivio cifrato non si è aperto. Apri l'app per i dettagli.
 107	Codice
@@ -300,4 +298,12 @@
 303	Messaggio
 304	Allega
 305	Invio di SMS a {0}
-306	Le foto arrivano con il supporto MMS, nella prossima versione
+307	Foto
+308	Rimuovi la foto
+309	Invio di MMS a {0}
+310	Nessuna app per scegliere le foto
+311	Impossibile aprire la foto
+312	Scaricamento in corso
+313	MMS da scaricare ({0} KB): tocca per scaricare
+314	MMS da scaricare
+315	Allegato

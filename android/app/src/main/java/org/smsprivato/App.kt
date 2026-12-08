@@ -20,6 +20,8 @@ class App : Application() {
         // libreria Rust e archivio si preparano in parallelo alla prima schermata
         MsgStore.run(this, { true })
         MsgStore.applyRetention(this)
+        // allegati orfani e file di scambio MMS rimasti da sessioni interrotte
+        MsgStore.run(this, { NativeCore.storeCleanAttachments(); Mms.cleanup(this); true })
     }
 
     override fun onTrimMemory(level: Int) {

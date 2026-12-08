@@ -50,4 +50,19 @@ object NativeCore {
         allowList: String,
     ): Int
     @JvmStatic external fun matchesPattern(pattern: String, number: String, homeCc: String): Boolean
+
+    // --- MMS (vedi rust/src/mms.rs) ---
+    @JvmStatic external fun storeAttachment(file: String): ByteArray?
+    @JvmStatic external fun storeCleanAttachments(): Int
+    /** parts: [u32 n][mime, nome, u32 len, dati]... (vedi MmsParts). */
+    @JvmStatic external fun storeInsertMms(
+        addresses: String, parts: ByteArray, dateMs: Long, folder: Int, subId: Int, status: Int, homeCc: String,
+    ): Long
+    /** [id i64][transaction id][content location][mittente], vuoto se non valida o doppione. */
+    @JvmStatic external fun mmsOnNotification(pdu: ByteArray, dateMs: Long, subId: Int, homeCc: String): ByteArray?
+    /** [thread][mittente][testo][u32 allegati], vuoto se la PDU non è valida. */
+    @JvmStatic external fun mmsOnRetrieved(pendingId: Long, pdu: ByteArray, myNumber: String, homeCc: String): ByteArray?
+    @JvmStatic external fun mmsEncodeSend(addresses: String, parts: ByteArray, deliveryReport: Boolean): ByteArray?
+    @JvmStatic external fun mmsSendConfStatus(pdu: ByteArray): Int
+    @JvmStatic external fun mmsEncodeNotifyResp(transactionId: String, retrieved: Boolean): ByteArray?
 }

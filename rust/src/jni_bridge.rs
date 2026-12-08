@@ -4,8 +4,8 @@
 //! Elenchi e messaggi tornano a Kotlin come un unico `byte[]` (interi little endian,
 //! stringhe = lunghezza u32 + UTF-8): una sola copia attraverso JNI, nessun oggetto per campo.
 
-use crate::store::{Folder, Message, Store, ThreadSummary, R, W};
-use crate::{otp, phone, segments, spam};
+use crate::store::{Attachment, Folder, Message, Store, ThreadSummary, MIME_MMS_PENDING, R, W};
+use crate::{mms, otp, phone, segments, spam};
 use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jboolean, jbyteArray, jint, jintArray, jlong, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
@@ -68,9 +68,64 @@ fn encode_messages<'a>(list: impl IntoIterator<Item = &'a Message>) -> Zeroizing
     let mut w = W(Vec::with_capacity(64 + list.len() * 96));
     w.u32(list.len() as u32);
     for m in list {
-        w.msg(m);
+        w.msg(m).atts(&m.attachments);
     }
     Zeroizing::new(w.0)
+}
+
+/// Chiave della conversazione: indirizzi separati da virgola = gruppo.
+fn key_for(address: &str, cc: &str) -> String {
+    if address.contains(',') {
+        let list: Vec<String> = address.split(',').map(|a| a.trim().to_string()).collect();
+        phone::group_key(&list, cc)
+    } else {
+        phone::thread_key(address, cc)
+    }
+}
+
+fn random_hex(n: usize) -> String {
+    let mut b = vec![0u8; n];
+    let _ = getrandom::getrandom(&mut b);
+    b.iter().map(|c| format!("{c:02x}")).collect()
+}
+
+/// Parti di un messaggio da Kotlin: [u32 n][mime, nome, u32 len, dati]...
+fn read_parts(data: &[u8]) -> Option<Vec<mms::Part>> {
+    let mut r = R(data);
+    let n = r.u32()? as usize;
+    if n > 64 {
+        return None;
+    }
+    let mut v = Vec::with_capacity(n);
+    for _ in 0..n {
+        let content_type = r.str()?;
+        let name = r.str()?;
+        let len = r.u32()? as usize;
+        let data = r.bytes(len)?.to_vec();
+        v.push(mms::Part { content_type, name, data, ..Default::default() });
+    }
+    r.0.is_empty().then_some(v)
+}
+
+/// Salva cifrate le parti non testuali (niente SMIL) e restituisce testo e allegati.
+fn store_parts(s: &Store, parts: &[mms::Part]) -> Option<(String, Vec<Attachment>)> {
+    let mut texts = Vec::new();
+    let mut atts = Vec::new();
+    for p in parts {
+        if p.is_smil() {
+            continue;
+        }
+        if p.is_text() {
+            let t = p.text();
+            if !t.trim().is_empty() {
+                texts.push(t.trim().to_string());
+            }
+            continue;
+        }
+        let file = s.save_attachment(&p.data).ok()?;
+        atts.push(Attachment { mime: p.content_type.clone(), name: p.name.clone(), file, size: p.data.len() as u64 });
+    }
+    Some((texts.join("\n"), atts))
 }
 
 fn encode_threads(list: &[ThreadSummary]) -> Zeroizing<Vec<u8>> {
@@ -137,7 +192,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeInsert<'l>(
     with_store(-1, |s| {
         let m = Message {
             id: 0,
-            thread: phone::thread_key(&address, &cc),
+            thread: key_for(&address, &cc),
             address: address.clone(),
             body: body.to_string(),
             date_ms,
@@ -145,6 +200,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeInsert<'l>(
             read: read == JNI_TRUE,
             sub_id,
             status,
+            attachments: Vec::new(),
         };
         s.insert(m).ok().map(|id| id as jlong)
     })
@@ -258,7 +314,20 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeSearch<'l>(
 /// Tutti i messaggi, per il backup cifrato (che Kotlin protegge con la password dell'utente).
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_storeExport(mut env: JNIEnv, _c: JClass) -> jbyteArray {
-    let b = with_store(Zeroizing::new(Vec::new()), |s| Some(encode_messages(s.all())));
+    let b = with_store(Zeroizing::new(Vec::new()), |s| {
+        // formato 2: u32::MAX, versione, poi i messaggi con il contenuto degli allegati
+        let mut w = W(Vec::with_capacity(64 + s.len() * 96));
+        w.u32(u32::MAX).u8(2).u32(s.len() as u32);
+        for m in s.all() {
+            w.msg(m).atts(&m.attachments);
+            for a in &m.attachments {
+                let data = if a.mime == MIME_MMS_PENDING { Default::default() } else { s.load_attachment(&a.file).unwrap_or_default() };
+                w.u32(data.len() as u32);
+                w.0.extend_from_slice(&data);
+            }
+        }
+        Some(Zeroizing::new(w.0))
+    });
     out_bytes(&mut env, &b)
 }
 
@@ -273,18 +342,40 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeImport<'l>(
     let data = Zeroizing::new(env.convert_byte_array(&data).unwrap_or_default());
     with_store(-1, |s| {
         let mut r = R(&data);
-        let n = r.u32()?;
+        let mut n = r.u32()?;
+        let v2 = n == u32::MAX;
+        if v2 {
+            if r.u8()? != 2 {
+                return None;
+            }
+            n = r.u32()?;
+        }
         let mut incoming = Vec::with_capacity(n.min(1 << 20) as usize);
         for _ in 0..n {
-            incoming.push(r.msg()?);
+            if !v2 {
+                incoming.push((r.msg()?, Vec::new()));
+                continue;
+            }
+            let m = r.msg_atts()?;
+            let mut datas = Vec::with_capacity(m.attachments.len());
+            for _ in 0..m.attachments.len() {
+                let len = r.u32()? as usize;
+                datas.push(Zeroizing::new(r.bytes(len)?.to_vec()));
+            }
+            incoming.push((m, datas));
         }
         let mut seen: std::collections::HashSet<(String, i64, u8, String)> = s
             .all()
             .map(|m| (m.thread.clone(), m.date_ms, m.folder as u8, m.body.clone()))
             .collect();
         let mut added = 0;
-        for m in incoming {
+        for (mut m, datas) in incoming {
             if seen.insert((m.thread.clone(), m.date_ms, m.folder as u8, m.body.clone())) {
+                for (a, d) in m.attachments.iter_mut().zip(datas.iter()) {
+                    if a.mime != MIME_MMS_PENDING {
+                        a.file = s.save_attachment(d).ok()?;
+                    }
+                }
                 s.insert(m).ok()?;
                 added += 1;
             }
@@ -402,4 +493,206 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_matchesPattern<'l>(
 ) -> jboolean {
     let (p, n, cc) = (jstr(&mut env, &pattern), jstr(&mut env, &number), jstr(&mut env, &home_cc));
     jbool(guard(false, || spam::matches_cc(&p, &n, &cc)))
+}
+
+// ---------------------------------------------------------------- MMS
+
+/// Contenuto decifrato di un allegato (`null` se non esiste).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeAttachment<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    file: JString<'l>,
+) -> jbyteArray {
+    let f = jstr(&mut env, &file);
+    match with_store(None, |s| Some(s.load_attachment(&f).ok())) {
+        Some(b) => out_bytes(&mut env, &b),
+        None => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeCleanAttachments(_env: JNIEnv, _c: JClass) -> jint {
+    with_store(0, |s| Some(s.clean_attachments() as jint))
+}
+
+/// Salva un MMS in uscita (o una bozza con allegati). `addresses` separati da virgola,
+/// `parts` come in `read_parts`. Restituisce l'id o -1.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeInsertMms<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    addresses: JString<'l>,
+    parts: JByteArray<'l>,
+    date_ms: jlong,
+    folder: jint,
+    sub_id: jint,
+    status: jint,
+    home_cc: JString<'l>,
+) -> jlong {
+    let address = jstr(&mut env, &addresses);
+    let cc = jstr(&mut env, &home_cc);
+    let data = Zeroizing::new(env.convert_byte_array(&parts).unwrap_or_default());
+    with_store(-1, |s| {
+        let parts = read_parts(&data)?;
+        let (body, attachments) = store_parts(s, &parts)?;
+        let m = Message {
+            id: 0,
+            thread: key_for(&address, &cc),
+            address: address.clone(),
+            body,
+            date_ms,
+            folder: Folder::from_u8(folder as u8),
+            read: true,
+            sub_id,
+            status,
+            attachments,
+        };
+        s.insert(m).ok().map(|id| id as jlong)
+    })
+}
+
+/// Notifica WAP push di un MMS: la salva come messaggio "da scaricare" e restituisce
+/// [id i64][transaction id][content location][mittente] (vuoto se non è una notifica valida
+/// o se è un doppione già ricevuto).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_mmsOnNotification<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    pdu: JByteArray<'l>,
+    date_ms: jlong,
+    sub_id: jint,
+    home_cc: JString<'l>,
+) -> jbyteArray {
+    let pdu = env.convert_byte_array(&pdu).unwrap_or_default();
+    let cc = jstr(&mut env, &home_cc);
+    let b = with_store(Vec::new(), |s| {
+        let n = mms::parse_notification(&pdu).ok()?;
+        // i gestori a volte ripetono la notifica: stesso indirizzo di scaricamento = doppione
+        if s.all().any(|m| m.attachments.iter().any(|a| a.mime == MIME_MMS_PENDING && a.name == n.content_location)) {
+            return None;
+        }
+        let from = if n.from.is_empty() { "?".to_string() } else { n.from.clone() };
+        let m = Message {
+            id: 0,
+            thread: phone::thread_key(&from, &cc),
+            address: from.clone(),
+            body: n.subject.clone(),
+            date_ms,
+            folder: Folder::Inbox,
+            read: false,
+            sub_id,
+            status: crate::store::STATUS_PENDING,
+            attachments: vec![Attachment {
+                mime: MIME_MMS_PENDING.into(),
+                name: n.content_location.clone(),
+                file: n.transaction_id.clone(),
+                size: n.size,
+            }],
+        };
+        let id = s.insert(m).ok()?;
+        let mut w = W(Vec::new());
+        w.i64(id as i64).str(&n.transaction_id).str(&n.content_location).str(&from);
+        Some(w.0)
+    });
+    out_bytes(&mut env, &b)
+}
+
+/// MMS scaricato: sostituisce il segnaposto `pending_id` con il messaggio completo
+/// (allegati cifrati, conversazione di gruppo se ci sono altri destinatari).
+/// Restituisce [thread][mittente][testo][u32 allegati] oppure vuoto se la PDU non è valida.
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_mmsOnRetrieved<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    pending_id: jlong,
+    pdu: JByteArray<'l>,
+    my_number: JString<'l>,
+    home_cc: JString<'l>,
+) -> jbyteArray {
+    let pdu = Zeroizing::new(env.convert_byte_array(&pdu).unwrap_or_default());
+    let me = jstr(&mut env, &my_number);
+    let cc = jstr(&mut env, &home_cc);
+    let b = with_store(Vec::new(), |s| {
+        let r = mms::parse_retrieve(&pdu).ok()?;
+        let old = s.get(pending_id as u64)?.clone();
+        let (text, attachments) = store_parts(s, &r.parts)?;
+        let subject = r.subject.trim();
+        let body = if subject.is_empty() || subject.eq_ignore_ascii_case("nosubject") || text.contains(subject) {
+            text
+        } else if text.is_empty() {
+            subject.to_string()
+        } else {
+            format!("{subject}\n{text}")
+        };
+        let people = if r.from.is_empty() { vec![old.address.clone()] } else { mms::participants(&r, &me, &cc) };
+        let address = people.join(",");
+        let m = Message {
+            id: old.id,
+            thread: key_for(&address, &cc),
+            address,
+            body,
+            date_ms: if r.date > 0 { (r.date as i64) * 1000 } else { old.date_ms },
+            folder: old.folder,
+            read: old.read,
+            sub_id: old.sub_id,
+            status: crate::store::STATUS_NONE,
+            attachments,
+        };
+        let mut w = W(Vec::new());
+        w.str(&m.thread).str(&r.from).str(&m.body).u32(m.attachments.len() as u32);
+        s.replace(m).ok()?;
+        Some(w.0)
+    });
+    out_bytes(&mut env, &b)
+}
+
+/// PDU m-send-req per `addresses` (separati da virgola) con le parti date.
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_mmsEncodeSend<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    addresses: JString<'l>,
+    parts: JByteArray<'l>,
+    delivery_report: jboolean,
+) -> jbyteArray {
+    let to: Vec<String> = jstr(&mut env, &addresses).split(',').map(|a| a.trim().to_string()).filter(|a| !a.is_empty()).collect();
+    let data = Zeroizing::new(env.convert_byte_array(&parts).unwrap_or_default());
+    let b = guard(Vec::new(), || {
+        let mut parts = read_parts(&data).unwrap_or_default();
+        for p in parts.iter_mut().filter(|p| p.content_type.starts_with("text/")) {
+            p.charset = 106;
+        }
+        if to.is_empty() || parts.is_empty() {
+            return Vec::new();
+        }
+        mms::encode_send_req(&random_hex(8), &to, "", delivery_report == JNI_TRUE, &parts)
+    });
+    out_bytes(&mut env, &b)
+}
+
+/// Esito di m-send-conf: 0x80 = accettato, altro = errore del gestore, -1 = PDU non valida.
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_mmsSendConfStatus<'l>(
+    env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    pdu: JByteArray<'l>,
+) -> jint {
+    let pdu = env.convert_byte_array(&pdu).unwrap_or_default();
+    guard(-1, || mms::parse_send_conf(&pdu).map(|c| c.response_status as jint).unwrap_or(-1))
+}
+
+/// m-notifyresp-ind (retrieved = true dopo lo scaricamento, false per rimandarlo).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_mmsEncodeNotifyResp<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    transaction_id: JString<'l>,
+    retrieved: jboolean,
+) -> jbyteArray {
+    let tid = jstr(&mut env, &transaction_id);
+    let status = if retrieved == JNI_TRUE { mms::STATUS_RETRIEVED } else { mms::STATUS_DEFERRED };
+    let b = guard(Vec::new(), || mms::encode_notify_resp(&tid, status));
+    out_bytes(&mut env, &b)
 }

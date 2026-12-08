@@ -53,7 +53,7 @@ numeri bloccati di sistema e i controlli di sicurezza della CI.
   impostazioni su un altro telefono, senza cloud.
 - 9 lingue, come il dialer.
 
-Non ancora: MMS (foto e gruppi). Gli MMS ricevuti vengono segnalati con una notifica.
+MMS: ricezione con scaricamento automatico, foto nei fumetti, invio di una foto con testo, gruppi in arrivo. Le foto inviate perdono i dati EXIF (posizione GPS compresa) e tutti gli allegati restano cifrati nell'archivio. Ancora da fare: nuove conversazioni di gruppo, video e audio.
 RCS non è possibile: il servizio è chiuso nell'app di Google.
 
 ## Archivio cifrato

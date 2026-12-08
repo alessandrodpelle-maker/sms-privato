@@ -98,6 +98,14 @@
 
         <!-- Esito dell'invio, conferme di consegna e azioni delle notifiche: solo da PendingIntent dell'app. -->
         <receiver android:name=".SentReceiver" android:exported="false" />
+        <receiver android:name=".MmsResultReceiver" android:exported="false" />
+
+        <!-- File di scambio con il servizio MMS di Android: non esportato, permesso temporaneo per singolo file. -->
+        <provider
+            android:name=".MmsFileProvider"
+            android:authorities="org.smsprivato.mms"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <receiver android:name=".NotificationActionReceiver" android:exported="false" />
 
         <!-- "Rispondi con un messaggio" dalla chiamata in arrivo: solo il sistema (SEND_RESPOND_VIA_MESSAGE). -->

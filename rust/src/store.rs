@@ -90,7 +90,26 @@ pub struct Message {
     /// Abbonamento SIM (doppia SIM); -1 = predefinito.
     pub sub_id: i32,
     pub status: i32,
+    /// Allegati MMS (vuoto per gli SMS). Il contenuto sta in file cifrati a parte.
+    pub attachments: Vec<Attachment>,
 }
+
+/// Allegato di un MMS. `file` è il nome del file cifrato nella cartella degli allegati.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Attachment {
+    pub mime: String,
+    pub name: String,
+    pub file: String,
+    pub size: u64,
+}
+
+/// MMS ricevuto ma non ancora scaricato: l'allegato segnaposto porta l'indirizzo di
+/// scaricamento in `name` e l'id della transazione in `file`.
+pub const MIME_MMS_PENDING: &str = "application/x-mms-pending";
+
+const ATT_MAGIC: &[u8; 8] = b"SMSATT01";
+/// Un allegato MMS non supera qualche MB (i gestori accettano 300 KB - 1 MB, alcuni 5 MB).
+const MAX_ATTACHMENT: usize = 16 << 20;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThreadSummary {
@@ -114,6 +133,7 @@ enum Op {
 
 pub struct Store {
     path: PathBuf,
+    att_dir: PathBuf,
     file: File,
     cipher: XChaCha20Poly1305,
     key: Zeroizing<[u8; 32]>,
@@ -161,6 +181,7 @@ impl Store {
         }
 
         let mut s = Store {
+            att_dir: attachment_dir(&path),
             path,
             file,
             cipher,
@@ -312,6 +333,8 @@ impl Store {
     }
 
     pub fn delete(&mut self, id: u64) -> Result<(), StoreError> {
+        let files: Vec<String> = self.msgs.get(&id).map(|m| m.attachments.iter().map(|a| a.file.clone()).collect()).unwrap_or_default();
+        self.remove_files(&files);
         if !self.msgs.contains_key(&id) {
             return Ok(());
         }
@@ -330,6 +353,13 @@ impl Store {
     }
 
     pub fn delete_thread(&mut self, thread: &str) -> Result<(), StoreError> {
+        let files: Vec<String> = self
+            .msgs
+            .values()
+            .filter(|m| m.thread == thread)
+            .flat_map(|m| m.attachments.iter().map(|a| a.file.clone()))
+            .collect();
+        self.remove_files(&files);
         if !self.msgs.values().any(|m| m.thread == thread) {
             return Ok(());
         }
@@ -339,6 +369,12 @@ impl Store {
     /// Elimina i messaggi più vecchi di `before_ms` (eliminazione automatica). Restituisce quanti.
     pub fn delete_older_than(&mut self, before_ms: i64) -> Result<usize, StoreError> {
         let old: Vec<u64> = self.msgs.values().filter(|m| m.date_ms < before_ms).map(|m| m.id).collect();
+        let files: Vec<String> = old
+            .iter()
+            .filter_map(|id| self.msgs.get(id))
+            .flat_map(|m| m.attachments.iter().map(|a| a.file.clone()))
+            .collect();
+        self.remove_files(&files);
         for &id in &old {
             let plain = Zeroizing::new(encode_op(&Op::Delete(id)));
             let rec = seal(&self.cipher, &plain, &record_aad(&self.file_id, self.seq))?;
@@ -423,6 +459,61 @@ impl Store {
         self.msgs.values()
     }
 
+    // ---------- allegati ----------
+
+    /// Cifra e salva il contenuto di un allegato; restituisce il nome del file da mettere
+    /// in `Attachment::file`.
+    pub fn save_attachment(&self, data: &[u8]) -> Result<String, StoreError> {
+        if data.len() > MAX_ATTACHMENT {
+            return Err(StoreError::Io(io::Error::other("allegato troppo grande")));
+        }
+        fs::create_dir_all(&self.att_dir)?;
+        let name: String = random16()?.iter().map(|b| format!("{b:02x}")).collect();
+        let mut out = Vec::with_capacity(8 + NONCE + data.len() + TAG);
+        out.extend_from_slice(ATT_MAGIC);
+        out.extend_from_slice(&seal(&self.cipher, data, &att_aad(&name))?);
+        let path = self.att_dir.join(&name);
+        let tmp = path.with_extension("tmp");
+        {
+            let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+            f.write_all(&out)?;
+            f.sync_all()?;
+        }
+        fs::rename(&tmp, &path)?;
+        Ok(name)
+    }
+
+    /// Decifra un allegato (in memoria: nessun file in chiaro sul disco).
+    pub fn load_attachment(&self, file: &str) -> Result<Zeroizing<Vec<u8>>, StoreError> {
+        if !valid_att_name(file) {
+            return Err(StoreError::NotFound);
+        }
+        let raw = fs::read(self.att_dir.join(file)).map_err(|_| StoreError::NotFound)?;
+        open_att(&self.cipher, file, &raw)
+    }
+
+    /// Elimina i file di allegati che nessun messaggio usa più (es. dopo uno scaricamento
+    /// interrotto o una pulizia automatica). Restituisce quanti.
+    pub fn clean_attachments(&self) -> usize {
+        let used: std::collections::HashSet<&str> =
+            self.msgs.values().flat_map(|m| m.attachments.iter().map(|a| a.file.as_str())).collect();
+        let Ok(dir) = fs::read_dir(&self.att_dir) else { return 0 };
+        let mut n = 0;
+        for e in dir.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if !used.contains(name.as_str()) && fs::remove_file(e.path()).is_ok() {
+                n += 1;
+            }
+        }
+        n
+    }
+
+    fn remove_files(&self, files: &[String]) {
+        for f in files.iter().filter(|f| valid_att_name(f)) {
+            let _ = fs::remove_file(self.att_dir.join(f));
+        }
+    }
+
     /// Riscrive il file con soli messaggi vivi e una nuova identità (i vecchi record non
     /// sono più validi nemmeno se recuperati dal disco).
     pub fn compact(&mut self) -> Result<(), StoreError> {
@@ -449,8 +540,25 @@ impl Store {
         if new_key.len() != 32 {
             return Err(StoreError::BadKey);
         }
+        let new_cipher = XChaCha20Poly1305::new_from_slice(new_key).map_err(|_| StoreError::BadKey)?;
+        // prima gli allegati: se qualcosa va storto l'archivio resta con la chiave vecchia
+        let files: Vec<String> = self
+            .msgs
+            .values()
+            .flat_map(|m| m.attachments.iter().map(|a| a.file.clone()))
+            .filter(|f| valid_att_name(f) && self.att_dir.join(f).exists())
+            .collect();
+        for f in &files {
+            let plain = self.load_attachment(f)?;
+            let mut out = Vec::with_capacity(plain.len() + 64);
+            out.extend_from_slice(ATT_MAGIC);
+            out.extend_from_slice(&seal(&new_cipher, &plain, &att_aad(f))?);
+            let tmp = self.att_dir.join(f).with_extension("tmp");
+            fs::write(&tmp, &out)?;
+            fs::rename(&tmp, self.att_dir.join(f))?;
+        }
         self.key.copy_from_slice(new_key);
-        self.cipher = XChaCha20Poly1305::new(self.key.as_ref().into());
+        self.cipher = new_cipher;
         self.compact()
     }
 }
@@ -494,6 +602,31 @@ fn random16() -> Result<[u8; 16], StoreError> {
     let mut id = [0u8; 16];
     getrandom::getrandom(&mut id).map_err(|e| io::Error::other(e.to_string()))?;
     Ok(id)
+}
+
+/// Cartella degli allegati cifrati, accanto all'archivio.
+fn attachment_dir(store: &Path) -> PathBuf {
+    store.parent().unwrap_or(Path::new(".")).join("allegati")
+}
+
+fn att_aad(name: &str) -> Vec<u8> {
+    [b"att:".as_slice(), name.as_bytes()].concat()
+}
+
+/// Solo nomi generati da noi (32 cifre esadecimali): niente percorsi.
+fn valid_att_name(name: &str) -> bool {
+    name.len() == 32 && name.bytes().all(|c| c.is_ascii_hexdigit())
+}
+
+fn open_att(cipher: &XChaCha20Poly1305, name: &str, raw: &[u8]) -> Result<Zeroizing<Vec<u8>>, StoreError> {
+    if raw.len() < 8 + NONCE + TAG || &raw[..8] != ATT_MAGIC {
+        return Err(StoreError::Corrupt(0));
+    }
+    let body = &raw[8..];
+    cipher
+        .decrypt(XNonce::from_slice(&body[..NONCE]), Payload { msg: &body[NONCE..], aad: &att_aad(name) })
+        .map(Zeroizing::new)
+        .map_err(|_| StoreError::Corrupt(0))
 }
 
 fn check_aad(file_id: &[u8; 16]) -> Vec<u8> {
@@ -568,6 +701,13 @@ impl W {
             .i32(m.sub_id)
             .i32(m.status)
     }
+    pub fn atts(&mut self, list: &[Attachment]) -> &mut Self {
+        self.u32(list.len() as u32);
+        for a in list {
+            self.str(&a.mime).str(&a.name).str(&a.file).u64(a.size);
+        }
+        self
+    }
 }
 
 pub(crate) struct R<'a>(pub &'a [u8]);
@@ -596,6 +736,10 @@ impl R<'_> {
     pub fn i64(&mut self) -> Option<i64> {
         self.take(8).map(|b| i64::from_le_bytes(b.try_into().unwrap()))
     }
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn bytes(&mut self, n: usize) -> Option<&[u8]> {
+        self.take(n)
+    }
     pub fn str(&mut self) -> Option<String> {
         let n = self.u32()? as usize;
         String::from_utf8(self.take(n)?.to_vec()).ok()
@@ -611,14 +755,34 @@ impl R<'_> {
             read: self.u8()? != 0,
             sub_id: self.i32()?,
             status: self.i32()?,
+            attachments: Vec::new(),
         })
+    }
+    pub fn atts(&mut self) -> Option<Vec<Attachment>> {
+        let n = self.u32()? as usize;
+        if n > 256 {
+            return None;
+        }
+        let mut v = Vec::with_capacity(n);
+        for _ in 0..n {
+            v.push(Attachment { mime: self.str()?, name: self.str()?, file: self.str()?, size: self.u64()? });
+        }
+        Some(v)
+    }
+    /// Messaggio seguito dai suoi allegati.
+    pub fn msg_atts(&mut self) -> Option<Message> {
+        let mut m = self.msg()?;
+        m.attachments = self.atts()?;
+        Some(m)
     }
 }
 
 fn encode_op(op: &Op) -> Vec<u8> {
     let mut w = W(Vec::with_capacity(128));
     match op {
-        Op::Put(m) => w.u8(1).msg(m),
+        // op 1 resta per gli SMS (archivi vecchi compatibili), op 7 = messaggio con allegati
+        Op::Put(m) if m.attachments.is_empty() => w.u8(1).msg(m),
+        Op::Put(m) => w.u8(7).msg(m).atts(&m.attachments),
         Op::SetRead { id, read } => w.u8(2).u64(*id).u8(*read as u8),
         Op::ReadThread(t) => w.u8(3).str(t),
         Op::SetStatus { id, folder, status } => w.u8(4).u64(*id).u8(*folder as u8).i32(*status),
@@ -637,6 +801,7 @@ fn decode_op(b: &[u8]) -> Option<Op> {
         4 => Op::SetStatus { id: r.u64()?, folder: Folder::from_u8(r.u8()?), status: r.i32()? },
         5 => Op::Delete(r.u64()?),
         6 => Op::DeleteThread(r.str()?),
+        7 => Op::Put(r.msg_atts()?),
         _ => return None,
     };
     r.0.is_empty().then_some(op)
@@ -663,7 +828,43 @@ mod tests {
             read: folder != Folder::Inbox,
             sub_id: -1,
             status: STATUS_NONE,
+            attachments: Vec::new(),
         }
+    }
+
+    #[test]
+    fn allegati_cifrati() {
+        let dir = std::env::temp_dir().join(format!("sms_att_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("messaggi.store");
+        let foto = b"\xFF\xD8 dati della foto JPEG".to_vec();
+        let (id, file) = {
+            let mut s = Store::open(&p, &K).unwrap();
+            let file = s.save_attachment(&foto).unwrap();
+            let mut m = msg("+391", "guarda", 10, Folder::Inbox);
+            m.attachments.push(Attachment { mime: "image/jpeg".into(), name: "foto.jpg".into(), file: file.clone(), size: foto.len() as u64 });
+            (s.insert(m).unwrap(), file)
+        };
+        let raw = fs::read(dir.join("allegati").join(&file)).unwrap();
+        assert!(!raw.windows(4).any(|w| w == b"JPEG"));
+        let mut s = Store::open(&p, &K).unwrap();
+        assert_eq!(s.get(id).unwrap().attachments[0].name, "foto.jpg");
+        assert_eq!(&s.load_attachment(&file).unwrap()[..], &foto[..]);
+        assert!(s.load_attachment("../messaggi.store").is_err());
+        // cambio chiave: l'allegato resta leggibile
+        s.rekey(&[9; 32]).unwrap();
+        assert_eq!(&s.load_attachment(&file).unwrap()[..], &foto[..]);
+        drop(s);
+        let mut s = Store::open(&p, &[9; 32]).unwrap();
+        assert_eq!(s.get(id).unwrap().attachments.len(), 1);
+        // file orfano eliminato dalla pulizia, quello in uso no
+        let orfano = s.save_attachment(b"x").unwrap();
+        assert_eq!(s.clean_attachments(), 1);
+        assert!(!dir.join("allegati").join(&orfano).exists());
+        s.delete(id).unwrap();
+        assert!(!dir.join("allegati").join(&file).exists());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     const K: [u8; 32] = [7; 32];
