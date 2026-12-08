@@ -7,6 +7,7 @@ import android.util.Log
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
@@ -83,7 +84,7 @@ object MsgStore {
     /** Esegue [work] sul thread dell'archivio e aspetta (solo fuori dal thread principale, es. ricevitori con goAsync). */
     fun submit(ctx: Context, work: () -> Unit) {
         val app = ctx.applicationContext
-        io.submit { runCatching { if (open(app)) work() }.onFailure { Log.e(TAG, "archivio", it) } }.get()
+        io.submit(Callable { runCatching { if (open(app)) work() }.onFailure { Log.e(TAG, "archivio", it) }; true }).get()
         main.post { changed() }
     }
 
