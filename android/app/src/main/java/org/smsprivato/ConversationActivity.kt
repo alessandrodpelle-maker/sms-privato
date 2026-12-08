@@ -76,6 +76,15 @@ class ConversationActivity : BaseActivity() {
             nameView.layoutParams = lp(0, WRAP, 1f)
             if (address.any { it.isLetter() }) call.visibility = View.GONE
         }
+        // nome e foto aprono i dettagli della conversazione
+        listOf(avatar, nameView).forEach { v ->
+            v.setOnClickListener {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(this, ContactDetailsActivity::class.java)
+                    .putExtra(EXTRA_THREAD, thread).putExtra(EXTRA_ADDRESS, address), REQ_DETAILS)
+            }
+        }
+        nameView.background = ripple(pal.ripple, null, roundRect(0xFFFFFFFF.toInt(), dpf(8f)))
 
         adapter = MsgAdapter()
         list = ListView(this).apply {
@@ -399,6 +408,13 @@ class ConversationActivity : BaseActivity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_DETAILS) {
+            when (resultCode) {
+                ContactDetailsActivity.RESULT_CLOSE_CHAT -> finish()
+                ContactDetailsActivity.RESULT_FOCUS -> { focusId = data?.getLongExtra(EXTRA_FOCUS_ID, -1) ?: -1; reload() }
+            }
+            return
+        }
         val uri = data?.data
         if (requestCode != REQ_PICK_IMAGE || resultCode != RESULT_OK || uri == null) return
         val sub = if (subId >= 0) subId else Prefs(this).sendSubId
@@ -665,6 +681,7 @@ class ConversationActivity : BaseActivity() {
 
     companion object {
         private const val REQ_PICK_IMAGE = 21
+        private const val REQ_DETAILS = 22
         /** Miniature decifrate, solo in memoria. */
         private val thumbs = object : android.util.LruCache<String, Bitmap>(8 * 1024 * 1024) {
             override fun sizeOf(key: String, value: Bitmap) = value.byteCount

@@ -74,6 +74,7 @@
         </activity>
 
         <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".ContactDetailsActivity" android:exported="false" />
 
         <!-- SMS in arrivo: solo il sistema può inviarlo (BROADCAST_SMS). -->
         <receiver

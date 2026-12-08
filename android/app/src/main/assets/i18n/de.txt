@@ -307,3 +307,26 @@
 313	MMS zum Herunterladen ({0} KB): zum Herunterladen tippen
 314	MMS zum Herunterladen
 315	Anhang
+316	Kontaktdaten
+317	Suchen
+318	Blockieren und als Spam melden
+319	Als Spam melden
+320	1 weitere Person
+321	{0} weitere Personen
+322	Kontakt hinzufügen
+323	An
+324	Aus bis {0}
+325	Aus dem Archiv holen
+326	Archivieren
+327	1 Stunde stummschalten
+328	8 Stunden stummschalten
+329	24 Stunden stummschalten
+330	Immer stummschalten
+331	Unterhaltung archiviert
+332	{0} blockieren und die Unterhaltung in den Spam verschieben?
+333	Unterhaltung in den Spam verschieben?
+334	Blockieren
+335	In der Unterhaltung suchen
+336	{0} Ergebnisse
+337	Keine archivierten Unterhaltungen
+338	Archiviert

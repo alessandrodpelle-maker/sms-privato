@@ -69,6 +69,8 @@ object Notifier {
     fun showThread(ctx: Context, thread: String) {
         val p = Prefs(ctx)
         if (!p.notify) return
+        // notifiche disattivate per questa conversazione (dai dettagli della chat)
+        if (ThreadPrefs.mutedUntil(ctx, thread) != 0L) return
         var unread: List<Msg> = emptyList()
         MsgStore.submit(ctx) { unread = MsgStore.messages(thread).filter { it.folder == Folder.INBOX && !it.read } }
         if (unread.isEmpty()) { cancel(ctx, thread); return }

@@ -167,7 +167,15 @@ class MainActivity : BaseActivity() {
         val tab = currentTab
         MsgStore.run(this, {
             if (q.isNotEmpty()) searchItems(q) else {
-                val list = MsgStore.threads(spam = tab == 2).let { t -> if (tab == 1) t.filter { it.unread > 0 } else t }
+                val list = MsgStore.threads(spam = tab == 2).let { t ->
+                    when (tab) {
+                        // le archiviate si vedono solo nel loro filtro
+                        1 -> t.filter { it.unread > 0 && !ThreadPrefs.isArchived(this, it.thread) }
+                        0 -> t.filter { !ThreadPrefs.isArchived(this, it.thread) }
+                        3 -> t.filter { ThreadPrefs.isArchived(this, it.thread) }
+                        else -> t
+                    }
+                }
                 list.map { t -> Contacts.lookup(this, t.address).let { c -> ThreadItem(t, c?.first, c?.second) } }
             }
         }, failed = { if (seq == loadSeq && !isDestroyed) show(emptyList(), q, tab) }) { result ->
@@ -182,6 +190,7 @@ class MainActivity : BaseActivity() {
             MsgStore.lastError != null -> tr("L'archivio cifrato non si è aperto: {0}", MsgStore.lastError)
             q.isNotEmpty() -> tr("Nessun risultato")
             tab == 1 -> tr("Nessun messaggio da leggere")
+            tab == 3 -> tr("Nessuna conversazione archiviata")
             tab == 2 -> tr("Nessun messaggio nello spam.\nQui finiscono i messaggi fermati dal filtro.")
             else -> tr("Nessuna conversazione.\nTocca \"Avvia chat\" per scrivere un messaggio.")
         }
@@ -272,6 +281,7 @@ class MainActivity : BaseActivity() {
 
     private fun overflow() {
         iconMenu(null, listOf(
+            MenuEntry(R.drawable.ic_settings, tr("Impostazioni")) { startActivity(Intent(this, SettingsActivity::class.java)) },
             MenuEntry(R.drawable.ic_check_circle, tr("Segna tutto come letto")) {
                 MsgStore.write(this, { MsgStore.threads(false).filter { it.unread > 0 }.forEach { NativeCore.storeMarkThreadRead(it.thread) } }) {
                     getSystemService(android.app.NotificationManager::class.java)?.cancelAll()
@@ -279,8 +289,8 @@ class MainActivity : BaseActivity() {
             },
             MenuEntry(R.drawable.ic_notifications, tr("Solo non letti")) { setFilter(1) },
             MenuEntry(R.drawable.ic_report, tr("Spam")) { setFilter(2) },
+            MenuEntry(R.drawable.ic_archive, tr("Archiviate")) { setFilter(3) },
             MenuEntry(R.drawable.ic_file_download, tr("Importa gli SMS del telefono")) { ImportSms.offer(this, force = true) },
-            MenuEntry(R.drawable.ic_settings, tr("Impostazioni")) { startActivity(Intent(this, SettingsActivity::class.java)) },
         ))
     }
 
@@ -292,7 +302,7 @@ class MainActivity : BaseActivity() {
 
     private fun setFilter(i: Int) {
         currentTab = i
-        filterChip.text = when (i) { 1 -> tr("Non letti"); 2 -> tr("Spam"); else -> "" }
+        filterChip.text = when (i) { 1 -> tr("Non letti"); 2 -> tr("Spam"); 3 -> tr("Archiviate"); else -> "" }
         filterChip.visibility = if (i == 0) View.GONE else View.VISIBLE
         startChat.visibility = if (i == 2) View.GONE else View.VISIBLE
         if (::adapter.isInitialized) reload()

@@ -120,6 +120,7 @@ object Mms {
         intent.getStringExtra("tid")?.let { tid -> sendResponse(ctx, NativeCore.mmsEncodeNotifyResp(tid, true), subId) }
         var spam = false
         MsgStore.submit(ctx) { spam = MsgStore.messages(thread).any { it.id == id && it.folder == Folder.SPAM } }
+        ThreadPrefs.onIncoming(ctx, thread)
         if (!spam) Notifier.showThread(ctx, thread)
     }
 

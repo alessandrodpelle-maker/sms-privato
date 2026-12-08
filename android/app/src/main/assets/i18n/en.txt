@@ -307,3 +307,26 @@
 313	MMS to download ({0} KB): tap to download
 314	MMS to download
 315	Attachment
+316	Contact info
+317	Search
+318	Block and report spam
+319	Report as spam
+320	1 other person
+321	{0} other people
+322	Add contact
+323	On
+324	Off until {0}
+325	Unarchive
+326	Archive
+327	Mute for 1 hour
+328	Mute for 8 hours
+329	Mute for 24 hours
+330	Mute always
+331	Conversation archived
+332	Block {0} and move the conversation to spam?
+333	Move the conversation to spam?
+334	Block
+335	Search in conversation
+336	{0} results
+337	No archived conversations
+338	Archived

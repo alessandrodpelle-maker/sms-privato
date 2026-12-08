@@ -52,7 +52,9 @@ object Incoming {
             Notifier.storeError(ctx)
             return
         }
-        if (!spam) Notifier.showThread(ctx, NativeCore.threadKey(address, Country.code(ctx)))
+        val thread = NativeCore.threadKey(address, Country.code(ctx))
+        ThreadPrefs.onIncoming(ctx, thread)
+        if (!spam) Notifier.showThread(ctx, thread)
     }
 
     /** Regole del filtro spam (in Rust). I contatti passano sempre se l'opzione è attiva. */

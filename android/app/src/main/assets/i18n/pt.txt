@@ -307,3 +307,26 @@
 313	MMS para baixar ({0} KB): toque para baixar
 314	MMS para baixar
 315	Anexo
+316	Dados do contato
+317	Pesquisar
+318	Bloquear e denunciar como spam
+319	Denunciar como spam
+320	Mais 1 pessoa
+321	Mais {0} pessoas
+322	Adicionar contato
+323	Ativadas
+324	Desativadas até {0}
+325	Desarquivar
+326	Arquivar
+327	Silenciar por 1 hora
+328	Silenciar por 8 horas
+329	Silenciar por 24 horas
+330	Silenciar sempre
+331	Conversa arquivada
+332	Bloquear {0} e mover a conversa para o spam?
+333	Mover a conversa para o spam?
+334	Bloquear
+335	Pesquisar na conversa
+336	{0} resultados
+337	Nenhuma conversa arquivada
+338	Arquivadas
