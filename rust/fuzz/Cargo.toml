@@ -1,0 +1,43 @@
+[package]
+name = "sms_core-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+sms_core = { path = ".." }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "mms"
+path = "fuzz_targets/mms.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "e2e"
+path = "fuzz_targets/e2e.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "testo"
+path = "fuzz_targets/testo.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "archivio"
+path = "fuzz_targets/archivio.rs"
+test = false
+doc = false
+bench = false
