@@ -8,7 +8,6 @@ import android.text.TextWatcher
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -81,12 +80,8 @@ class NewMessageActivity : BaseActivity() {
             card.layoutParams = lp(MATCH, 0, 1f)
         })
         styleSystemBars(pal.screen, pal.dark)
-        // tastiera subito aperta sul campo destinatario
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        query.requestFocus()
-        query.postDelayed({
-            if (!isDestroyed) getSystemService(InputMethodManager::class.java)?.showSoftInput(query, InputMethodManager.SHOW_IMPLICIT)
-        }, 150)
+        // tastiera chiusa finché non si tocca il campo destinatario
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         Thread {
             val loaded = Contacts.all(this)
             runOnUiThread { if (!isDestroyed) { all = loaded; filter() } }
@@ -112,7 +107,6 @@ class NewMessageActivity : BaseActivity() {
             Intent(this, ConversationActivity::class.java)
                 .putExtra(ConversationActivity.EXTRA_THREAD, thread)
                 .putExtra(ConversationActivity.EXTRA_ADDRESS, number)
-                .putExtra(ConversationActivity.EXTRA_COMPOSE, true)
                 .apply { shared?.let { putExtra(ConversationActivity.EXTRA_TEXT, it) } },
         )
         finish()

@@ -292,9 +292,12 @@
 294	Swipe down to decline
 295	Decline
 296	No app available for this action
-297	SMS message
 298	Attach a photo
 299	Start chat
 300	No conversations.\nTap "Start chat" to write a message.
 301	Search conversations
 302	Unread only
+303	Message
+304	Attach
+305	Sending SMS to {0}
+306	Photos arrive with MMS support, in the next version

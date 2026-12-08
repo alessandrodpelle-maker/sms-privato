@@ -30,7 +30,9 @@ class Palette(val dark: Boolean, accent: Int = if (dark) 0xFF5B9BFF.toInt() else
     val missed = if (dark) 0xFFFF6B6B.toInt() else 0xFFD93025.toInt()
     val ripple = if (dark) 0x33FFFFFF else 0x1F000000
     /** Superficie delle schermate in stile Material (elenco e chat). */
-    val screen = if (dark) 0xFF121214.toInt() else Color.WHITE
+    val screen = if (dark) 0xFF121214.toInt() else blend(accent, Color.WHITE, 0.025f)
+    /** Fondo dietro la barra in alto della chat; il contenuto sta su un pannello arrotondato `screen`. */
+    val chrome = if (dark) 0xFF1E1F23.toInt() else blend(accent, 0xFFEEF1F5.toInt(), 0.05f)
     /** Barra di ricerca, campo di scrittura e fumetti ricevuti. */
     val surfaceVariant = if (dark) 0xFF2A2A2E.toInt() else 0xFFEEF0F4.toInt()
     /** Fumetti inviati e pulsante "Avvia chat": l'accento schiarito (o scurito) sulla superficie. */

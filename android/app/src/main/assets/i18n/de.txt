@@ -292,9 +292,12 @@
 294	Nach unten wischen zum Ablehnen
 295	Ablehnen
 296	Keine App für diese Aktion verfügbar
-297	SMS-Nachricht
 298	Foto anhängen
 299	Chat starten
 300	Keine Unterhaltungen.\nTippe auf „Chat starten“, um eine Nachricht zu schreiben.
 301	Unterhaltungen durchsuchen
 302	Nur ungelesene
+303	Nachricht
+304	Anhängen
+305	SMS an {0} senden
+306	Fotos kommen mit der MMS-Unterstützung in der nächsten Version

@@ -292,9 +292,12 @@
 294	Balayez vers le bas pour refuser
 295	Refuser
 296	Aucune application disponible pour cette action
-297	Message SMS
 298	Joindre une photo
 299	Démarrer une discussion
 300	Aucune conversation.\nTouchez « Démarrer une discussion » pour écrire un message.
 301	Rechercher dans les conversations
 302	Non lus uniquement
+303	Message
+304	Joindre
+305	Envoi de SMS à {0}
+306	Les photos arriveront avec la prise en charge des MMS, dans la prochaine version

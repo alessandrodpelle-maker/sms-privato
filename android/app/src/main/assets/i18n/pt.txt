@@ -292,9 +292,12 @@
 294	Deslize para baixo para recusar
 295	Recusar
 296	Nenhuma app disponível para esta ação
-297	Mensagem SMS
 298	Anexar uma foto
 299	Iniciar conversa
 300	Nenhuma conversa.\nToque em "Iniciar conversa" para escrever uma mensagem.
 301	Pesquisar nas conversas
 302	Só não lidas
+303	Mensagem
+304	Anexar
+305	Enviando SMS para {0}
+306	As fotos chegam com o suporte a MMS, na próxima versão

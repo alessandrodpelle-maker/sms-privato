@@ -292,9 +292,12 @@
 294	Scorri verso il basso per rifiutare
 295	Rifiuta
 296	Nessuna app disponibile per questa azione
-297	Messaggio SMS
 298	Allega una foto
 299	Avvia chat
 300	Nessuna conversazione.\nTocca "Avvia chat" per scrivere un messaggio.
 301	Cerca nelle conversazioni
 302	Solo non letti
+303	Messaggio
+304	Allega
+305	Invio di SMS a {0}
+306	Le foto arrivano con il supporto MMS, nella prossima versione

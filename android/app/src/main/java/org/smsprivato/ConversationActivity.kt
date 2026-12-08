@@ -23,7 +23,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.EditText
@@ -64,10 +63,13 @@ class ConversationActivity : BaseActivity() {
         val call = toolbarIcon(R.drawable.ic_call, tr("Chiama")) {
             launch(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null)))
         }
+        addContact = toolbarIcon(R.drawable.ic_person_add, tr("Aggiungi ai contatti")) { addToContacts() }.apply {
+            visibility = View.GONE
+        }
         val more = toolbarIcon(R.drawable.ic_more_vert, tr("Altre opzioni")) { menu() }
-        val toolbar = hbox(back, avatar, nameView, call, more).apply {
-            setPadding(dp(4), dp(12), dp(4), dp(8))
-            avatar.layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { leftMargin = dp(4); rightMargin = dp(12) }
+        val toolbar = hbox(back, avatar, nameView, call, addContact, more).apply {
+            setPadding(dp(4), dp(12), dp(4), dp(12))
+            avatar.layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { leftMargin = dp(4); rightMargin = dp(12) }
             nameView.layoutParams = lp(0, WRAP, 1f)
             if (address.any { it.isLetter() }) call.visibility = View.GONE
         }
@@ -84,10 +86,12 @@ class ConversationActivity : BaseActivity() {
             setOnItemLongClickListener { _, _, pos, _ -> messageMenu(msgs[pos]); true }
             setOnItemClickListener { _, _, pos, _ -> msgs[pos].takeIf { it.folder == Folder.FAILED }?.let { retry(it) } }
         }
-        val card = FrameLayout(this).apply { addView(list) }
+        recipientHint = text("", 13f, pal.textSecondary, gravity = Gravity.CENTER).apply {
+            setPadding(dp(24), dp(4), dp(24), dp(8))
+        }
 
         input = EditText(this).apply {
-            hint = tr("Messaggio SMS")
+            hint = tr("Messaggio")
             setHintTextColor(pal.textSecondary)
             setTextColor(pal.text)
             textSize = 16f
@@ -95,7 +99,7 @@ class ConversationActivity : BaseActivity() {
             maxLines = 6
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = if (prefs.incognitoKeyboard) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
-            setPadding(dp(16), dp(10), dp(8), dp(10))
+            setPadding(dp(4), dp(12), dp(4), dp(12))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -121,54 +125,68 @@ class ConversationActivity : BaseActivity() {
             setPadding(dp(12), 0, 0, 0)
             visibility = View.GONE
         }
-        // barra compatta su una riga: cresce solo con il testo (max 6 righe)
-        val field = vbox(input, infoRow).apply {
-            background = roundRect(pal.surfaceVariant, dpf(24f))
-            minimumHeight = dp(48)
-            gravity = Gravity.CENTER_VERTICAL
+        // barra a pillola su una riga: [+] Messaggio [foto], cresce solo con il testo (max 6 righe)
+        attachBtn = toolbarIcon(R.drawable.ic_add_circle, tr("Allega")) { pickAttachment() }.apply {
+            imageTintList = android.content.res.ColorStateList.valueOf(pal.textSecondary)
         }
-        val sendBtn = fab(R.drawable.ic_send, pal.primary, pal.onPrimary, sizeDp = 48, iconDp = 22) { send() }.apply {
+        val galleryBtn = toolbarIcon(R.drawable.ic_image, tr("Allega una foto")) { pickAttachment() }.apply {
+            imageTintList = android.content.res.ColorStateList.valueOf(pal.textSecondary)
+        }
+        val field = vbox(input, infoRow)
+        val pill = hbox(attachBtn, field, galleryBtn).apply {
+            gravity = Gravity.BOTTOM
+            background = roundRect(pal.surfaceVariant, dpf(28f))
+            minimumHeight = dp(56)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            field.layoutParams = lp(0, WRAP, 1f).apply { gravity = Gravity.CENTER_VERTICAL }
+        }
+        val sendBtn = fab(R.drawable.ic_send, pal.primaryContainer, pal.onPrimaryContainer, sizeDp = 56, iconDp = 24) { send() }.apply {
             contentDescription = tr("Invia")
             elevation = 0f
         }
-        attachBtn = toolbarIcon(R.drawable.ic_image, tr("Allega una foto")) { pickAttachment() }.apply {
-            visibility = View.GONE
-        }
-        val compose = hbox(attachBtn, field, sendBtn).apply {
+        val compose = hbox(pill, sendBtn).apply {
             gravity = Gravity.BOTTOM
-            field.layoutParams = lp(0, WRAP, 1f).apply { rightMargin = dp(8) }
-            sendBtn.layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-            setPadding(dp(12), dp(8), dp(12), dp(12))
+            pill.layoutParams = lp(0, WRAP, 1f).apply { rightMargin = dp(8) }
+            sendBtn.layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
+            setPadding(dp(8), dp(4), dp(8), dp(8))
         }
 
-        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.screen))
-        setContentView(vbox(toolbar, card, compose).apply {
-            card.layoutParams = lp(MATCH, 0, 1f)
+        // contenuto su un pannello chiaro con gli angoli superiori arrotondati
+        val panel = vbox(list, recipientHint, compose).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(pal.screen)
+                val r = dpf(28f)
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
+            clipToOutline = true
+            list.layoutParams = lp(MATCH, 0, 1f)
+        }
+
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.chrome))
+        // tastiera chiusa finché non si tocca il campo di scrittura
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        setContentView(vbox(toolbar, panel).apply {
+            panel.layoutParams = lp(MATCH, 0, 1f)
         })
-        styleSystemBars(pal.screen, pal.dark)
+        styleSystemBars(pal.chrome, pal.dark)
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = pal.screen
         loadSims()
         showHeader()
         MsgStore.addListener(onStoreChange)
         restoreDraft()
-        if (composeRequested) showKeyboard()
     }
 
-    /** Tastiera aperta subito con il cursore nel campo (nuovo messaggio o conversazione vuota). */
-    private fun showKeyboard() {
-        input.requestFocus()
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        input.postDelayed({
-            if (!isDestroyed && input.hasFocus()) {
-                getSystemService(InputMethodManager::class.java)?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
-            }
-        }, 150)
+    private fun addToContacts() {
+        launch(Intent(Intent.ACTION_INSERT, android.provider.ContactsContract.Contacts.CONTENT_URI)
+            .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, address))
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         saveDraft()
         input.setText("")
-        if (readIntent(intent)) { showHeader(); restoreDraft(); reload(); if (composeRequested) showKeyboard() }
+        if (readIntent(intent)) { showHeader(); restoreDraft(); reload() }
     }
 
     override fun onResume() {
@@ -206,22 +224,26 @@ class ConversationActivity : BaseActivity() {
             i.getStringExtra(EXTRA_TEXT)?.let { pendingText = it }
         }
         focusId = i.getLongExtra(EXTRA_FOCUS_ID, -1)
-        composeRequested = fromLink || i.getBooleanExtra(EXTRA_COMPOSE, false) || pendingText != null
         return address.isNotBlank()
     }
 
     private var pendingText: String? = null
-    private var composeRequested = false
-    private var keyboardShownForEmpty = false
     private lateinit var infoRow: LinearLayout
+    private lateinit var addContact: ImageView
+    private lateinit var recipientHint: TextView
 
     private fun showHeader() {
         Thread {
             val c = Contacts.lookup(this, address)
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                nameView.text = c?.first?.takeIf { it.isNotBlank() } ?: address
-                avatar.setAvatar(c?.first, thread, c?.second, 36)
+                val name = c?.first?.takeIf { it.isNotBlank() } ?: address
+                nameView.text = name
+                avatar.setAvatar(c?.first, thread, c?.second, 40)
+                addContact.visibility = if (c == null && address.none { it.isLetter() }) View.VISIBLE else View.GONE
+                recipientHint.text = tr("Invio di SMS a {0}", name.substringBefore(' '))
+                // ai mittenti alfanumerici (banche, corrieri) non si può rispondere
+                recipientHint.visibility = if (address.any { it.isLetter() }) View.GONE else View.VISIBLE
             }
         }.start()
     }
@@ -236,8 +258,7 @@ class ConversationActivity : BaseActivity() {
             val grew = result.size > msgs.size
             msgs = result
             adapter.notifyDataSetChanged()
-            // conversazione ancora vuota: si scrive subito
-            if (result.isEmpty() && !keyboardShownForEmpty) { keyboardShownForEmpty = true; showKeyboard() }
+
             if (focusId >= 0) {
                 val pos = msgs.indexOfFirst { it.id == focusId }
                 if (pos >= 0) list.setSelection(pos)
@@ -318,7 +339,7 @@ class ConversationActivity : BaseActivity() {
     }
 
     /** Allegati (MMS): attivato quando il supporto MMS è disponibile. */
-    private fun pickAttachment() = Unit
+    private fun pickAttachment() = toast(tr("Le foto arrivano con il supporto MMS, nella prossima versione"))
 
     // ---------- doppia SIM ----------
 
@@ -359,10 +380,6 @@ class ConversationActivity : BaseActivity() {
     private fun menu() {
         val entries = mutableListOf<MenuEntry>()
         val numeric = address.none { it.isLetter() }
-        if (numeric && Contacts.lookup(this, address) == null) entries += MenuEntry(R.drawable.ic_person_add, tr("Aggiungi ai contatti")) {
-            launch(Intent(Intent.ACTION_INSERT, android.provider.ContactsContract.Contacts.CONTENT_URI)
-                .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, address))
-        }
         entries += MenuEntry(R.drawable.ic_copy, tr("Copia numero")) { copy(address, false) }
         entries += MenuEntry(R.drawable.ic_report, tr("Sposta nello spam")) {
             MsgStore.write(this, { NativeCore.storeSetThreadSpam(thread, true) }) { finish() }
@@ -509,6 +526,5 @@ class ConversationActivity : BaseActivity() {
         const val EXTRA_ADDRESS = "address"
         const val EXTRA_FOCUS_ID = "focus_id"
         const val EXTRA_TEXT = "text"
-        const val EXTRA_COMPOSE = "compose"
     }
 }
