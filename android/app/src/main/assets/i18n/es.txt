@@ -76,13 +76,10 @@
 75	Sin resultados
 76	No hay mensajes sin leer
 77	No hay mensajes en spam.\nAquí llegan los mensajes detenidos por el filtro.
-78	No hay conversaciones.\nToca el lápiz para escribir un mensaje.
 79	Marcar como leído
 80	No es spam
-81	Buscar en los mensajes
 82	Marcar todo como leído
 83	Ajustes
-84	Conversaciones
 85	No leídos
 86	Spam
 87	Para recibir y enviar SMS, establece SMS Privato como app de SMS predeterminada.
@@ -295,3 +292,9 @@
 294	Desliza hacia abajo para rechazar
 295	Rechazar
 296	No hay ninguna app disponible para esta acción
+297	Mensaje SMS
+298	Adjuntar una foto
+299	Iniciar chat
+300	No hay conversaciones.\nToca "Iniciar chat" para escribir un mensaje.
+301	Buscar en las conversaciones
+302	Solo no leídos

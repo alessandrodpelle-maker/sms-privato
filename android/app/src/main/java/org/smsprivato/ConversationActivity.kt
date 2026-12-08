@@ -43,6 +43,7 @@ class ConversationActivity : BaseActivity() {
     private lateinit var input: EditText
     private lateinit var counter: TextView
     private lateinit var simChip: TextView
+    private lateinit var attachBtn: View
     private lateinit var nameView: TextView
     private lateinit var avatar: ImageView
     private var subs: List<SubscriptionInfo> = emptyList()
@@ -81,14 +82,10 @@ class ConversationActivity : BaseActivity() {
             setOnItemLongClickListener { _, _, pos, _ -> messageMenu(msgs[pos]); true }
             setOnItemClickListener { _, _, pos, _ -> msgs[pos].takeIf { it.folder == Folder.FAILED }?.let { retry(it) } }
         }
-        val card = FrameLayout(this).apply {
-            background = roundRect(pal.card, dpf(26f))
-            clipToOutline = true
-            addView(list)
-        }
+        val card = FrameLayout(this).apply { addView(list) }
 
         input = EditText(this).apply {
-            hint = tr("Scrivi un messaggio")
+            hint = tr("Messaggio SMS")
             setHintTextColor(pal.textSecondary)
             setTextColor(pal.text)
             textSize = 16f
@@ -120,21 +117,26 @@ class ConversationActivity : BaseActivity() {
         val field = vbox(input, hbox(simChip, View(this), counter).apply {
             (getChildAt(1).layoutParams as LinearLayout.LayoutParams).apply { width = 0; weight = 1f }
             setPadding(dp(12), 0, 0, 0)
-        }).apply { background = roundRect(pal.surface, dpf(24f)) }
+        }).apply { background = roundRect(pal.surfaceVariant, dpf(24f)) }
         val sendBtn = fab(R.drawable.ic_send, pal.primary, pal.onPrimary, sizeDp = 48, iconDp = 22) { send() }.apply {
             contentDescription = tr("Invia")
             elevation = 0f
         }
-        val compose = hbox(field, sendBtn).apply {
+        attachBtn = toolbarIcon(R.drawable.ic_image, tr("Allega una foto")) { pickAttachment() }.apply {
+            visibility = View.GONE
+        }
+        val compose = hbox(attachBtn, field, sendBtn).apply {
             gravity = Gravity.BOTTOM
             field.layoutParams = lp(0, WRAP, 1f).apply { rightMargin = dp(8) }
             sendBtn.layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
             setPadding(dp(12), dp(8), dp(12), dp(12))
         }
 
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.screen))
         setContentView(vbox(toolbar, card, compose).apply {
-            card.layoutParams = lp(MATCH, 0, 1f).apply { setMargins(dp(12), 0, dp(12), 0) }
+            card.layoutParams = lp(MATCH, 0, 1f)
         })
+        styleSystemBars(pal.screen, pal.dark)
         loadSims()
         showHeader()
         MsgStore.addListener(onStoreChange)
@@ -283,6 +285,9 @@ class ConversationActivity : BaseActivity() {
         }
     }
 
+    /** Allegati (MMS): attivato quando il supporto MMS è disponibile. */
+    private fun pickAttachment() = Unit
+
     // ---------- doppia SIM ----------
 
     private fun loadSims() {
@@ -387,8 +392,12 @@ class ConversationActivity : BaseActivity() {
             val v = (convertView as? Bubble) ?: Bubble()
             val m = msgs[p]
             val prev = msgs.getOrNull(p - 1)
+            val next = msgs.getOrNull(p + 1)
             val newDay = prev == null || !sameDay(prev.date, m.date)
-            v.bind(m, newDay)
+            // fumetti dello stesso mittente a meno di 2 minuti l'uno dall'altro formano un gruppo
+            fun joined(a: Msg?, b: Msg?) = a != null && b != null && a.outgoing == b.outgoing &&
+                kotlin.math.abs(b.date - a.date) < 120_000 && sameDay(a.date, b.date)
+            v.bind(m, newDay, joinedAbove = !newDay && joined(prev, m), joinedBelow = joined(m, next))
             return v
         }
     }
@@ -419,25 +428,40 @@ class ConversationActivity : BaseActivity() {
             addView(meta, lp(WRAP, WRAP))
         }
 
-        fun bind(m: Msg, newDay: Boolean) {
+        fun bind(m: Msg, newDay: Boolean, joinedAbove: Boolean, joinedBelow: Boolean) {
             day.visibility = if (newDay) View.VISIBLE else View.GONE
             if (newDay) day.text = DateUtils.formatDateTime(context, m.date, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY)
             body.text = m.body
             val mine = m.outgoing
             val failed = m.folder == Folder.FAILED
-            body.setTextColor(if (mine) pal.onPrimary else pal.text)
-            body.setLinkTextColor(if (mine) pal.onPrimary else pal.primary)
-            body.background = roundRect(
-                when {
+            val fg = when {
+                failed -> 0xFFFFFFFF.toInt()
+                mine -> pal.onPrimaryContainer
+                else -> pal.text
+            }
+            body.setTextColor(fg)
+            body.setLinkTextColor(fg)
+            // angoli come nelle app Material: più stretti sul lato del mittente dove il gruppo continua
+            val big = dpf(20f); val small = dpf(4f)
+            val top = if (joinedAbove) small else big
+            val bottom = if (joinedBelow) small else big
+            val radii = if (mine) floatArrayOf(big, big, top, top, bottom, bottom, big, big)
+            else floatArrayOf(top, top, big, big, big, big, bottom, bottom)
+            body.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadii = radii
+                setColor(when {
                     failed -> pal.red
-                    mine -> pal.primary
-                    else -> if (pal.dark) 0xFF2C2C2E.toInt() else 0xFFE9E9EB.toInt()
-                }, dpf(18f),
-            )
+                    mine -> pal.primaryContainer
+                    else -> pal.surfaceVariant
+                })
+            }
             body.maxWidth = (resources.displayMetrics.widthPixels * 0.78f).toInt()
+            val status = statusLabel(m)
             val time = DateUtils.formatDateTime(context, m.date, DateUtils.FORMAT_SHOW_TIME)
-            meta.text = statusLabel(m)?.let { "$time · $it" } ?: time
+            meta.visibility = if (!joinedBelow || status != null) View.VISIBLE else View.GONE
+            meta.text = status?.let { "$time · $it" } ?: time
             meta.setTextColor(if (failed) pal.red else pal.textSecondary)
+            setPadding(dp(4), if (joinedAbove) dp(1) else dp(4), dp(4), if (joinedBelow) dp(1) else dp(2))
             val g = if (mine) Gravity.END else Gravity.START
             (body.layoutParams as LayoutParams).gravity = g
             (meta.layoutParams as LayoutParams).gravity = g

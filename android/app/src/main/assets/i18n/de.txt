@@ -76,13 +76,10 @@
 75	Keine Ergebnisse
 76	Keine ungelesenen Nachrichten
 77	Keine Nachrichten im Spam.\nHier landen die vom Filter gestoppten Nachrichten.
-78	Keine Unterhaltungen.\nTippe auf den Stift, um eine Nachricht zu schreiben.
 79	Als gelesen markieren
 80	Kein Spam
-81	In Nachrichten suchen
 82	Alle als gelesen markieren
 83	Einstellungen
-84	Unterhaltungen
 85	Ungelesen
 86	Spam
 87	Um SMS zu empfangen und zu senden, lege SMS Privato als Standard-SMS-App fest.
@@ -295,3 +292,9 @@
 294	Nach unten wischen zum Ablehnen
 295	Ablehnen
 296	Keine App für diese Aktion verfügbar
+297	SMS-Nachricht
+298	Foto anhängen
+299	Chat starten
+300	Keine Unterhaltungen.\nTippe auf „Chat starten“, um eine Nachricht zu schreiben.
+301	Unterhaltungen durchsuchen
+302	Nur ungelesene

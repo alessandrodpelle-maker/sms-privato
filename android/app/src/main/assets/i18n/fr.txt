@@ -76,13 +76,10 @@
 75	Aucun résultat
 76	Aucun message non lu
 77	Aucun message dans les spams.\nLes messages arrêtés par le filtre arrivent ici.
-78	Aucune conversation.\nTouchez le crayon pour écrire un message.
 79	Marquer comme lu
 80	Pas un spam
-81	Rechercher dans les messages
 82	Tout marquer comme lu
 83	Paramètres
-84	Conversations
 85	Non lus
 86	Spam
 87	Pour recevoir et envoyer des SMS, définissez SMS Privato comme appli SMS par défaut.
@@ -295,3 +292,9 @@
 294	Balayez vers le bas pour refuser
 295	Refuser
 296	Aucune application disponible pour cette action
+297	Message SMS
+298	Joindre une photo
+299	Démarrer une discussion
+300	Aucune conversation.\nTouchez « Démarrer une discussion » pour écrire un message.
+301	Rechercher dans les conversations
+302	Non lus uniquement

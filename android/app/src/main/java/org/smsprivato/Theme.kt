@@ -29,6 +29,18 @@ class Palette(val dark: Boolean, accent: Int = if (dark) 0xFF5B9BFF.toInt() else
     val red = 0xFFD93025.toInt()
     val missed = if (dark) 0xFFFF6B6B.toInt() else 0xFFD93025.toInt()
     val ripple = if (dark) 0x33FFFFFF else 0x1F000000
+    /** Superficie delle schermate in stile Material (elenco e chat). */
+    val screen = if (dark) 0xFF121214.toInt() else Color.WHITE
+    /** Barra di ricerca, campo di scrittura e fumetti ricevuti. */
+    val surfaceVariant = if (dark) 0xFF2A2A2E.toInt() else 0xFFEEF0F4.toInt()
+    /** Fumetti inviati e pulsante "Avvia chat": l'accento schiarito (o scurito) sulla superficie. */
+    val primaryContainer = blend(accent, screen, if (dark) 0.32f else 0.16f)
+    val onPrimaryContainer = text
+
+    private fun blend(fg: Int, bg: Int, a: Float): Int {
+        fun ch(shift: Int) = (((fg shr shift) and 0xFF) * a + ((bg shr shift) and 0xFF) * (1 - a)).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
 }
 
 fun Context.isDarkTheme(): Boolean = when (Prefs(this).theme) {

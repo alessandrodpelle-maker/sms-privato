@@ -76,13 +76,10 @@
 75	No results
 76	No unread messages
 77	No messages in spam.\nMessages stopped by the filter end up here.
-78	No conversations.\nTap the pencil to write a message.
 79	Mark as read
 80	Not spam
-81	Search messages
 82	Mark all as read
 83	Settings
-84	Conversations
 85	Unread
 86	Spam
 87	To receive and send SMS, set SMS Privato as the default SMS app.
@@ -295,3 +292,9 @@
 294	Swipe down to decline
 295	Decline
 296	No app available for this action
+297	SMS message
+298	Attach a photo
+299	Start chat
+300	No conversations.\nTap "Start chat" to write a message.
+301	Search conversations
+302	Unread only

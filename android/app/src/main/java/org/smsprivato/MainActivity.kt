@@ -29,17 +29,19 @@ import android.widget.TextView
 class ThreadItem(val info: ThreadInfo, val name: String?, val photo: String?, val match: Msg? = null)
 
 /**
- * Schermata principale, con lo stesso stile del dialer: titolo grande, barra di ricerca,
- * schede Conversazioni / Non letti / Spam e pulsante per scrivere un nuovo messaggio.
+ * Schermata principale in stile Material: barra di ricerca in alto, un solo elenco di conversazioni
+ * e il pulsante "Avvia chat". Non letti e Spam sono filtri nel menu, mostrati da una pillola chiudibile.
  */
 class MainActivity : BaseActivity() {
 
     private lateinit var search: EditText
-    private lateinit var title: TextView
-    private lateinit var tabs: List<LinearLayout>
+    private lateinit var filterChip: TextView
+    private lateinit var startChat: LinearLayout
+    private lateinit var startChatLabel: TextView
     private lateinit var adapter: ThreadAdapter
     private lateinit var empty: TextView
     private lateinit var banner: LinearLayout
+    /** 0 tutte, 1 solo non lette, 2 spam. */
     private var currentTab = 0
     private var items: List<ThreadItem> = emptyList()
     private var createdAnim = Anim.level
@@ -50,20 +52,29 @@ class MainActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.screen))
         val root = FrameLayout(this)
         val column = vbox()
-        title = text(tr("Messaggi"), 34f, pal.text, gravity = Gravity.CENTER)
-        column.addView(title, lp(MATCH, dp(150)))
-        column.addView(searchBar(), lp(MATCH, WRAP).apply { setMargins(dp(16), dp(12), dp(16), dp(8)) })
+        column.addView(searchBar(), lp(MATCH, WRAP).apply { setMargins(dp(16), dp(8), dp(16), dp(8)) })
+        filterChip = text("", 14f, pal.onPrimaryContainer, medium = true).apply {
+            background = ripple(pal.ripple, roundRect(pal.primaryContainer, dpf(16f)))
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            compoundDrawablePadding = dp(6)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_close, 0)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(pal.onPrimaryContainer)
+            visibility = View.GONE
+            setOnClickListener { setFilter(0) }
+        }
+        column.addView(filterChip, lp(WRAP, WRAP).apply { setMargins(dp(20), 0, dp(16), dp(4)) })
         banner = roleBanner()
-        column.addView(banner, lp(MATCH, WRAP).apply { setMargins(dp(12), dp(4), dp(12), dp(4)) })
+        column.addView(banner, lp(MATCH, WRAP).apply { setMargins(dp(16), dp(4), dp(16), dp(8)) })
 
         adapter = ThreadAdapter()
         val list = ListView(this).apply {
             this.adapter = this@MainActivity.adapter
             divider = null
             selector = android.graphics.drawable.ColorDrawable(0)
-            setPadding(0, dp(4), 0, dp(88))
+            setPadding(0, 0, 0, dp(96))
             clipToPadding = false
             setOnItemClickListener { _, _, pos, _ -> open(items[pos]) }
             setOnItemLongClickListener { _, v, pos, _ ->
@@ -71,32 +82,52 @@ class MainActivity : BaseActivity() {
                 threadMenu(items[pos]); true
             }
             setOnScrollListener(object : AbsListView.OnScrollListener {
+                private var lastFirst = 0
                 override fun onScrollStateChanged(view: AbsListView?, state: Int) {
                     if (state != AbsListView.OnScrollListener.SCROLL_STATE_IDLE) hideKeyboard()
                 }
-                override fun onScroll(v: AbsListView?, a: Int, b: Int, c: Int) {}
+                // come nelle app Material: il pulsante si riduce all'icona mentre si scorre verso il basso
+                override fun onScroll(v: AbsListView?, first: Int, visible: Int, total: Int) {
+                    if (first != lastFirst) { setFabExpanded(first < lastFirst || first == 0); lastFirst = first }
+                }
             })
         }
         empty = text("", 16f, pal.textSecondary, gravity = Gravity.CENTER).apply { setPadding(dp(32), 0, dp(32), dp(80)) }
         val content = FrameLayout(this).apply {
-            background = roundRect(pal.card, dpf(26f))
-            clipToOutline = true
             addView(list)
             addView(empty, FrameLayout.LayoutParams(MATCH, MATCH))
         }
-        column.addView(content, lp(MATCH, 0, 1f).apply { setMargins(dp(12), dp(4), dp(12), dp(8)) })
-        column.addView(bottomNavigation())
+        column.addView(content, lp(MATCH, 0, 1f))
         root.addView(column)
-        root.addView(fab(R.drawable.ic_edit, pal.primary, pal.onPrimary) { newMessage() }.apply {
-            contentDescription = tr("Nuovo messaggio")
-            layoutParams = FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply {
-                setMargins(0, 0, dp(16), dp(88))
-            }
+        startChatLabel = text(tr("Avvia chat"), 15f, pal.onPrimaryContainer, medium = true).apply { setPadding(dp(12), 0, dp(4), 0) }
+        startChat = hbox(icon(R.drawable.ic_message, pal.onPrimaryContainer), startChatLabel).apply {
+            contentDescription = tr("Avvia chat")
+            gravity = Gravity.CENTER
+            setPadding(dp(16), 0, dp(20), 0)
+            minimumHeight = dp(56)
+            minimumWidth = dp(56)
+            background = ripple(pal.ripple, roundRect(pal.primaryContainer, dpf(16f)))
+            elevation = dpf(3f)
+            isClickable = true
+            setOnClickListener { newMessage() }
+        }
+        root.addView(startChat, FrameLayout.LayoutParams(WRAP, dp(56), Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(16), dp(16))
         })
         setContentView(root)
-        selectTab(0)
+        styleSystemBars(pal.screen, pal.dark)
+        setFilter(0)
         MsgStore.addListener(onStoreChange)
         CrashReporter.showIfAny(this)
+    }
+
+    private var fabExpanded = true
+
+    private fun setFabExpanded(expanded: Boolean) {
+        if (expanded == fabExpanded) return
+        fabExpanded = expanded
+        startChatLabel.visibility = if (expanded) View.VISIBLE else View.GONE
+        startChat.setPadding(if (expanded) dp(16) else 0, 0, if (expanded) dp(20) else 0, 0)
     }
 
     override fun onResume() {
@@ -119,7 +150,11 @@ class MainActivity : BaseActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (search.text.isNotEmpty()) search.setText("") else @Suppress("DEPRECATION") super.onBackPressed()
+        when {
+            search.text.isNotEmpty() -> search.setText("")
+            currentTab != 0 -> setFilter(0)
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
+        }
     }
 
     // ---------- dati ----------
@@ -148,7 +183,7 @@ class MainActivity : BaseActivity() {
             q.isNotEmpty() -> tr("Nessun risultato")
             tab == 1 -> tr("Nessun messaggio da leggere")
             tab == 2 -> tr("Nessun messaggio nello spam.\nQui finiscono i messaggi fermati dal filtro.")
-            else -> tr("Nessuna conversazione.\nTocca la matita per scrivere un messaggio.")
+            else -> tr("Nessuna conversazione.\nTocca \"Avvia chat\" per scrivere un messaggio.")
         }
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
@@ -205,7 +240,7 @@ class MainActivity : BaseActivity() {
 
     private fun searchBar(): View {
         search = EditText(this).apply {
-            hint = tr("Cerca nei messaggi")
+            hint = tr("Cerca nelle conversazioni")
             setHintTextColor(pal.textSecondary)
             setTextColor(pal.text)
             textSize = 16f
@@ -230,8 +265,8 @@ class MainActivity : BaseActivity() {
         return hbox(icon(R.drawable.ic_search, pal.textSecondary), search, more).apply {
             search.layoutParams = lp(0, WRAP, 1f)
             setPadding(dp(16), 0, dp(4), 0)
-            minimumHeight = dp(48)
-            background = roundRect(pal.surface, dpf(24f))
+            minimumHeight = dp(56)
+            background = roundRect(pal.surfaceVariant, dpf(28f))
         }
     }
 
@@ -242,6 +277,8 @@ class MainActivity : BaseActivity() {
                     getSystemService(android.app.NotificationManager::class.java)?.cancelAll()
                 }
             },
+            MenuEntry(R.drawable.ic_notifications, tr("Solo non letti")) { setFilter(1) },
+            MenuEntry(R.drawable.ic_report, tr("Spam")) { setFilter(2) },
             MenuEntry(R.drawable.ic_file_download, tr("Importa gli SMS del telefono")) { ImportSms.offer(this, force = true) },
             MenuEntry(R.drawable.ic_settings, tr("Impostazioni")) { startActivity(Intent(this, SettingsActivity::class.java)) },
         ))
@@ -251,35 +288,13 @@ class MainActivity : BaseActivity() {
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(search.windowToken, 0)
     }
 
-    // ---------- schede ----------
+    // ---------- filtri (al posto delle schede) ----------
 
-    private fun bottomNavigation(): LinearLayout {
-        val labels = listOf(tr("Conversazioni"), tr("Non letti"), tr("Spam"))
-        tabs = labels.mapIndexed { i, label ->
-            vbox(text(label, 15f, pal.textSecondary, medium = true, gravity = Gravity.CENTER).apply {
-                setPadding(dp(16), dp(6), dp(16), dp(6))
-            }).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(8), 0, dp(14))
-                setOnClickListener { selectTab(i) }
-            }
-        }
-        return hbox().apply {
-            tabs.forEach { addView(it, lp(0, WRAP, 1f)) }
-            setBackgroundColor(pal.bg)
-        }
-    }
-
-    private fun selectTab(i: Int) {
+    private fun setFilter(i: Int) {
         currentTab = i
-        title.text = listOf(tr("Messaggi"), tr("Non letti"), tr("Spam"))[i]
-        tabs.forEachIndexed { idx, tab ->
-            (tab.getChildAt(0) as TextView).apply {
-                setTextColor(if (idx == i) pal.text else pal.textSecondary)
-                typeface = Typeface.create("sans-serif-medium", if (idx == i) Typeface.BOLD else Typeface.NORMAL)
-                background = if (idx == i) roundRect(if (pal.dark) 0x26FFFFFF else 0x14000000, dpf(18f)) else null
-            }
-        }
+        filterChip.text = when (i) { 1 -> tr("Non letti"); 2 -> tr("Spam"); else -> "" }
+        filterChip.visibility = if (i == 0) View.GONE else View.VISIBLE
+        startChat.visibility = if (i == 2) View.GONE else View.VISIBLE
         if (::adapter.isInitialized) reload()
     }
 
@@ -296,7 +311,7 @@ class MainActivity : BaseActivity() {
             (msg.layoutParams as? LinearLayout.LayoutParams)?.weight = 1f
             msg.layoutParams = lp(0, WRAP, 1f).apply { rightMargin = dp(12) }
             setPadding(dp(16), dp(12), dp(12), dp(12))
-            background = roundRect(pal.card, dpf(20f))
+            background = roundRect(pal.surfaceVariant, dpf(20f))
             visibility = View.GONE
         }
     }
@@ -353,7 +368,7 @@ class MainActivity : BaseActivity() {
     }
 }
 
-/** Riga stile dialer: avatar, nome, anteprima, ora e contatore dei non letti. */
+/** Riga in stile Material: avatar, nome, anteprima su una riga, ora; i non letti in grassetto con il contatore. */
 class ThreadRow(ctx: Context, private val pal: Palette) : LinearLayout(ctx) {
     private val avatar = ImageView(ctx)
     private val name = ctx.text(size = 16f, color = pal.text)
@@ -364,12 +379,12 @@ class ThreadRow(ctx: Context, private val pal: Palette) : LinearLayout(ctx) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = ctx.dp(76)
-        setPadding(ctx.dp(16), ctx.dp(8), ctx.dp(16), ctx.dp(8))
+        minimumHeight = ctx.dp(72)
+        setPadding(ctx.dp(16), ctx.dp(10), ctx.dp(20), ctx.dp(10))
         background = ripple(pal.ripple, null, android.graphics.drawable.ColorDrawable(0xFFFFFFFF.toInt()))
-        addView(avatar, LayoutParams(ctx.dp(44), ctx.dp(44)))
+        addView(avatar, LayoutParams(ctx.dp(48), ctx.dp(48)))
         name.maxLines = 1; name.ellipsize = android.text.TextUtils.TruncateAt.END
-        snippet.maxLines = 2; snippet.ellipsize = android.text.TextUtils.TruncateAt.END
+        snippet.maxLines = 1; snippet.ellipsize = android.text.TextUtils.TruncateAt.END
         addView(ctx.vbox(name, snippet).apply { setPadding(ctx.dp(16), 0, ctx.dp(8), 0) }, lp(0, WRAP, 1f))
         badge.background = roundRect(pal.primary, ctx.dpf(10f))
         badge.minWidth = ctx.dp(20)
@@ -383,7 +398,7 @@ class ThreadRow(ctx: Context, private val pal: Palette) : LinearLayout(ctx) {
     fun bind(item: ThreadItem) {
         val t = item.info
         val display = item.name ?: t.address
-        avatar.setAvatar(item.name, t.thread, item.photo, 44)
+        avatar.setAvatar(item.name, t.thread, item.photo, 48)
         name.text = display
         val unread = t.unread > 0 && item.match == null
         name.typeface = android.graphics.Typeface.create("sans-serif", if (unread) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
@@ -399,6 +414,8 @@ class ThreadRow(ctx: Context, private val pal: Palette) : LinearLayout(ctx) {
         snippet.text = prefix + body.replace('\n', ' ')
         snippet.setTextColor(if (unread) pal.text else pal.textSecondary)
         time.text = shortTime(context, m?.date ?: t.date)
+        time.setTextColor(if (unread) pal.text else pal.textSecondary)
+        time.typeface = name.typeface
         badge.text = if (t.unread > 99) "99+" else t.unread.toString()
         badge.visibility = if (unread) View.VISIBLE else View.GONE
     }

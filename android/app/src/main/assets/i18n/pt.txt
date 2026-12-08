@@ -76,13 +76,10 @@
 75	Sem resultados
 76	Nenhuma mensagem não lida
 77	Nenhuma mensagem no spam.\nAs mensagens paradas pelo filtro vêm para cá.
-78	Nenhuma conversa.\nToque no lápis para escrever uma mensagem.
 79	Marcar como lida
 80	Não é spam
-81	Pesquisar nas mensagens
 82	Marcar tudo como lido
 83	Definições
-84	Conversas
 85	Não lidas
 86	Spam
 87	Para receber e enviar SMS, defina o SMS Privato como app de SMS padrão.
@@ -295,3 +292,9 @@
 294	Deslize para baixo para recusar
 295	Recusar
 296	Nenhuma app disponível para esta ação
+297	Mensagem SMS
+298	Anexar uma foto
+299	Iniciar conversa
+300	Nenhuma conversa.\nToque em "Iniciar conversa" para escrever uma mensagem.
+301	Pesquisar nas conversas
+302	Só não lidas
