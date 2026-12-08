@@ -58,7 +58,7 @@ class ContactDetailsActivity : BaseActivity() {
         }
 
         notifySubtitle = text("", 13f, pal.textSecondary)
-        val notify = option(R.drawable.ic_notifications, tr("Notifiche"), notifySubtitle) { chooseNotifications() }
+        val notify = option(R.drawable.ic_notifications, text(tr("Notifiche"), 16f, pal.text), notifySubtitle) { chooseNotifications() }
         archiveLabel = text("", 16f, pal.text)
         val archive = option(R.drawable.ic_archive, archiveLabel, null) { toggleArchive() }
         val delete = option(R.drawable.ic_delete, text(tr("Elimina conversazione"), 16f, pal.text), null) {
