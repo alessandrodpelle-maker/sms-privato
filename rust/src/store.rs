@@ -204,6 +204,7 @@ impl Store {
         let mut data = Vec::new();
         s.file.read_to_end(&mut data)?;
         let mut pos = 0usize;
+        let mut recovered = false;
         loop {
             let rest = &data[pos..];
             if rest.is_empty() {
@@ -214,29 +215,81 @@ impl Store {
                 break;
             }
             let len = u32::from_le_bytes(rest[..4].try_into().unwrap());
-            if len > MAX_RECORD || (len as usize) < NONCE + TAG {
-                return Err(StoreError::Corrupt(s.seq));
-            }
-            if rest.len() < 4 + len as usize {
+            let valid_len = len <= MAX_RECORD && (len as usize) >= NONCE + TAG;
+            if valid_len && rest.len() < 4 + len as usize {
+                // ultimo record interrotto da uno spegnimento: si scarta
                 s.truncate_at(pos)?;
                 break;
             }
-            let rec = &rest[4..4 + len as usize];
-            let plain = Zeroizing::new(
-                s.cipher
-                    .decrypt(
-                        XNonce::from_slice(&rec[..NONCE]),
-                        Payload { msg: &rec[NONCE..], aad: &record_aad(&s.file_id, s.seq) },
-                    )
-                    .map_err(|_| StoreError::Corrupt(s.seq))?,
-            );
-            let op = decode_op(&plain).ok_or(StoreError::Corrupt(s.seq))?;
-            s.apply(op);
-            s.seq += 1;
-            pos += 4 + len as usize;
+            match s.read_record(rest, s.seq) {
+                Some((op, used)) => {
+                    s.apply(op);
+                    s.seq += 1;
+                    pos += used;
+                }
+                None => {
+                    // Record rovinato (es. scrittura a metà di una versione precedente con la
+                    // memoria piena): si cerca il record valido successivo invece di rifiutare
+                    // tutto l'archivio. I byte saltati vanno in un file a parte.
+                    // stesso numero di sequenza (scrittura fallita) o il successivo (record alterato)
+                    let next = s.seq + 1;
+                    let skip = (0..rest.len()).find_map(|o| {
+                        if o > 0 && s.read_record(&rest[o..], s.seq).is_some() {
+                            Some((o, s.seq))
+                        } else if s.read_record(&rest[o..], next).is_some() {
+                            Some((o, next))
+                        } else {
+                            None
+                        }
+                    });
+                    let skip = skip.map(|(o, seq)| {
+                        s.seq = seq;
+                        o
+                    });
+                    let end = skip.map(|o| pos + o).unwrap_or(data.len());
+                    s.save_damaged(&data[pos..end]);
+                    recovered = true;
+                    match skip {
+                        Some(o) => pos += o,
+                        None => {
+                            s.truncate_at(pos)?;
+                            break;
+                        }
+                    }
+                }
+            }
         }
         s.file.seek(SeekFrom::End(0))?;
+        if recovered {
+            // riscrive un archivio pulito con i soli record buoni
+            s.compact()?;
+        }
         Ok(s)
+    }
+
+    /// Decifra il record all'inizio di `b` con il numero di sequenza atteso.
+    fn read_record(&self, b: &[u8], seq: u64) -> Option<(Op, usize)> {
+        if b.len() < 4 {
+            return None;
+        }
+        let len = u32::from_le_bytes(b[..4].try_into().unwrap()) as usize;
+        if len > MAX_RECORD as usize || len < NONCE + TAG || b.len() < 4 + len {
+            return None;
+        }
+        let rec = &b[4..4 + len];
+        let plain = Zeroizing::new(
+            self.cipher
+                .decrypt(XNonce::from_slice(&rec[..NONCE]), Payload { msg: &rec[NONCE..], aad: &record_aad(&self.file_id, seq) })
+                .ok()?,
+        );
+        decode_op(&plain).map(|op| (op, 4 + len))
+    }
+
+    /// Conserva i byte illeggibili accanto all'archivio (restano cifrati: non si perde nulla
+    /// che si potrebbe ancora recuperare).
+    fn save_damaged(&self, bytes: &[u8]) {
+        let name = format!("danneggiato-{}-{}.bin", std::process::id(), self.seq);
+        let _ = fs::write(self.path.with_file_name(name), bytes);
     }
 
     fn truncate_at(&mut self, pos: usize) -> io::Result<()> {
@@ -287,20 +340,53 @@ impl Store {
     }
 
     fn append(&mut self, op: Op) -> Result<(), StoreError> {
-        let plain = Zeroizing::new(encode_op(&op));
-        let rec = seal(&self.cipher, &plain, &record_aad(&self.file_id, self.seq))?;
-        let mut buf = Vec::with_capacity(4 + rec.len());
-        buf.extend_from_slice(&(rec.len() as u32).to_le_bytes());
-        buf.extend_from_slice(&rec);
-        self.file.write_all(&buf)?;
+        self.append_many(vec![op])
+    }
+
+    /// Scrive più record con una sola sincronizzazione del disco. Se la scrittura fallisce
+    /// (es. memoria piena) il file torna esattamente com'era: nessun record a metà che
+    /// rovinerebbe quelli successivi.
+    fn append_many(&mut self, ops: Vec<Op>) -> Result<(), StoreError> {
+        if ops.is_empty() {
+            return Ok(());
+        }
+        let mut buf = Zeroizing::new(Vec::with_capacity(ops.len() * 256));
+        for (i, op) in ops.iter().enumerate() {
+            let plain = Zeroizing::new(encode_op(op));
+            let rec = seal(&self.cipher, &plain, &record_aad(&self.file_id, self.seq + i as u64))?;
+            buf.extend_from_slice(&(rec.len() as u32).to_le_bytes());
+            buf.extend_from_slice(&rec);
+        }
+        let start = self.file.seek(SeekFrom::End(0))?;
         // Un SMS ricevuto non deve andare perso per uno spegnimento improvviso.
-        self.file.sync_data()?;
-        self.seq += 1;
-        self.apply(op);
+        let written = self.file.write_all(&buf).and_then(|_| self.file.sync_data());
+        if let Err(e) = written {
+            let _ = self.file.set_len(start);
+            let _ = self.file.seek(SeekFrom::Start(start));
+            let _ = self.file.sync_data();
+            return Err(e.into());
+        }
+        self.seq += ops.len() as u64;
+        for op in ops {
+            self.apply(op);
+        }
         if self.dead > 256 && self.dead > self.msgs.len() as u64 {
             self.compact()?;
         }
         Ok(())
+    }
+
+    /// Inserimento in blocco (importazione): una sola sincronizzazione del disco per blocco.
+    pub fn insert_many(&mut self, list: Vec<Message>) -> Result<Vec<u64>, StoreError> {
+        let mut ids = Vec::with_capacity(list.len());
+        let mut ops = Vec::with_capacity(list.len());
+        for (i, mut m) in list.into_iter().enumerate() {
+            m.id = self.next_id + i as u64;
+            ids.push(m.id);
+            ops.push(Op::Put(m));
+        }
+        self.append_many(ops)?;
+        Ok(ids)
     }
 
     /// Aggiunge un messaggio (l'id passato viene ignorato) e restituisce il nuovo id.
@@ -384,16 +470,8 @@ impl Store {
             .flat_map(|m| m.attachments.iter().map(|a| a.file.clone()))
             .collect();
         self.remove_files(&files);
-        for &id in &old {
-            let plain = Zeroizing::new(encode_op(&Op::Delete(id)));
-            let rec = seal(&self.cipher, &plain, &record_aad(&self.file_id, self.seq))?;
-            self.file.write_all(&(rec.len() as u32).to_le_bytes())?;
-            self.file.write_all(&rec)?;
-            self.seq += 1;
-            self.apply(Op::Delete(id));
-        }
         if !old.is_empty() {
-            self.file.sync_data()?;
+            self.append_many(old.iter().map(|&id| Op::Delete(id)).collect())?;
             self.compact()?;
         }
         Ok(old.len())
@@ -1009,6 +1087,63 @@ mod tests {
         fs::remove_file(p).unwrap();
     }
 
+    /// Memoria piena a metà scrittura: il file torna com'era e le scritture dopo non si perdono.
+    #[test]
+    fn inserimento_a_blocchi() {
+        let p = tmp("blocchi");
+        let ids = {
+            let mut s = Store::open(&p, &K).unwrap();
+            s.insert(msg("a", "prima", 1, Folder::Inbox)).unwrap();
+            let list: Vec<Message> = (0..700).map(|i| msg("b", &format!("m{i}"), 10 + i, Folder::Inbox)).collect();
+            s.insert_many(list).unwrap()
+        };
+        assert_eq!(ids.len(), 700);
+        assert!(ids.windows(2).all(|w| w[1] == w[0] + 1));
+        let mut s = Store::open(&p, &K).unwrap();
+        assert_eq!(s.len(), 701);
+        assert_eq!(s.messages("b").len(), 700);
+        // gli id continuano dopo il blocco
+        let next = s.insert(msg("a", "dopo", 2000, Folder::Inbox)).unwrap();
+        assert_eq!(next, ids[699] + 1);
+        let _ = fs::remove_file(&p);
+    }
+
+    #[test]
+    fn scrittura_a_meta_non_rovina_l_archivio() {
+        let p = tmp("meta");
+        {
+            let mut s = Store::open(&p, &K).unwrap();
+            s.insert(msg("a", "uno", 1, Folder::Inbox)).unwrap();
+        }
+        // simula una versione vecchia che ha lasciato un record a metà, poi altri record validi
+        let good_len = fs::metadata(&p).unwrap().len();
+        {
+            let mut s = Store::open(&p, &K).unwrap();
+            s.insert(msg("a", "perso a metà", 2, Folder::Inbox)).unwrap();
+        }
+        let raw = fs::read(&p).unwrap();
+        let partial = &raw[good_len as usize..good_len as usize + 30];
+        let mut f = raw[..good_len as usize].to_vec();
+        f.extend_from_slice(partial);
+        fs::write(&p, &f).unwrap();
+        // il record a metà ora è in coda: viene scartato come tronco
+        {
+            let mut s = Store::open(&p, &K).unwrap();
+            s.insert(msg("a", "dopo", 3, Folder::Inbox)).unwrap();
+        }
+        // record a metà in mezzo (come lasciato da build vecchie) + record buoni dopo
+        let mut f2 = raw[..good_len as usize].to_vec();
+        f2.extend_from_slice(partial);
+        let dopo = fs::read(&p).unwrap();
+        f2.extend_from_slice(&dopo[good_len as usize..]);
+        fs::write(&p, &f2).unwrap();
+        let s = Store::open(&p, &K).unwrap();
+        let bodies: Vec<&str> = s.all().map(|m| m.body.as_str()).collect();
+        assert_eq!(bodies, vec!["uno", "dopo"]);
+        drop(s);
+        fs::remove_file(p).unwrap();
+    }
+
     #[test]
     fn alterazione_rilevata() {
         let p = tmp("alterato");
@@ -1021,7 +1156,12 @@ mod tests {
         let i = HEADER_LEN as usize + 40;
         raw[i] ^= 1;
         fs::write(&p, &raw).unwrap();
-        assert!(matches!(Store::open(&p, &K), Err(StoreError::Corrupt(0))));
+        // il record alterato non viene mai accettato; gli altri si salvano
+        let s = Store::open(&p, &K).unwrap();
+        assert_eq!(s.len(), 1);
+        assert_eq!(s.all().next().unwrap().body, "due");
+        drop(s);
+        assert_eq!(Store::open(&p, &K).unwrap().len(), 1);
         fs::remove_file(p).unwrap();
     }
 
@@ -1040,7 +1180,8 @@ mod tests {
         swapped.extend_from_slice(&raw[h + l1..]);
         swapped.extend_from_slice(&raw[h..h + l1]);
         fs::write(&p, &swapped).unwrap();
-        assert!(matches!(Store::open(&p, &K), Err(StoreError::Corrupt(_))));
+        // fuori ordine: non si accettano entrambi come se nulla fosse
+        assert!(Store::open(&p, &K).unwrap().len() < 2);
         fs::remove_file(p).unwrap();
     }
 

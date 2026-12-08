@@ -69,7 +69,7 @@ internal fun SettingsActivity.pickAccent() {
     add(if (custom) Accent.readable(cur, pal.dark) else pal.divider, tr("Personalizza"), custom) { customAccent() }
     dialog = AlertDialog.Builder(this).setTitle(tr("Colore d'accento"))
         .setView(android.widget.ScrollView(this).apply { addView(grid) })
-        .setNegativeButton(tr("Annulla"), null).show()
+        .setNegativeButton(tr("Annulla"), null).showSafe()
 }
 
 /** Tavolozza completa: tinta, saturazione e luminosità, anteprima e codice esadecimale. */
@@ -138,5 +138,5 @@ private fun SettingsActivity.customAccent() {
     AlertDialog.Builder(this).setTitle(tr("Personalizza"))
         .setView(android.widget.ScrollView(this).apply { addView(box) })
         .setPositiveButton(tr("Applica")) { _, _ -> applyAccent(chosen() or 0xFF000000.toInt()) }
-        .setNegativeButton(tr("Annulla"), null).show()
+        .setNegativeButton(tr("Annulla"), null).showSafe()
 }

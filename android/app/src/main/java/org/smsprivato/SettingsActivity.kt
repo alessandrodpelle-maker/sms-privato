@@ -131,7 +131,7 @@ class SettingsActivity : BaseActivity() {
             AlertDialog.Builder(this).setTitle(title)
                 .setSingleChoiceItems(options.map { it.second }.toTypedArray(), idx) { d, i ->
                     set(options[i].first); d.dismiss(); build()
-                }.setNegativeButton(tr("Annulla"), null).show()
+                }.setNegativeButton(tr("Annulla"), null).showSafe()
         }
     }
 
@@ -148,7 +148,7 @@ class SettingsActivity : BaseActivity() {
         AlertDialog.Builder(this).setTitle(title)
             .setView(LinearLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input, lp()) })
             .setPositiveButton(tr("Salva")) { _, _ -> save(input.text.toString()); build() }
-            .setNegativeButton(tr("Annulla"), null).show()
+            .setNegativeButton(tr("Annulla"), null).showSafe()
     }
 
     internal fun open(p: String) = startActivity(Intent(this, SettingsActivity::class.java).putExtra(EXTRA_PAGE, p))

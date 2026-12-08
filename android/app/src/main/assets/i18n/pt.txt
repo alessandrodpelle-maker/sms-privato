@@ -13,7 +13,6 @@
 12	Introduza o PIN
 13	Desbloquear com impressão digital, rosto ou PIN do telefone
 14	Desbloquear
-15	PIN errado. Aguarde 30 segundos
 16	PIN errado
 17	Deslize para a direita para abrir
 18	Deslize para abrir
@@ -242,9 +241,7 @@
 246	1 minuto
 247	5 minutos
 248	Bloquear de novo após
-249	Novo PIN (pelo menos 4 dígitos)
 250	Repita o PIN
-251	O PIN deve ter pelo menos 4 dígitos
 252	Os dois PIN não coincidem
 253	O arquivo é protegido por uma senha escolhida por você: sem ela, ninguém pode lê-lo. O app não o envia para lugar nenhum, você decide onde salvá-lo. Serve também para passar a um telefone novo.
 254	Exportar cópia
@@ -393,3 +390,15 @@
 400	Mostrar como a operadora vê
 401	Mostrar o texto descriptografado
 402	(texto criptografado não salvo para esta mensagem)
+403	PIN errado. Aguarde {0} segundos
+404	PIN errado. Aguarde {0} minutos
+405	Mensagem repetida ou antiga demais: descartada por segurança
+406	Não cifrada: pode não ser de {0}
+407	Mensagem repetida: descartada
+408	Mensagem repetida, descartada
+409	Nova mensagem em espera
+410	O arquivo cifrado não abriu: a mensagem está segura e aparecerá assim que o arquivo estiver disponível.
+411	Pré-visualização das mensagens cifradas
+412	Mostrar também na notificação o texto decifrado dos SMS cifrados de ponta a ponta
+413	Novo PIN (pelo menos {0} dígitos)
+414	O PIN deve ter pelo menos {0} dígitos

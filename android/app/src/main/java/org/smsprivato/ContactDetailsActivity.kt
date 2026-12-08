@@ -225,7 +225,7 @@ class ContactDetailsActivity : BaseActivity() {
                 refresh()
             }
             .setNegativeButton(tr("Annulla"), null)
-            .show()
+            .showSafe()
     }
 
     private fun toggleArchive() {
@@ -253,7 +253,7 @@ class ContactDetailsActivity : BaseActivity() {
                 }
             }
             .setNegativeButton(tr("Annulla"), null)
-            .show()
+            .showSafe()
     }
 
     /** Cerca nei messaggi di questa conversazione e apre quello scelto. */
@@ -271,7 +271,7 @@ class ContactDetailsActivity : BaseActivity() {
             .setView(box)
             .setPositiveButton(tr("Cerca")) { _, _ -> runSearch(field.text.toString().trim()) }
             .setNegativeButton(tr("Annulla"), null)
-            .show()
+            .showSafe()
     }
 
     private fun runSearch(q: String) {
@@ -291,7 +291,7 @@ class ContactDetailsActivity : BaseActivity() {
                     finish()
                 }
                 .setNegativeButton(tr("Chiudi"), null)
-                .show()
+                .showSafe()
         }
     }
 

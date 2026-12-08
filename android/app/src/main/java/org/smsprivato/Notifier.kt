@@ -72,7 +72,7 @@ object Notifier {
         // notifiche disattivate per questa conversazione (dai dettagli della chat)
         if (ThreadPrefs.mutedUntil(ctx, thread) != 0L) return
         var unread: List<Msg> = emptyList()
-        MsgStore.submit(ctx) { unread = MsgStore.messages(thread).filter { it.folder == Folder.INBOX && !it.read } }
+        MsgStore.submit(ctx) { unread = MsgStore.messages(thread).filter { it.folder == Folder.INBOX && !it.read && !it.e2eReplay } }
         if (unread.isEmpty()) { cancel(ctx, thread); return }
         val last = unread.last()
         val contact = Contacts.lookup(ctx, last.address)
@@ -81,10 +81,15 @@ object Notifier {
             .setIcon(Icon.createWithBitmap(avatar(ctx, name, thread, contact?.second))).build()
         val me = Person.Builder().setName(tr("Tu")).build()
         val style = Notification.MessagingStyle(me)
+        // SMS cifrati end-to-end: senza l'opzione apposita la notifica non mostra il testo decifrato
+        fun shown(m: Msg) = p.notifyPreview && (!m.e2e || p.notifyPreviewE2e)
         unread.takeLast(6).forEach { m ->
-            style.addMessage(if (p.notifyPreview) m.preview else tr("Nuovo messaggio"), m.date, sender)
+            style.addMessage(
+                when { shown(m) -> m.preview; m.e2e || m.e2eLocked -> tr("Messaggio cifrato"); else -> tr("Nuovo messaggio") },
+                m.date, sender,
+            )
         }
-        val otp = NativeCore.otpCode(last.body)
+        val otp = if (!last.e2e || shown(last)) NativeCore.otpCode(last.body) else null
         val publicVersion = Notification.Builder(ctx, CH_MESSAGES)
             .setSmallIcon(R.drawable.ic_message)
             .setContentTitle(tr("SMS Privato"))
@@ -159,9 +164,10 @@ object Notifier {
         runCatching { nm(ctx)?.notify(ID_INFO, n) }
     }
 
-    fun storeError(ctx: Context) = info(
-        ctx, tr("Messaggio non salvato"),
-        tr("L'archivio cifrato non si è aperto. Apri l'app per i dettagli."),
+    fun storeError(ctx: Context, queued: Boolean) = info(
+        ctx, if (queued) tr("Nuovo messaggio in attesa") else tr("Messaggio non salvato"),
+        if (queued) tr("L'archivio cifrato non si è aperto: il messaggio è al sicuro e comparirà appena l'archivio sarà disponibile.")
+        else tr("L'archivio cifrato non si è aperto. Apri l'app per i dettagli."),
     )
 
     /** Avatar per la notifica: foto della rubrica o iniziale colorata. */

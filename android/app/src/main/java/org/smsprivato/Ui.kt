@@ -198,5 +198,5 @@ fun BaseActivity.iconMenu(title: String?, entries: List<MenuEntry>) {
     }
     val b = android.app.AlertDialog.Builder(this).setAdapter(adapter) { _, i -> entries[i].action() }
     if (title != null) b.setTitle(title)
-    b.show()
+    b.showSafe()
 }

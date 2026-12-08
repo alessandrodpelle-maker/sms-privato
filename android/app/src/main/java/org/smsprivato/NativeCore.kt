@@ -26,7 +26,10 @@ object NativeCore {
     @JvmStatic external fun storeSearch(query: String, limit: Int): ByteArray?
     @JvmStatic external fun storeExport(): ByteArray?
     /** Importa un'esportazione; restituisce i messaggi nuovi o -1. */
-    @JvmStatic external fun storeImport(data: ByteArray): Int
+    /** Importa i messaggi di un backup: solo [len] byte da [off] (il resto del buffer non passa a Rust). */
+    @JvmStatic external fun storeImport(data: ByteArray, off: Int, len: Int): Int
+    /** Blocco di SMS dall'importazione (formato in rust/src/jni_bridge.rs), una sola scrittura su disco. */
+    @JvmStatic external fun storeInsertBatch(data: ByteArray, homeCc: String): Int
 
     // --- numeri e testo ---
     @JvmStatic external fun threadKey(address: String, homeCc: String): String
@@ -76,8 +79,10 @@ object NativeCore {
     @JvmStatic external fun e2eCode(thread: String): String?
     @JvmStatic external fun e2eFingerprint(thread: String): String?
     @JvmStatic external fun e2eEncrypt(thread: String, text: String): String?
+    /** Primo carattere = esito: '0' + testo, '1' chiave mancante o sbagliata, '2' ripetuto (replay), '3' non valido. */
     @JvmStatic external fun e2eDecrypt(thread: String, sms: String): String?
-    @JvmStatic external fun e2eDecryptWithCode(code: String, sms: String): String?
+    /** Come [e2eDecrypt] con una chiave scritta a mano; con [remember] la chiave resta assegnata alla chat. */
+    @JvmStatic external fun e2eDecryptManual(thread: String, code: String, sms: String, remember: Boolean): String?
     @JvmStatic external fun storeSetBody(id: Long, body: String, flags: Int): Boolean
     @JvmStatic external fun storeSetRaw(id: Long, raw: String): Boolean
 

@@ -100,7 +100,7 @@ internal fun SettingsActivity.messages() {
         AlertDialog.Builder(this)
             .setMessage(tr("I messaggi più vecchi di {0} verranno eliminati subito e poi ogni giorno. Continuare?", retentionLabel(d)))
             .setPositiveButton(tr("Elimina")) { _, _ -> prefs.retentionDays = d; MsgStore.applyRetention(this); build() }
-            .setNegativeButton(tr("Annulla"), null).show()
+            .setNegativeButton(tr("Annulla"), null).showSafe()
     }
     row(tr("Importa gli SMS del telefono"), tr("Porta nell'archivio cifrato i messaggi della app precedente"), R.drawable.ic_file_download) {
         ImportSms.offer(this, force = true)
@@ -110,6 +110,11 @@ internal fun SettingsActivity.messages() {
 internal fun SettingsActivity.notifications() {
     switchRow(tr("Notifiche dei messaggi"), null, { prefs.notify }, iconRes = R.drawable.ic_notifications) { prefs.notify = it }
     switchRow(tr("Anteprima del testo"), tr("Mostra il testo del messaggio nella notifica"), { prefs.notifyPreview }, prefs.notify, iconRes = R.drawable.ic_speaker_notes) { prefs.notifyPreview = it }
+    switchRow(
+        tr("Anteprima dei messaggi cifrati"),
+        tr("Mostra nella notifica anche il testo decifrato degli SMS cifrati end-to-end"),
+        { prefs.notifyPreviewE2e }, prefs.notify, iconRes = R.drawable.ic_lock,
+    ) { prefs.notifyPreviewE2e = it }
     switchRow(
         tr("Notifiche discrete sulla schermata di blocco"),
         tr("A telefono bloccato si vede solo \"Nuovo messaggio\", senza mittente né testo"),
@@ -172,7 +177,7 @@ internal fun SettingsActivity.blocked() {
         row(e.number, tr("Tocca per sbloccare"), R.drawable.ic_phone_locked) {
             AlertDialog.Builder(this).setMessage(tr("Sbloccare {0}?", e.number))
                 .setPositiveButton(tr("Sblocca")) { _, _ -> Blocked.remove(this, e.id); build() }
-                .setNegativeButton(tr("Annulla"), null).show()
+                .setNegativeButton(tr("Annulla"), null).showSafe()
         }
     }
 }
@@ -214,7 +219,7 @@ internal fun SettingsActivity.pickCountry() {
         .setSingleChoiceItems(labels.toTypedArray(), idx.coerceAtLeast(0)) { d, i ->
             prefs.country = if (i == 0) "" else list[i - 1].first
             d.dismiss(); build()
-        }.setNegativeButton(tr("Annulla"), null).show()
+        }.setNegativeButton(tr("Annulla"), null).showSafe()
 }
 
 internal fun SettingsActivity.lock() {
@@ -250,19 +255,19 @@ internal fun SettingsActivity.askNewPin(onSet: () -> Unit) {
         hint = h
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
     }
-    val a = field(tr("Nuovo PIN (almeno 4 cifre)"))
+    val a = field(tr("Nuovo PIN (almeno {0} cifre)", AppLock.MIN_PIN))
     val b = field(tr("Ripeti il PIN"))
     AlertDialog.Builder(this).setTitle(tr("PIN dell'app"))
         .setView(vbox(a, b).apply { setPadding(dp(20), dp(8), dp(20), 0) })
         .setPositiveButton(tr("Salva")) { _, _ ->
             val p = a.text.toString()
             when {
-                p.length < 4 -> Toast.makeText(this, tr("Il PIN deve avere almeno 4 cifre"), Toast.LENGTH_LONG).show()
+                p.length < AppLock.MIN_PIN -> Toast.makeText(this, tr("Il PIN deve avere almeno {0} cifre", AppLock.MIN_PIN), Toast.LENGTH_LONG).show()
                 p != b.text.toString() -> Toast.makeText(this, tr("I due PIN non coincidono"), Toast.LENGTH_LONG).show()
                 else -> { AppLock.setPin(this, p); onSet() }
             }
         }
-        .setNegativeButton(tr("Annulla"), null).show()
+        .setNegativeButton(tr("Annulla"), null).showSafe()
 }
 
 // ---------- backup ----------
@@ -310,7 +315,7 @@ private fun SettingsActivity.exportDialog() {
                 }
             }
         }
-        .setNegativeButton(tr("Annulla"), null).show()
+        .setNegativeButton(tr("Annulla"), null).showSafe()
 }
 
 internal fun SettingsActivity.backupResult(requestCode: Int, uri: Uri?) {
@@ -323,7 +328,7 @@ internal fun SettingsActivity.backupResult(requestCode: Int, uri: Uri?) {
             val r = runCatching { Backup.export(applicationContext, uri, password) }
             password.fill('\u0000')
             runOnUiThread {
-                r.onSuccess { n -> AlertDialog.Builder(this).setMessage(tr("Backup salvato: {0} messaggi.", n)).setPositiveButton(tr("OK"), null).show() }
+                r.onSuccess { n -> AlertDialog.Builder(this).setMessage(tr("Backup salvato: {0} messaggi.", n)).setPositiveButton(tr("OK"), null).showSafe() }
                     .onFailure { toast(tr("Esportazione non riuscita: {0}", it.message)) }
             }
         }.start()
@@ -345,7 +350,7 @@ internal fun SettingsActivity.backupResult(requestCode: Int, uri: Uri?) {
                 }
             }.start()
         }
-        .setNegativeButton(tr("Annulla"), null).show()
+        .setNegativeButton(tr("Annulla"), null).showSafe()
 }
 
 private fun SettingsActivity.confirmImport(c: Backup.Content) {
@@ -360,12 +365,12 @@ private fun SettingsActivity.confirmImport(c: Backup.Content) {
                 runOnUiThread {
                     MsgStore.changed()
                     if (n < 0) toast(tr("Importazione non riuscita: {0}", MsgStore.lastError ?: "?"))
-                    else AlertDialog.Builder(this).setMessage(tr("{0} messaggi importati", n)).setPositiveButton(tr("OK")) { _, _ -> recreate() }.show()
+                    else AlertDialog.Builder(this).setMessage(tr("{0} messaggi importati", n)).setPositiveButton(tr("OK")) { _, _ -> recreate() }.showSafe()
                 }
             }.start()
         }
-        .setNegativeButton(tr("Annulla")) { _, _ -> c.messages.fill(0) }
-        .show()
+        .setNegativeButton(tr("Annulla")) { _, _ -> c.wipe() }
+        .showSafe()
 }
 
 // ---------- informazioni ----------

@@ -372,7 +372,7 @@ class ConversationActivity : BaseActivity() {
                 .setPositiveButton(tr("Imposta")) { _, _ ->
                     startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 }
-                .setNegativeButton(tr("Annulla"), null).show()
+                .setNegativeButton(tr("Annulla"), null).showSafe()
             return
         }
         if (subs.size > 1 && subId < 0 && Prefs(this).sendSubId < 0) { pickSim { send(at) }; return }
@@ -433,7 +433,7 @@ class ConversationActivity : BaseActivity() {
                 if (i < options.size) send(options[i].second) else pickDateTime(now + 3_600_000L) { send(it) }
             }
             .setNegativeButton(tr("Annulla"), null)
-            .show()
+            .showSafe()
         return true
     }
 
@@ -443,10 +443,10 @@ class ConversationActivity : BaseActivity() {
             android.app.TimePickerDialog(this, { _, h, mi ->
                 val t = java.util.Calendar.getInstance().apply { set(y, mo, d, h, mi, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
                 if (t <= System.currentTimeMillis()) toast(tr("Scegli un orario futuro")) else done(t)
-            }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(this)).show()
+            }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(this)).showSafe()
         }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)).apply {
             datePicker.minDate = System.currentTimeMillis() - 1000
-        }.show()
+        }.showSafe()
     }
 
     /** Senza "Sveglie e promemoria" Android può ritardare l'invio di qualche minuto: lo si propone una volta. */
@@ -460,7 +460,7 @@ class ConversationActivity : BaseActivity() {
                 launch(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
             }
             .setNegativeButton(tr("Non ora"), null)
-            .show()
+            .showSafe()
     }
 
     /** Tocco su un messaggio pianificato: invia ora, cambia orario o annulla. */
@@ -486,7 +486,7 @@ class ConversationActivity : BaseActivity() {
                     runOnUiThread { MsgStore.changed() }
                 }.start()
             }
-            .setNegativeButton(tr("Annulla"), null).show()
+            .setNegativeButton(tr("Annulla"), null).showSafe()
     }
 
     private fun updateCounter() {
@@ -586,7 +586,7 @@ class ConversationActivity : BaseActivity() {
         val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         d.setContentView(view)
         view.setOnClickListener { d.dismiss() }
-        d.show()
+        d.showSafe(true)
         val max = maxOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
         MsgStore.run(this, {
             listOfNotNull(MsgStore.attachment(a.file)?.let { b -> decodeSampled(b, max).also { b.fill(0) } })
@@ -616,7 +616,7 @@ class ConversationActivity : BaseActivity() {
         val labels = subs.map { "SIM ${it.simSlotIndex + 1} · ${it.displayName}" }.toTypedArray()
         AlertDialog.Builder(this).setTitle(tr("Invia con"))
             .setItems(labels) { _, i -> subId = subs[i].subscriptionId; updateSimChip(); then?.invoke() }
-            .setNegativeButton(tr("Annulla"), null).show()
+            .setNegativeButton(tr("Annulla"), null).showSafe()
     }
 
     // ---------- menu ----------
@@ -659,7 +659,7 @@ class ConversationActivity : BaseActivity() {
         entries += MenuEntry(R.drawable.ic_delete, tr("Elimina")) {
             AlertDialog.Builder(this).setMessage(tr("Eliminare questo messaggio?"))
                 .setPositiveButton(tr("Elimina")) { _, _ -> MsgStore.write(this, { NativeCore.storeDelete(m.id) }) }
-                .setNegativeButton(tr("Annulla"), null).show()
+                .setNegativeButton(tr("Annulla"), null).showSafe()
         }
         iconMenu(null, entries)
     }
@@ -671,7 +671,7 @@ class ConversationActivity : BaseActivity() {
         val status = statusLabel(m)?.let { "\n" + tr("Stato: {0}", it) } ?: ""
         AlertDialog.Builder(this).setTitle(tr("Dettagli"))
             .setMessage((if (m.outgoing) tr("A: {0}", m.address) else tr("Da: {0}", m.address)) + "\n" + date + "\n" + tr("Parti SMS: {0}", parts) + sim + status)
-            .setPositiveButton(tr("Chiudi"), null).show()
+            .setPositiveButton(tr("Chiudi"), null).showSafe()
     }
 
     private fun copy(text: String, sensitive: Boolean) {
@@ -769,14 +769,15 @@ class ConversationActivity : BaseActivity() {
             val others = m.attachments.filter { !it.isImage && it.mime != Attachment.PENDING }
             body.text = when {
                 showRaw && m.e2e -> m.raw.ifEmpty { tr("(testo cifrato non salvato per questo messaggio)") }
-                m.e2eLocked && showRaw -> m.body
+                (m.e2eLocked || m.e2eReplay) && showRaw -> m.body
+                m.e2eReplay -> "⚠ " + tr("Messaggio ripetuto o troppo vecchio: scartato per sicurezza")
                 m.e2eLocked -> "🔒 " + tr("Messaggio cifrato: tocca per decifrarlo con la chiave")
                 pending != null -> tr("MMS da scaricare ({0} KB): tocca per scaricare", (pending.size + 1023) / 1024)
                 others.isNotEmpty() -> (listOf(m.body).filter { it.isNotBlank() } + others.map { "📎 " + it.name.ifBlank { it.mime } }).joinToString("\n")
                 else -> m.body
             }
             body.visibility = if (body.text.isEmpty() && img != null) View.GONE else View.VISIBLE
-            body.typeface = if (showRaw && (m.e2e || m.e2eLocked)) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
+            body.typeface = if (showRaw && (m.e2e || m.e2eLocked || m.e2eReplay)) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
             bindImage(img)
             val mine = m.outgoing
             val failed = m.folder == Folder.FAILED
@@ -806,8 +807,13 @@ class ConversationActivity : BaseActivity() {
             val time = DateUtils.formatDateTime(context, m.date, DateUtils.FORMAT_SHOW_TIME)
             meta.visibility = if (!joinedBelow || status != null) View.VISIBLE else View.GONE
             val shown = status?.let { "$time · $it" } ?: time
-            meta.text = if (m.e2e) "🔒 $shown" else shown
-            meta.setTextColor(if (failed) pal.red else pal.textSecondary)
+            meta.text = when {
+                m.e2e -> "🔒 $shown"
+                m.plainInE2e -> "⚠ " + tr("Non cifrato: potrebbe non essere di {0}", contactName.ifBlank { address }.substringBefore(' ')) + " · $shown"
+                else -> shown
+            }
+            meta.setTextColor(if (failed || m.plainInE2e) pal.red else pal.textSecondary)
+            if (m.plainInE2e) meta.visibility = View.VISIBLE
             setPadding(dp(4), if (joinedAbove) dp(1) else dp(4), dp(4), if (joinedBelow) dp(1) else dp(2))
             val g = if (mine) Gravity.END else Gravity.START
             (body.layoutParams as LayoutParams).gravity = g

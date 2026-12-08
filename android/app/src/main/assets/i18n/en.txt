@@ -13,7 +13,6 @@
 12	Enter PIN
 13	Unlock with fingerprint, face or phone PIN
 14	Unlock
-15	Wrong PIN. Wait 30 seconds
 16	Wrong PIN
 17	Swipe right to open
 18	Swipe to open
@@ -242,9 +241,7 @@
 246	1 minute
 247	5 minutes
 248	Lock again after
-249	New PIN (at least 4 digits)
 250	Repeat the PIN
-251	The PIN must have at least 4 digits
 252	The two PINs do not match
 253	The file is protected by a password you choose: without it nobody can read it. The app does not send it anywhere, you decide where to save it. It also works for moving to a new phone.
 254	Export backup
@@ -393,3 +390,15 @@
 400	Show as the carrier sees it
 401	Show decrypted text
 402	(encrypted text not saved for this message)
+403	Wrong PIN. Wait {0} seconds
+404	Wrong PIN. Wait {0} minutes
+405	Repeated or too old message: discarded for safety
+406	Not encrypted: may not be from {0}
+407	Repeated message: discarded
+408	Repeated message, discarded
+409	New message waiting
+410	The encrypted archive did not open: the message is safe and will appear as soon as the archive is available.
+411	Preview of encrypted messages
+412	Also show the decrypted text of end-to-end encrypted SMS in the notification
+413	New PIN (at least {0} digits)
+414	The PIN must have at least {0} digits

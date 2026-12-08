@@ -13,7 +13,6 @@
 12	Inserisci il PIN
 13	Sblocca con impronta, volto o PIN del telefono
 14	Sblocca
-15	PIN errato. Attendi 30 secondi
 16	PIN errato
 17	Scorri a destra per aprire
 18	Scorri per aprire
@@ -242,9 +241,7 @@
 246	1 minuto
 247	5 minuti
 248	Blocca di nuovo dopo
-249	Nuovo PIN (almeno 4 cifre)
 250	Ripeti il PIN
-251	Il PIN deve avere almeno 4 cifre
 252	I due PIN non coincidono
 253	Il file è protetto da una password scelta da te: senza, nessuno può leggerlo. L'app non lo invia da nessuna parte, decidi tu dove salvarlo. Serve anche per passare a un nuovo telefono.
 254	Esporta backup
@@ -393,3 +390,15 @@
 400	Mostra come lo vede l'operatore
 401	Mostra il testo decifrato
 402	(testo cifrato non salvato per questo messaggio)
+403	PIN errato. Attendi {0} secondi
+404	PIN errato. Attendi {0} minuti
+405	Messaggio ripetuto o troppo vecchio: scartato per sicurezza
+406	Non cifrato: potrebbe non essere di {0}
+407	Messaggio ripetuto: scartato
+408	Messaggio ripetuto, scartato
+409	Nuovo messaggio in attesa
+410	L'archivio cifrato non si è aperto: il messaggio è al sicuro e comparirà appena l'archivio sarà disponibile.
+411	Anteprima dei messaggi cifrati
+412	Mostra nella notifica anche il testo decifrato degli SMS cifrati end-to-end
+413	Nuovo PIN (almeno {0} cifre)
+414	Il PIN deve avere almeno {0} cifre

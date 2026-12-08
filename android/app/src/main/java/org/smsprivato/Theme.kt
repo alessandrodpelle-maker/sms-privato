@@ -90,6 +90,28 @@ open class BaseActivity : Activity() {
         window.decorView.isForceDarkAllowed = false
     }
 
+    // ---------- finestre di dialogo ----------
+    // Una finestra di dialogo è una finestra a sé: FLAG_SECURE dell'activity non la copre e il blocco
+    // dell'app non la nasconde. Per questo si tengono qui e si chiudono quando l'app va in secondo piano.
+
+    private val dialogs = ArrayList<java.lang.ref.WeakReference<android.app.Dialog>>()
+
+    /** Protegge [d] dagli screenshot (sempre con [always], altrimenti secondo le impostazioni) e la registra. */
+    fun protect(d: android.app.Dialog, always: Boolean) {
+        if (always || Prefs(this).blockScreenshots) d.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        dialogs.removeAll { it.get()?.isShowing != true && it.get() !== d }
+        dialogs += java.lang.ref.WeakReference(d)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // con il blocco attivo nessuna finestra resta aperta sopra la schermata di sblocco
+        if (lockable && Prefs(this).lockMode != AppLock.OFF) {
+            dialogs.forEach { ref -> ref.get()?.let { if (it.isShowing) runCatching { it.dismiss() } } }
+            dialogs.clear()
+        }
+    }
+
     override fun finish() {
         super.finish()
         if (!Anim.full) noTransition()
@@ -176,3 +198,24 @@ fun ripple(rippleColor: Int, content: Drawable?, mask: Drawable? = null): Drawab
         addState(intArrayOf(), content ?: ColorDrawable(Color.TRANSPARENT))
     }
 }
+
+/** L'activity dietro un contesto (anche quello "a tema" di AlertDialog.Builder). */
+private fun android.content.Context.baseActivity(): BaseActivity? {
+    var c: android.content.Context? = this
+    while (c is android.content.ContextWrapper) {
+        if (c is BaseActivity) return c
+        c = c.baseContext
+    }
+    return null
+}
+
+/** Come show(), ma la finestra è protetta dagli screenshot e si chiude col blocco dell'app. */
+fun <D : android.app.Dialog> D.showSafe(always: Boolean = false): D {
+    val a = context.baseActivity()
+    if (a != null) a.protect(this, always)
+    else if (always) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    show()
+    return this
+}
+
+fun android.app.AlertDialog.Builder.showSafe(always: Boolean = false): android.app.AlertDialog = create().showSafe(always)

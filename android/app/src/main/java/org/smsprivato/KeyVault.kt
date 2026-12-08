@@ -34,7 +34,11 @@ object KeyVault {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, wrapKey())
         val stored = c.iv + c.doFinal(key)
-        prefs.edit().putString(WRAPPED, Base64.encodeToString(stored, Base64.NO_WRAP)).apply()
+        // commit() e non apply(): se la chiave non arrivasse su disco l'archivio diventerebbe illeggibile
+        if (!prefs.edit().putString(WRAPPED, Base64.encodeToString(stored, Base64.NO_WRAP)).commit()) {
+            key.fill(0)
+            throw java.io.IOException("chiave dell'archivio non salvata")
+        }
         return key
     }
 

@@ -48,12 +48,16 @@ data class Msg(
     val e2e get() = flags and E2e.FLAG_OK != 0
     /** SMS cifrato che non si è potuto leggere (manca la chiave giusta). */
     val e2eLocked get() = flags and E2e.FLAG_FAILED != 0
+    /** SMS cifrato ripetuto o troppo vecchio: scartato. */
+    val e2eReplay get() = flags and E2e.FLAG_REPLAY != 0
+    /** In chiaro in una chat con chiave end-to-end. */
+    val plainInE2e get() = flags and E2e.FLAG_PLAIN != 0
     val outgoing get() = folder != Folder.INBOX && folder != Folder.SPAM
     val isMms get() = attachments.isNotEmpty() || address.contains(',')
     /** MMS arrivato ma non ancora scaricato. */
     val pendingMms get() = attachments.firstOrNull { it.mime == Attachment.PENDING }
     /** Testo da mostrare in notifiche e anteprime anche quando il messaggio è solo una foto. */
-    val preview: String get() = if (e2eLocked) tr("Messaggio cifrato") else body.ifBlank {
+    val preview: String get() = if (e2eReplay) tr("Messaggio ripetuto, scartato") else if (e2eLocked) tr("Messaggio cifrato") else body.ifBlank {
         when {
             pendingMms != null -> tr("MMS da scaricare")
             attachments.any { it.isImage } -> tr("Foto")
@@ -125,7 +129,28 @@ object MsgStore {
         }
         lastError = err
         if (err != null) Log.e(TAG, "archivio non aperto: $err")
+        else drainEmergency(ctx)
         return err == null
+    }
+
+    /** SMS arrivati mentre l'archivio non si apriva: si salvano ora (siamo nel thread dell'archivio). */
+    private fun drainEmergency(ctx: Context) {
+        if (EmergencyQueue.isEmpty(ctx)) return
+        val items = EmergencyQueue.take(ctx)
+        val notify = LinkedHashSet<String>()
+        var saved = 0
+        for (item in items) {
+            val r = runCatching { Incoming.store(ctx, item) }.getOrNull() ?: break
+            saved++
+            ThreadPrefs.onIncoming(ctx, r.first)
+            if (r.second) notify += r.first
+        }
+        // in coda resta solo ciò che non è entrato nell'archivio
+        EmergencyQueue.clear(ctx)
+        items.drop(saved).forEach { EmergencyQueue.add(ctx, it) }
+        main.post { changed() }
+        // le notifiche leggono l'archivio: fuori da questo thread
+        if (notify.isNotEmpty()) Thread({ notify.forEach { Notifier.showThread(ctx, it) } }, "sms-emergenza").start()
     }
 
     fun addListener(l: () -> Unit) { listeners += l }

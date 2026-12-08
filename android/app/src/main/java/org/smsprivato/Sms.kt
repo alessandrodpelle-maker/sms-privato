@@ -43,21 +43,35 @@ class SmsReceiver : BroadcastReceiver() {
 object Incoming {
     fun handle(ctx: Context, address: String, body: String, date: Long, subId: Int) {
         val spam = isSpam(ctx, address)
-        var id = -1L
-        val thread = NativeCore.threadKey(address, Country.code(ctx))
-        MsgStore.submit(ctx) {
-            // SMS cifrato end-to-end: si salva il testo in chiaro (l'archivio è comunque cifrato)
-            val (text, flags) = E2e.incoming(thread, body)
-            id = MsgStore.insert(ctx, address, text, date, if (spam) Folder.SPAM else Folder.INBOX, false, subId, Status.NONE, flags)
-            if (id >= 0 && flags == E2e.FLAG_OK) NativeCore.storeSetRaw(id, body)
-        }
-        if (id < 0) {
-            // archivio non disponibile: almeno si avvisa, senza perdere il testo in silenzio
-            Notifier.storeError(ctx)
+        val item = EmergencyQueue.Item(address, body, date, subId, spam)
+        var saved: Pair<String, Boolean>? = null
+        MsgStore.submit(ctx) { saved = store(ctx, item) }
+        val (thread, notify) = saved ?: run {
+            // archivio non disponibile: il messaggio va nella coda di emergenza cifrata e si avvisa
+            val queued = EmergencyQueue.add(ctx, item)
+            Notifier.storeError(ctx, queued)
             return
         }
         ThreadPrefs.onIncoming(ctx, thread)
-        if (!spam) Notifier.showThread(ctx, thread)
+        if (notify) Notifier.showThread(ctx, thread)
+    }
+
+    /**
+     * Salva un SMS in arrivo nell'archivio (dentro il thread dell'archivio). Restituisce la conversazione
+     * e se va notificato, oppure null se il salvataggio non è riuscito.
+     */
+    fun store(ctx: Context, item: EmergencyQueue.Item): Pair<String, Boolean>? {
+        val thread = NativeCore.threadKey(item.address, Country.code(ctx))
+        // SMS cifrato end-to-end: si salva il testo in chiaro (l'archivio è comunque cifrato)
+        val (text, flags) = E2e.incoming(thread, item.body)
+        // un SMS cifrato ripetuto (replay) si conserva come prova ma senza notifica né "non letto"
+        val replay = flags == E2e.FLAG_REPLAY
+        val id = MsgStore.insert(
+            ctx, item.address, text, item.date, if (item.spam) Folder.SPAM else Folder.INBOX, replay, item.subId, Status.NONE, flags,
+        )
+        if (id < 0) return null
+        if (flags == E2e.FLAG_OK) NativeCore.storeSetRaw(id, item.body)
+        return thread to (!item.spam && !replay)
     }
 
     /** Regole del filtro spam (in Rust). I contatti passano sempre se l'opzione è attiva. */
@@ -105,14 +119,14 @@ object SmsSender {
             id = MsgStore.insert(ctx, address, body, System.currentTimeMillis(), Folder.OUTBOX, true, subId, Status.PENDING, flags)
         }
         if (id < 0) return -1
-        transmit(ctx, id, address, body, subId, if (flags != 0) thread else null)
+        transmit(ctx, id, address, body, subId, thread, flags != 0)
         return id
     }
 
     /** Nuovo tentativo per un messaggio non inviato. */
     fun retry(ctx: Context, m: Msg) {
         MsgStore.submit(ctx) { NativeCore.storeSetStatus(m.id, Folder.OUTBOX, Status.PENDING) }
-        transmit(ctx, m.id, m.address, m.body, m.subId, if (m.e2e) m.thread else null)
+        transmit(ctx, m.id, m.address, m.body, m.subId, m.thread, m.e2e)
     }
 
     @Suppress("DEPRECATION")
@@ -126,18 +140,27 @@ object SmsSender {
         }
     }
 
-    /** Con [e2eThread] il testo parte cifrato con la chiave di quella conversazione (nonce nuovo a ogni tentativo). */
-    private fun transmit(ctx: Context, id: Long, address: String, plain: String, subId: Int, e2eThread: String? = null) {
+    /**
+     * La cifratura si decide qui, al momento dell'invio vero (anche per i nuovi tentativi e gli invii
+     * pianificati): un messaggio nato cifrato ([wasE2e]) parte solo cifrato; uno nato in chiaro parte
+     * cifrato se nel frattempo la chat ha una chiave con l'invio cifrato attivo. Nonce nuovo a ogni tentativo.
+     */
+    private fun transmit(ctx: Context, id: Long, address: String, plain: String, subId: Int, thread: String, wasE2e: Boolean) {
         try {
-            var body = plain
-            if (e2eThread != null) {
-                var enc: String? = null
-                MsgStore.submit(ctx) {
-                    enc = NativeCore.e2eEncrypt(e2eThread, plain)?.also { NativeCore.storeSetRaw(id, it) }
+            var enc: String? = null
+            var encrypt = wasE2e
+            MsgStore.submit(ctx) {
+                if (!encrypt && !address.contains(',')) encrypt = E2e.sendEncrypted(thread)
+                if (encrypt) {
+                    enc = NativeCore.e2eEncrypt(thread, plain)?.also {
+                        if (!wasE2e) NativeCore.storeSetBody(id, plain, E2e.FLAG_OK)
+                        NativeCore.storeSetRaw(id, it)
+                    }
                 }
-                // chiave rimossa nel frattempo: meglio non inviare che inviare in chiaro
-                body = enc ?: throw IllegalStateException("chiave end-to-end non disponibile")
             }
+            // chiave rimossa nel frattempo: meglio non inviare che inviare in chiaro
+            if (encrypt && enc == null) throw IllegalStateException("chiave end-to-end non disponibile")
+            val body = enc ?: plain
             val sm = manager(ctx, subId)
             val parts = sm.divideMessage(body)
             val reports = Prefs(ctx).deliveryReports
