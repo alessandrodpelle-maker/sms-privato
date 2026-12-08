@@ -13,7 +13,7 @@ import android.util.Log
  */
 object Scheduler {
     private const val TAG = "SmsPrivato"
-    private const val ACTION_FIRE = "org.smsprivato.SCHEDULED_SEND"
+    const val ACTION_FIRE = "org.smsprivato.SCHEDULED_SEND"
 
     fun queued(): List<Msg> = MsgStore.decodeMessages(NativeCore.storeQueued())
 
@@ -88,6 +88,8 @@ object Scheduler {
 /** Sveglia dell'invio pianificato e riavvio del telefono (le sveglie non sopravvivono al riavvio). */
 class ScheduledReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        // solo la nostra sveglia, il riavvio e l'aggiornamento dell'app
+        if (intent.action !in setOf(Scheduler.ACTION_FIRE, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) return
         val app = ctx.applicationContext
         val pending = goAsync()
         Thread({
