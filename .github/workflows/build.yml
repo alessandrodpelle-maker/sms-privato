@@ -133,10 +133,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd artifact
-          VERSION=$(grep -m1 versionName android/app/build.gradle.kts | cut -d'"' -f2)
+          # upload-artifact toglie la parte comune dei percorsi: si cercano i file per nome
+          APK=$(find . -name app-release.apk | head -1)
+          GRADLE=$(find . -name build.gradle.kts | head -1)
+          VERSION=$(grep -m1 versionName "$GRADLE" | cut -d'"' -f2)
           TAG="v${VERSION}-build${GITHUB_RUN_NUMBER}"
           mkdir -p release
-          cp android/app/build/outputs/apk/release/app-release.apk "release/SmsPrivato-${VERSION}.apk"
+          cp "$APK" "release/SmsPrivato-${VERSION}.apk"
           (cd release && sha256sum * > SHA256SUMS.txt)
           NOTES="APK per telefoni Android 10+ (arm64)."
           if [ -f "../src/notes/${VERSION}.md" ]; then NOTES="$(cat "../src/notes/${VERSION}.md")"$'\n\n'"$NOTES"; fi
