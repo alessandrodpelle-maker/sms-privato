@@ -63,9 +63,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > android/release.p12
-            printf 'storeFile=release.p12\nstorePassword=%s\nkeyAlias=sms\nkeyPassword=%s\n' \
-              "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/keystore.properties
+            # spazi e a capo incollati per sbaglio nei segreti non contano
+            PW=$(printf '%s' "$KEYSTORE_PASSWORD" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+            printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > android/release.p12
+            if ! keytool -list -keystore android/release.p12 -storetype PKCS12 -storepass "$PW" -alias sms > /dev/null 2>&1; then
+              echo "::error::KEYSTORE_PASSWORD non apre il keystore di KEYSTORE_B64, oppure manca l'alias 'sms'"
+              rm -f android/release.p12; exit 1
+            fi
+            printf 'storeFile=release.p12\nstorePassword=%s\nkeyAlias=sms\nkeyPassword=%s\n' "$PW" "$PW" > android/keystore.properties
             echo "APK firmato con la chiave fissa del progetto"
           else
             echo "::warning::Segreti KEYSTORE_B64/KEYSTORE_PASSWORD assenti: firma con chiave di debug temporanea"
