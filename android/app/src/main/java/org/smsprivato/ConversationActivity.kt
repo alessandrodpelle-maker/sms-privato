@@ -21,7 +21,9 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.EditText
@@ -114,10 +116,17 @@ class ConversationActivity : BaseActivity() {
             visibility = View.GONE
             setOnClickListener { pickSim() }
         }
-        val field = vbox(input, hbox(simChip, View(this), counter).apply {
+        infoRow = hbox(simChip, View(this), counter).apply {
             (getChildAt(1).layoutParams as LinearLayout.LayoutParams).apply { width = 0; weight = 1f }
             setPadding(dp(12), 0, 0, 0)
-        }).apply { background = roundRect(pal.surfaceVariant, dpf(24f)) }
+            visibility = View.GONE
+        }
+        // barra compatta su una riga: cresce solo con il testo (max 6 righe)
+        val field = vbox(input, infoRow).apply {
+            background = roundRect(pal.surfaceVariant, dpf(24f))
+            minimumHeight = dp(48)
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val sendBtn = fab(R.drawable.ic_send, pal.primary, pal.onPrimary, sizeDp = 48, iconDp = 22) { send() }.apply {
             contentDescription = tr("Invia")
             elevation = 0f
@@ -141,13 +150,25 @@ class ConversationActivity : BaseActivity() {
         showHeader()
         MsgStore.addListener(onStoreChange)
         restoreDraft()
+        if (composeRequested) showKeyboard()
+    }
+
+    /** Tastiera aperta subito con il cursore nel campo (nuovo messaggio o conversazione vuota). */
+    private fun showKeyboard() {
+        input.requestFocus()
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        input.postDelayed({
+            if (!isDestroyed && input.hasFocus()) {
+                getSystemService(InputMethodManager::class.java)?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }, 150)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         saveDraft()
         input.setText("")
-        if (readIntent(intent)) { showHeader(); restoreDraft(); reload() }
+        if (readIntent(intent)) { showHeader(); restoreDraft(); reload(); if (composeRequested) showKeyboard() }
     }
 
     override fun onResume() {
@@ -185,10 +206,14 @@ class ConversationActivity : BaseActivity() {
             i.getStringExtra(EXTRA_TEXT)?.let { pendingText = it }
         }
         focusId = i.getLongExtra(EXTRA_FOCUS_ID, -1)
+        composeRequested = fromLink || i.getBooleanExtra(EXTRA_COMPOSE, false) || pendingText != null
         return address.isNotBlank()
     }
 
     private var pendingText: String? = null
+    private var composeRequested = false
+    private var keyboardShownForEmpty = false
+    private lateinit var infoRow: LinearLayout
 
     private fun showHeader() {
         Thread {
@@ -211,6 +236,8 @@ class ConversationActivity : BaseActivity() {
             val grew = result.size > msgs.size
             msgs = result
             adapter.notifyDataSetChanged()
+            // conversazione ancora vuota: si scrive subito
+            if (result.isEmpty() && !keyboardShownForEmpty) { keyboardShownForEmpty = true; showKeyboard() }
             if (focusId >= 0) {
                 val pos = msgs.indexOfFirst { it.id == focusId }
                 if (pos >= 0) list.setSelection(pos)
@@ -283,6 +310,11 @@ class ConversationActivity : BaseActivity() {
             c[1] <= 20 -> c[1].toString()
             else -> ""
         }
+        updateInfoRow()
+    }
+
+    private fun updateInfoRow() {
+        infoRow.visibility = if (simChip.visibility == View.VISIBLE || counter.text.isNotEmpty()) View.VISIBLE else View.GONE
     }
 
     /** Allegati (MMS): attivato quando il supporto MMS è disponibile. */
@@ -298,6 +330,7 @@ class ConversationActivity : BaseActivity() {
             val pref = Prefs(this).sendSubId
             subId = subs.firstOrNull { it.subscriptionId == pref }?.subscriptionId ?: -1
             updateSimChip()
+            updateInfoRow()
         }
     }
 
@@ -476,5 +509,6 @@ class ConversationActivity : BaseActivity() {
         const val EXTRA_ADDRESS = "address"
         const val EXTRA_FOCUS_ID = "focus_id"
         const val EXTRA_TEXT = "text"
+        const val EXTRA_COMPOSE = "compose"
     }
 }

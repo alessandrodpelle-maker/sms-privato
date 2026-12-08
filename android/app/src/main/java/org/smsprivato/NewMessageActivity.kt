@@ -6,7 +6,9 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -32,8 +34,8 @@ class NewMessageActivity : BaseActivity() {
             background = ripple(pal.ripple, null, oval(0xFFFFFFFF.toInt()))
             setOnClickListener { finish() }
         }
-        val toolbar = hbox(back, text(tr("Nuovo messaggio"), 24f, pal.text).apply { setPadding(dp(12), 0, 0, 0) })
-            .apply { setPadding(dp(4), dp(24), dp(16), dp(16)) }
+        val toolbar = hbox(back, text(tr("Nuovo messaggio"), 20f, pal.text, medium = true).apply { setPadding(dp(12), 0, 0, 0) })
+            .apply { setPadding(dp(4), dp(12), dp(16), dp(8)) }
         query = EditText(this).apply {
             hint = tr("Nome o numero")
             setHintTextColor(pal.textSecondary)
@@ -55,8 +57,8 @@ class NewMessageActivity : BaseActivity() {
         val searchBox = hbox(icon(R.drawable.ic_person, pal.textSecondary), query).apply {
             query.layoutParams = lp(0, WRAP, 1f)
             setPadding(dp(16), 0, dp(4), 0)
-            minimumHeight = dp(48)
-            background = roundRect(pal.surface, dpf(24f))
+            minimumHeight = dp(52)
+            background = roundRect(pal.surfaceVariant, dpf(28f))
         }
         adapter = RowAdapter(this, pal, emptyList()) { row, c ->
             row.avatar.setAvatar(c.name.takeIf { c.id >= 0 }, c.id.toString(), c.photo)
@@ -72,16 +74,19 @@ class NewMessageActivity : BaseActivity() {
             isFastScrollEnabled = true
             setOnItemClickListener { _, _, pos, _ -> openThread(this@NewMessageActivity.adapter.items[pos].number) }
         }
-        val card = FrameLayout(this).apply {
-            background = roundRect(pal.card, dpf(26f))
-            clipToOutline = true
-            addView(list)
-        }
+        val card = FrameLayout(this).apply { addView(list) }
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.screen))
         setContentView(vbox(toolbar, searchBox, card).apply {
-            (searchBox.layoutParams as LinearLayout.LayoutParams).setMargins(dp(16), 0, dp(16), dp(12))
-            card.layoutParams = lp(MATCH, 0, 1f).apply { setMargins(dp(12), 0, dp(12), dp(12)) }
+            (searchBox.layoutParams as LinearLayout.LayoutParams).setMargins(dp(16), 0, dp(16), dp(8))
+            card.layoutParams = lp(MATCH, 0, 1f)
         })
+        styleSystemBars(pal.screen, pal.dark)
+        // tastiera subito aperta sul campo destinatario
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         query.requestFocus()
+        query.postDelayed({
+            if (!isDestroyed) getSystemService(InputMethodManager::class.java)?.showSoftInput(query, InputMethodManager.SHOW_IMPLICIT)
+        }, 150)
         Thread {
             val loaded = Contacts.all(this)
             runOnUiThread { if (!isDestroyed) { all = loaded; filter() } }
@@ -107,6 +112,7 @@ class NewMessageActivity : BaseActivity() {
             Intent(this, ConversationActivity::class.java)
                 .putExtra(ConversationActivity.EXTRA_THREAD, thread)
                 .putExtra(ConversationActivity.EXTRA_ADDRESS, number)
+                .putExtra(ConversationActivity.EXTRA_COMPOSE, true)
                 .apply { shared?.let { putExtra(ConversationActivity.EXTRA_TEXT, it) } },
         )
         finish()
