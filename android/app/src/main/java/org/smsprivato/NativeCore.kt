@@ -79,6 +79,7 @@ object NativeCore {
     @JvmStatic external fun e2eDecrypt(thread: String, sms: String): String?
     @JvmStatic external fun e2eDecryptWithCode(code: String, sms: String): String?
     @JvmStatic external fun storeSetBody(id: Long, body: String, flags: Int): Boolean
+    @JvmStatic external fun storeSetRaw(id: Long, raw: String): Boolean
 
     // --- invio pianificato ---
     @JvmStatic external fun storeQueued(): ByteArray?

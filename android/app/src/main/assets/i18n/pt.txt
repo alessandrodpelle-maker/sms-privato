@@ -388,3 +388,8 @@
 395	Para criptografar SMS com alguém: abra a conversa, toque no nome e escolha "Criptografia de ponta a ponta". A outra pessoa também precisa usar o SMS Privato com a mesma chave. A operadora ainda vê quem escreve para quem e quando, não o texto.
 396	Gerador de chaves
 397	Criar uma chave aleatória de 256 bits para compartilhar
+398	Visão da operadora: o texto criptografado que passa pela rede
+399	Visão da operadora · toque em ⋮ para voltar ao texto descriptografado
+400	Mostrar como a operadora vê
+401	Mostrar o texto descriptografado
+402	(texto criptografado não salvo para esta mensagem)

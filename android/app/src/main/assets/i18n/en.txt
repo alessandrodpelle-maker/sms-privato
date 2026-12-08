@@ -388,3 +388,8 @@
 395	To encrypt SMS with someone: open the chat, tap their name and choose "End-to-end encryption". The other person must also use SMS Privato with the same key. The carrier still sees who texts whom and when, not the text.
 396	Key generator
 397	Create a random 256-bit key to share
+398	Carrier view: the encrypted text that travels over the network
+399	Carrier view · tap ⋮ to go back to the decrypted text
+400	Show as the carrier sees it
+401	Show decrypted text
+402	(encrypted text not saved for this message)

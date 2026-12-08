@@ -388,3 +388,8 @@
 395	So verschlüsselst du SMS mit jemandem: Chat öffnen, auf den Namen tippen und „Ende-zu-Ende-Verschlüsselung“ wählen. Die andere Person muss ebenfalls SMS Privato mit demselben Schlüssel verwenden. Der Anbieter sieht weiterhin, wer wem wann schreibt, aber nicht den Text.
 396	Schlüsselgenerator
 397	Einen zufälligen 256-Bit-Schlüssel zum Teilen erzeugen
+398	Anbieteransicht: der verschlüsselte Text, wie er übers Netz geht
+399	Anbieteransicht · auf ⋮ tippen, um zum entschlüsselten Text zurückzukehren
+400	So anzeigen, wie der Anbieter es sieht
+401	Entschlüsselten Text anzeigen
+402	(verschlüsselter Text für diese Nachricht nicht gespeichert)

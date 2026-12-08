@@ -68,7 +68,7 @@ fn encode_messages<'a>(list: impl IntoIterator<Item = &'a Message>) -> Zeroizing
     let mut w = W(Vec::with_capacity(64 + list.len() * 96));
     w.u32(list.len() as u32);
     for m in list {
-        w.msg(m).atts(&m.attachments).u8(m.flags);
+        w.msg(m).atts(&m.attachments).u8(m.flags).str(&m.raw);
     }
     Zeroizing::new(w.0)
 }
@@ -203,6 +203,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeInsert<'l>(
             status,
             attachments: Vec::new(),
             flags: flags as u8,
+            raw: String::new(),
         };
         s.insert(m).ok().map(|id| id as jlong)
     })
@@ -578,6 +579,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeInsertMms<'l>(
             status,
             attachments,
             flags: 0,
+            raw: String::new(),
         };
         s.insert(m).ok().map(|id| id as jlong)
     })
@@ -621,6 +623,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_mmsOnNotification<'l>(
                 size: n.size,
             }],
             flags: 0,
+            raw: String::new(),
         };
         let id = s.insert(m).ok()?;
         let mut w = W(Vec::new());
@@ -671,6 +674,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_mmsOnRetrieved<'l>(
             status: crate::store::STATUS_NONE,
             attachments,
             flags: 0,
+            raw: String::new(),
         };
         let mut w = W(Vec::new());
         w.str(&m.thread).str(&r.from).str(&m.body).u32(m.attachments.len() as u32);
@@ -903,8 +907,28 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeSetBody<'l>(
     let body = Zeroizing::new(jstr(&mut env, &body));
     jbool(with_store(false, |s| {
         let mut m = s.get(id as u64)?.clone();
+        // il testo cifrato arrivato resta come "vista dell'operatore"
+        if e2e::looks_encrypted(&m.body) {
+            m.raw = m.body.clone();
+        }
         m.body = body.to_string();
         m.flags = flags as u8;
+        s.replace(m).ok().map(|_| true)
+    }))
+}
+
+/// Salva il testo cifrato originale di un SMS (vista "come lo vede l'operatore").
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeSetRaw<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    id: jlong,
+    raw: JString<'l>,
+) -> jboolean {
+    let raw = jstr(&mut env, &raw);
+    jbool(with_store(false, |s| {
+        let mut m = s.get(id as u64)?.clone();
+        m.raw = raw;
         s.replace(m).ok().map(|_| true)
     }))
 }

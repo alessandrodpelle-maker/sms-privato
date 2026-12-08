@@ -388,3 +388,8 @@
 395	Per cifrare gli SMS con una persona: apri la chat, tocca il suo nome e scegli "Crittografia end-to-end". Anche l'altra persona deve usare SMS Privato con la stessa chiave. Il gestore vede ancora chi scrive a chi e quando, non il testo.
 396	Generatore di chiavi
 397	Crea una chiave casuale a 256 bit da condividere
+398	Vista dell'operatore: il testo cifrato che passa in rete
+399	Vista dell'operatore · tocca ⋮ per tornare al testo decifrato
+400	Mostra come lo vede l'operatore
+401	Mostra il testo decifrato
+402	(testo cifrato non salvato per questo messaggio)

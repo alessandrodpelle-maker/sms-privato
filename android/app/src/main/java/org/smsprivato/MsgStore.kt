@@ -41,6 +41,8 @@ data class Msg(
     val status: Int,
     val attachments: List<Attachment> = emptyList(),
     val flags: Int = 0,
+    /** SMS cifrato: il testo come viaggia in rete (vuoto se non salvato). */
+    val raw: String = "",
 ) {
     /** Arrivato o partito con cifratura end-to-end. */
     val e2e get() = flags and E2e.FLAG_OK != 0
@@ -150,6 +152,7 @@ object MsgStore {
                 folder = bb.get().toInt(), read = bb.get().toInt() != 0, subId = bb.int, status = bb.int,
                 attachments = List(bb.int) { Attachment(bb.str(), bb.str(), bb.str(), bb.long) },
                 flags = bb.get().toInt(),
+                raw = bb.str(),
             )
         }
         b.fill(0)

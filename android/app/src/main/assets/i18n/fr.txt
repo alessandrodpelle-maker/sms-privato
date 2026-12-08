@@ -388,3 +388,8 @@
 395	Pour chiffrer les SMS avec quelqu'un : ouvrez le chat, touchez son nom et choisissez « Chiffrement de bout en bout ». L'autre personne doit aussi utiliser SMS Privato avec la même clé. L'opérateur voit toujours qui écrit à qui et quand, pas le texte.
 396	Générateur de clés
 397	Créer une clé aléatoire de 256 bits à partager
+398	Vue de l'opérateur : le texte chiffré qui circule sur le réseau
+399	Vue de l'opérateur · touchez ⋮ pour revenir au texte déchiffré
+400	Afficher comme le voit l'opérateur
+401	Afficher le texte déchiffré
+402	(texte chiffré non enregistré pour ce message)

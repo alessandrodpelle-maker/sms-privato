@@ -264,6 +264,15 @@ class ConversationActivity : BaseActivity() {
     private lateinit var recipientHint: TextView
     /** Invio cifrato end-to-end attivo per questa chat. */
     private var e2eOn = false
+    /** Vista "operatore": i messaggi cifrati si mostrano come viaggiano in rete. */
+    private var showRaw = false
+
+    private fun setShowRaw(on: Boolean) {
+        showRaw = on
+        adapter.notifyDataSetChanged()
+        if (on) toast(tr("Vista dell'operatore: il testo cifrato che passa in rete"))
+        refreshE2e()
+    }
     private var contactName = ""
     private lateinit var previewRow: LinearLayout
     private lateinit var previewImage: ImageView
@@ -546,7 +555,8 @@ class ConversationActivity : BaseActivity() {
             if (isDestroyed || t != thread) return@run
             e2eOn = st == 1
             input.hint = if (e2eOn) tr("Messaggio cifrato") else tr("Messaggio")
-            recipientHint.text = if (e2eOn) "🔒 " + tr("SMS cifrati end-to-end con {0}", contactName.substringBefore(' '))
+            recipientHint.text = if (showRaw) "👁 " + tr("Vista dell'operatore · tocca ⋮ per tornare al testo decifrato")
+            else if (e2eOn) "🔒 " + tr("SMS cifrati end-to-end con {0}", contactName.substringBefore(' '))
             else tr("Invio di SMS a {0}", contactName.substringBefore(' '))
             updateCounter()
         }
@@ -622,6 +632,11 @@ class ConversationActivity : BaseActivity() {
     private fun menu() {
         val entries = mutableListOf<MenuEntry>()
         val numeric = address.none { it.isLetter() }
+        // chat cifrata: si può vedere il testo come lo vede l'operatore, e tornare al testo decifrato
+        if (e2eOn || msgs.any { it.e2e }) {
+            entries += if (!showRaw) MenuEntry(R.drawable.ic_visibility_off, tr("Mostra come lo vede l'operatore")) { setShowRaw(true) }
+            else MenuEntry(R.drawable.ic_lock, tr("Mostra il testo decifrato")) { setShowRaw(false) }
+        }
         entries += MenuEntry(R.drawable.ic_copy, tr("Copia numero")) { copy(address, false) }
         entries += MenuEntry(R.drawable.ic_report, tr("Sposta nello spam")) {
             MsgStore.write(this, { NativeCore.storeSetThreadSpam(thread, true) }) { finish() }
@@ -753,12 +768,15 @@ class ConversationActivity : BaseActivity() {
             val img = m.attachments.firstOrNull { it.isImage }
             val others = m.attachments.filter { !it.isImage && it.mime != Attachment.PENDING }
             body.text = when {
+                showRaw && m.e2e -> m.raw.ifEmpty { tr("(testo cifrato non salvato per questo messaggio)") }
+                m.e2eLocked && showRaw -> m.body
                 m.e2eLocked -> "🔒 " + tr("Messaggio cifrato: tocca per decifrarlo con la chiave")
                 pending != null -> tr("MMS da scaricare ({0} KB): tocca per scaricare", (pending.size + 1023) / 1024)
                 others.isNotEmpty() -> (listOf(m.body).filter { it.isNotBlank() } + others.map { "📎 " + it.name.ifBlank { it.mime } }).joinToString("\n")
                 else -> m.body
             }
             body.visibility = if (body.text.isEmpty() && img != null) View.GONE else View.VISIBLE
+            body.typeface = if (showRaw && (m.e2e || m.e2eLocked)) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
             bindImage(img)
             val mine = m.outgoing
             val failed = m.folder == Folder.FAILED

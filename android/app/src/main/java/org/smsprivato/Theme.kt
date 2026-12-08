@@ -76,8 +76,9 @@ open class BaseActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = isDarkTheme()
         setTheme(
-            if (dark) android.R.style.Theme_DeviceDefault_NoActionBar
-            else android.R.style.Theme_DeviceDefault_Light_NoActionBar
+            // Material e non DeviceDefault: stesso aspetto su ogni marca (One UI, MIUI...) e versione
+            if (dark) android.R.style.Theme_Material_NoActionBar
+            else android.R.style.Theme_Material_Light_NoActionBar
         )
         pal = Palette(dark, Accent.primary(this, dark))
         createdLook = look()
@@ -85,6 +86,8 @@ open class BaseActivity : Activity() {
         super.onCreate(savedInstanceState)
         if (!Anim.full) noTransition()
         window.setBackgroundDrawable(ColorDrawable(pal.bg))
+        // niente "modalità scura forzata" dei produttori (es. Samsung): i colori li sceglie l'app
+        window.decorView.isForceDarkAllowed = false
     }
 
     override fun finish() {

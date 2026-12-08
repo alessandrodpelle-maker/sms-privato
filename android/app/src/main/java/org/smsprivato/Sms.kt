@@ -49,6 +49,7 @@ object Incoming {
             // SMS cifrato end-to-end: si salva il testo in chiaro (l'archivio è comunque cifrato)
             val (text, flags) = E2e.incoming(thread, body)
             id = MsgStore.insert(ctx, address, text, date, if (spam) Folder.SPAM else Folder.INBOX, false, subId, Status.NONE, flags)
+            if (id >= 0 && flags == E2e.FLAG_OK) NativeCore.storeSetRaw(id, body)
         }
         if (id < 0) {
             // archivio non disponibile: almeno si avvisa, senza perdere il testo in silenzio
@@ -131,7 +132,9 @@ object SmsSender {
             var body = plain
             if (e2eThread != null) {
                 var enc: String? = null
-                MsgStore.submit(ctx) { enc = NativeCore.e2eEncrypt(e2eThread, plain) }
+                MsgStore.submit(ctx) {
+                    enc = NativeCore.e2eEncrypt(e2eThread, plain)?.also { NativeCore.storeSetRaw(id, it) }
+                }
                 // chiave rimossa nel frattempo: meglio non inviare che inviare in chiaro
                 body = enc ?: throw IllegalStateException("chiave end-to-end non disponibile")
             }

@@ -94,6 +94,8 @@ pub struct Message {
     pub attachments: Vec<Attachment>,
     /// FLAG_E2E, FLAG_E2E_FAILED...
     pub flags: u8,
+    /// Per gli SMS cifrati: il testo esattamente come viaggia in rete (quello che vede l'operatore).
+    pub raw: String,
 }
 
 /// Messaggio arrivato o partito con cifratura end-to-end (vedi `e2e`).
@@ -801,6 +803,7 @@ impl R<'_> {
             status: self.i32()?,
             attachments: Vec::new(),
             flags: 0,
+            raw: String::new(),
         })
     }
     pub fn atts(&mut self) -> Option<Vec<Attachment>> {
@@ -827,9 +830,10 @@ fn encode_op(op: &Op) -> Vec<u8> {
     match op {
         // op 1 resta per gli SMS (archivi vecchi compatibili), op 7 = messaggio con allegati
         Op::Put(m) if m.attachments.is_empty() && m.flags == 0 => w.u8(1).msg(m),
-        Op::Put(m) if m.flags == 0 => w.u8(7).msg(m).atts(&m.attachments),
-        // op 8: anche i flag (cifratura end-to-end)
-        Op::Put(m) => w.u8(8).msg(m).atts(&m.attachments).u8(m.flags),
+        Op::Put(m) if m.flags == 0 && m.raw.is_empty() => w.u8(7).msg(m).atts(&m.attachments),
+        // op 8: anche i flag (cifratura end-to-end); op 9: anche il testo cifrato originale
+        Op::Put(m) if m.raw.is_empty() => w.u8(8).msg(m).atts(&m.attachments).u8(m.flags),
+        Op::Put(m) => w.u8(9).msg(m).atts(&m.attachments).u8(m.flags).str(&m.raw),
         Op::SetRead { id, read } => w.u8(2).u64(*id).u8(*read as u8),
         Op::ReadThread(t) => w.u8(3).str(t),
         Op::SetStatus { id, folder, status } => w.u8(4).u64(*id).u8(*folder as u8).i32(*status),
@@ -852,6 +856,12 @@ fn decode_op(b: &[u8]) -> Option<Op> {
         8 => Op::Put({
             let mut m = r.msg_atts()?;
             m.flags = r.u8()?;
+            m
+        }),
+        9 => Op::Put({
+            let mut m = r.msg_atts()?;
+            m.flags = r.u8()?;
+            m.raw = r.str()?;
             m
         }),
         _ => return None,
@@ -882,6 +892,7 @@ mod tests {
             status: STATUS_NONE,
             attachments: Vec::new(),
             flags: 0,
+            raw: String::new(),
         }
     }
 
@@ -895,6 +906,7 @@ mod tests {
             let mut s = Store::open(&p, &K).unwrap();
             let mut m = msg("+391", "segreto", 1, Folder::Inbox);
             m.flags = FLAG_E2E;
+            m.raw = "SPE1:abc".into();
             assert_eq!(s.load_blob("chiavi_e2e").unwrap(), None);
             s.save_blob("chiavi_e2e", b"chiave segreta").unwrap();
             s.insert(m).unwrap()
@@ -903,6 +915,7 @@ mod tests {
         assert!(!raw.windows(6).any(|w| w == b"chiave"));
         let mut s = Store::open(&p, &K).unwrap();
         assert_eq!(s.get(id).unwrap().flags, FLAG_E2E);
+        assert_eq!(s.get(id).unwrap().raw, "SPE1:abc");
         s.rekey(&[5; 32]).unwrap();
         assert_eq!(&s.load_blob("chiavi_e2e").unwrap().unwrap()[..], b"chiave segreta");
         fs::remove_dir_all(dir).unwrap();
