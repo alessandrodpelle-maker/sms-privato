@@ -289,9 +289,11 @@ fn decode_charset(raw: &[u8], charset: u32) -> String {
             } else if b.len() >= 2 && b[0] == 0xFE && b[1] == 0xFF {
                 b = &b[2..];
             }
-            let units: Vec<u16> = b
-                .chunks_exact(2)
-                .map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) })
+            let units: Vec<u16> = (0..b.len() / 2)
+                .map(|i| {
+                    let pair = [b[2 * i], b[2 * i + 1]];
+                    if le { u16::from_le_bytes(pair) } else { u16::from_be_bytes(pair) }
+                })
                 .collect();
             String::from_utf16_lossy(&units)
         }
