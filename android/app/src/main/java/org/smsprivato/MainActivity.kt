@@ -419,6 +419,7 @@ class ThreadRow(ctx: Context, private val pal: Palette) : LinearLayout(ctx) {
             !mine -> ""
             (m?.folder ?: t.folder) == Folder.FAILED -> tr("Non inviato: ")
             (m?.folder ?: t.folder) == Folder.DRAFT -> tr("Bozza: ")
+            (m?.folder ?: t.folder) == Folder.QUEUED -> tr("Pianificato: ")
             else -> tr("Tu: ")
         }
         snippet.text = prefix + body.replace('\n', ' ')

@@ -1,0 +1,102 @@
+package org.smsprivato
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+
+/**
+ * Invio pianificato. I messaggi pianificati stanno nell'archivio cifrato (cartella "In coda"),
+ * con la data dell'invio; c'è sempre una sola sveglia di sistema, per il più vicino.
+ */
+object Scheduler {
+    private const val TAG = "SmsPrivato"
+    private const val ACTION_FIRE = "org.smsprivato.SCHEDULED_SEND"
+
+    fun queued(): List<Msg> = MsgStore.decodeMessages(NativeCore.storeQueued())
+
+    /** Salva un messaggio pianificato (testo e, per gli MMS, foto). Fuori dal thread principale. */
+    fun schedule(ctx: Context, address: String, text: String, photo: MmsPart?, at: Long, subId: Int): Long {
+        var id = -1L
+        MsgStore.submit(ctx) {
+            id = if (photo != null || address.contains(',')) {
+                val parts = listOfNotNull(photo, text.takeIf { it.isNotBlank() }?.let { MmsPart.text(it) })
+                NativeCore.storeInsertMms(address, MmsPart.encode(parts), at, Folder.QUEUED, subId, Status.PENDING, Country.code(ctx))
+            } else {
+                MsgStore.insert(ctx, address, text, at, Folder.QUEUED, true, subId, Status.PENDING)
+            }
+        }
+        rearm(ctx)
+        return id
+    }
+
+    fun reschedule(ctx: Context, id: Long, at: Long) {
+        MsgStore.submit(ctx) { NativeCore.storeSetDate(id, at) }
+        rearm(ctx)
+    }
+
+    /** Sveglia per il prossimo messaggio pianificato (o nessuna). */
+    fun rearm(ctx: Context) {
+        var next: Long? = null
+        MsgStore.submit(ctx) { next = queued().firstOrNull()?.date }
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        val pi = PendingIntent.getBroadcast(
+            ctx, 0, Intent(ctx, ScheduledReceiver::class.java).setAction(ACTION_FIRE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val at = next ?: run { am.cancel(pi); return }
+        try {
+            if (canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            // senza il permesso per le sveglie precise Android può ritardare di qualche minuto
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+    }
+
+    fun canExact(ctx: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT < 31 || ctx.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+
+    /** Invia i messaggi arrivati all'orario (con mezzo minuto di margine). */
+    fun sendDue(ctx: Context) {
+        var due: List<Msg> = emptyList()
+        MsgStore.submit(ctx) { due = queued().filter { it.date <= System.currentTimeMillis() + 30_000 } }
+        for (m in due) sendNow(ctx, m)
+        rearm(ctx)
+    }
+
+    /** Invia subito un messaggio pianificato. Fuori dal thread principale. */
+    fun sendNow(ctx: Context, m: Msg) {
+        try {
+            if (!App.isDefaultSmsApp(ctx)) {
+                MsgStore.submit(ctx) { NativeCore.storeSetStatus(m.id, Folder.FAILED, Status.FAILED) }
+                Notifier.sendFailed(ctx, m.address)
+                return
+            }
+            // la data diventa quella dell'invio reale
+            MsgStore.submit(ctx) { NativeCore.storeSetDate(m.id, System.currentTimeMillis()) }
+            if (m.isMms) Mms.retry(ctx, m) else SmsSender.retry(ctx, m)
+        } catch (e: Exception) {
+            Log.e(TAG, "invio pianificato non riuscito", e)
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { MsgStore.changed() }
+    }
+}
+
+/** Sveglia dell'invio pianificato e riavvio del telefono (le sveglie non sopravvivono al riavvio). */
+class ScheduledReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val app = ctx.applicationContext
+        val pending = goAsync()
+        Thread({
+            try {
+                // sveglia, riavvio o aggiornamento: si invia ciò che è scaduto e si riarma
+                Scheduler.sendDue(app)
+            } finally {
+                pending.finish()
+            }
+        }, "sms-scheduled").start()
+    }
+}

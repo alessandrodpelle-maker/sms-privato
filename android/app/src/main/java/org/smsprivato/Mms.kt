@@ -79,7 +79,9 @@ object Mms {
         if (Incoming.isSpam(ctx, from)) {
             MsgStore.submit(ctx) { NativeCore.storeSetStatus(id, Folder.SPAM, Status.PENDING) }
         }
-        download(ctx, id, tid, location, subId)
+        // MMS disattivati: resta "MMS da scaricare", si scarica solo toccandolo
+        if (Prefs(ctx).mmsEnabled) download(ctx, id, tid, location, subId)
+        else Notifier.showThread(ctx, NativeCore.threadKey(from, Country.code(ctx)))
     }
 
     /** Scarica (o riscarica) un MMS. */

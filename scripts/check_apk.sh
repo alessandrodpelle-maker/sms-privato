@@ -14,7 +14,7 @@ done
 
 # 2. solo i permessi previsti (un permesso nuovo va approvato aggiungendolo qui)
 allowed="SEND_SMS RECEIVE_SMS READ_SMS RECEIVE_MMS RECEIVE_WAP_PUSH READ_CONTACTS READ_PHONE_STATE POST_NOTIFICATIONS
-USE_BIOMETRIC DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+USE_BIOMETRIC SCHEDULE_EXACT_ALARM RECEIVE_BOOT_COMPLETED DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
 while read -r name; do
   short=${name##*.}
   if ! grep -qw "$short" <<<"$allowed"; then echo "::error::permesso non previsto: $name"; fail=1; fi
@@ -35,7 +35,7 @@ for b in blocks:
     name = re.search(r'android:name\([^)]*\)="([^"]+)"', b)
     name = name.group(1) if name else "?"
     exported = re.search(r'android:exported\([^)]*\)=(true|\(type 0x12\)0xffffffff)', b) is not None
-    perm = re.search(r'android:permission\([^)]*\)="android\.permission\.(BIND_[A-Z_]+|BROADCAST_SMS|BROADCAST_WAP_PUSH|SEND_RESPOND_VIA_MESSAGE)"', b) is not None
+    perm = re.search(r'android:permission\([^)]*\)="android\.permission\.(BIND_[A-Z_]+|BROADCAST_SMS|BROADCAST_WAP_PUSH|SEND_RESPOND_VIA_MESSAGE|RECEIVE_BOOT_COMPLETED)"', b) is not None
     public_ui = m.group(1) == "activity" and name.endswith((".MainActivity", ".ConversationActivity", ".NewMessageActivity"))
     if exported and not perm and not public_ui:
         bad.append(f"{m.group(1)} {name}")

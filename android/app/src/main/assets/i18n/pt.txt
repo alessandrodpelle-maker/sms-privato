@@ -300,7 +300,6 @@
 305	Enviando SMS para {0}
 307	Foto
 308	Remover a foto
-309	Enviando MMS para {0}
 310	Nenhum app para escolher fotos
 311	Não foi possível abrir a foto
 312	Baixando
@@ -330,3 +329,24 @@
 336	{0} resultados
 337	Nenhuma conversa arquivada
 338	Arquivadas
+339	Enviando MMS (experimental) para {0}
+340	Agendado: {0}
+341	Escreva a mensagem primeiro
+342	Em 1 hora
+343	Mais tarde hoje
+344	Hoje à noite
+345	Amanhã de manhã
+346	Amanhã à tarde
+347	Segunda de manhã
+348	Escolher data e hora…
+349	Agendar envio
+350	Escolha um horário futuro
+351	Para enviar na hora exata, permita ao SMS Privato "Alarmes e lembretes". Sem isso, o Android pode atrasar o envio alguns minutos.
+352	Permitir
+353	Agendado: {0}
+354	Enviar agora
+355	Alterar horário
+356	Cancelar envio
+357	MMS (experimental)
+358	Agendado: 
+359	Fotos e mensagens de grupo. Função nova, ainda não testada com todas as operadoras: se causar problemas, desative-a

@@ -300,7 +300,6 @@
 305	Envoi de SMS à {0}
 307	Photo
 308	Retirer la photo
-309	Envoi de MMS à {0}
 310	Aucune application pour choisir des photos
 311	Impossible d'ouvrir la photo
 312	Téléchargement en cours
@@ -330,3 +329,24 @@
 336	{0} résultats
 337	Aucune conversation archivée
 338	Archivées
+339	Envoi de MMS (expérimental) à {0}
+340	Programmé : {0}
+341	Écrivez d'abord le message
+342	Dans 1 heure
+343	Plus tard aujourd'hui
+344	Ce soir
+345	Demain matin
+346	Demain après-midi
+347	Lundi matin
+348	Choisir la date et l'heure…
+349	Programmer l'envoi
+350	Choisissez une heure future
+351	Pour envoyer à l'heure exacte, autorisez SMS Privato « Alarmes et rappels ». Sinon, Android peut retarder l'envoi de quelques minutes.
+352	Autoriser
+353	Programmé : {0}
+354	Envoyer maintenant
+355	Modifier l'heure
+356	Annuler l'envoi
+357	MMS (expérimental)
+358	Programmé : 
+359	Photos et messages de groupe. Fonction nouvelle, pas encore testée avec tous les opérateurs : en cas de problème, désactivez-la

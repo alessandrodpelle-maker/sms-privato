@@ -65,4 +65,8 @@ object NativeCore {
     @JvmStatic external fun mmsEncodeSend(addresses: String, parts: ByteArray, deliveryReport: Boolean): ByteArray?
     @JvmStatic external fun mmsSendConfStatus(pdu: ByteArray): Int
     @JvmStatic external fun mmsEncodeNotifyResp(transactionId: String, retrieved: Boolean): ByteArray?
+
+    // --- invio pianificato ---
+    @JvmStatic external fun storeQueued(): ByteArray?
+    @JvmStatic external fun storeSetDate(id: Long, dateMs: Long): Boolean
 }

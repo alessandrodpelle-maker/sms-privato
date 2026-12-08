@@ -300,7 +300,6 @@
 305	Sending SMS to {0}
 307	Photo
 308	Remove photo
-309	Sending MMS to {0}
 310	No app available to pick photos
 311	Couldn't open the photo
 312	Downloading
@@ -330,3 +329,24 @@
 336	{0} results
 337	No archived conversations
 338	Archived
+339	Sending MMS (experimental) to {0}
+340	Scheduled: {0}
+341	Write the message first
+342	In 1 hour
+343	Later today
+344	Tonight
+345	Tomorrow morning
+346	Tomorrow afternoon
+347	Monday morning
+348	Pick date and time…
+349	Schedule send
+350	Pick a future time
+351	To send at the exact time, allow SMS Privato "Alarms & reminders". Without it, Android may delay sending by a few minutes.
+352	Allow
+353	Scheduled: {0}
+354	Send now
+355	Change time
+356	Cancel sending
+357	MMS (experimental)
+358	Scheduled: 
+359	Photos and group messages. A new feature not yet tested with every carrier: if it causes problems, turn it off

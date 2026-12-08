@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- invio pianificato: sveglia precisa (se l'utente la consente) e ripristino dopo il riavvio -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="true" />
 
@@ -100,6 +103,17 @@
         <!-- Esito dell'invio, conferme di consegna e azioni delle notifiche: solo da PendingIntent dell'app. -->
         <receiver android:name=".SentReceiver" android:exported="false" />
         <receiver android:name=".MmsResultReceiver" android:exported="false" />
+
+        <!-- Invio pianificato: sveglia (nostra) e riavvio/aggiornamento (solo dal sistema). -->
+        <receiver
+            android:name=".ScheduledReceiver"
+            android:exported="true"
+            android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- File di scambio con il servizio MMS di Android: non esportato, permesso temporaneo per singolo file. -->
         <provider

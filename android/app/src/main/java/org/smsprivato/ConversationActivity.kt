@@ -144,6 +144,7 @@ class ConversationActivity : BaseActivity() {
         val galleryBtn = toolbarIcon(R.drawable.ic_image, tr("Allega una foto")) { pickAttachment() }.apply {
             imageTintList = android.content.res.ColorStateList.valueOf(pal.textSecondary)
         }
+        if (!prefs.mmsEnabled) { attachBtn.visibility = View.GONE; galleryBtn.visibility = View.GONE }
         val field = vbox(input, infoRow)
         val pill = hbox(attachBtn, field, galleryBtn).apply {
             gravity = Gravity.BOTTOM
@@ -155,6 +156,8 @@ class ConversationActivity : BaseActivity() {
         val sendBtn = fab(R.drawable.ic_send, pal.primaryContainer, pal.onPrimaryContainer, sizeDp = 56, iconDp = 24) { send() }.apply {
             contentDescription = tr("Invia")
             elevation = 0f
+            // tieni premuto: invio pianificato
+            setOnLongClickListener { scheduleMenu() }
         }
         val compose = hbox(pill, sendBtn).apply {
             gravity = Gravity.BOTTOM
@@ -272,7 +275,7 @@ class ConversationActivity : BaseActivity() {
                     avatar.setAvatar(null, thread, null, 40)
                     addContact.visibility = View.GONE
                     callBtn.visibility = View.GONE
-                    recipientHint.text = tr("Invio di MMS a {0}", names.joinToString(", ") { it.substringBefore(' ') })
+                    recipientHint.text = tr("Invio di MMS (sperimentale) a {0}", names.joinToString(", ") { it.substringBefore(' ') })
                     recipientHint.visibility = View.VISIBLE
                 }
             }.start()
@@ -341,7 +344,8 @@ class ConversationActivity : BaseActivity() {
 
     // ---------- invio ----------
 
-    private fun send() {
+    /** [at] = orario dell'invio pianificato, null = subito. */
+    private fun send(at: Long? = null) {
         val text = input.text.toString()
         val photo = picked
         if (text.isBlank() && photo == null) return
@@ -354,17 +358,106 @@ class ConversationActivity : BaseActivity() {
                 .setNegativeButton(tr("Annulla"), null).show()
             return
         }
-        if (subs.size > 1 && subId < 0 && Prefs(this).sendSubId < 0) { pickSim { send() }; return }
+        if (subs.size > 1 && subId < 0 && Prefs(this).sendSubId < 0) { pickSim { send(at) }; return }
         input.setText("")
         setPicked(null)
         val a = address
         val sub = if (subId >= 0) subId else Prefs(this).sendSubId
+        if (at != null) {
+            val app = applicationContext
+            Thread({
+                Scheduler.schedule(app, a, text, photo, at, sub)
+                runOnUiThread { MsgStore.changed(); toast(tr("Invio pianificato: {0}", whenLabel(at))) }
+            }, "sms-schedule").start()
+            if (!Scheduler.canExact(this)) offerExactAlarms()
+            return
+        }
         if (photo != null || isGroup) {
             val parts = listOfNotNull(photo, text.takeIf { it.isNotBlank() }?.let { MmsPart.text(it) })
             Thread({ Mms.send(applicationContext, a, parts, sub); runOnUiThread { MsgStore.changed() } }, "mms-send").start()
             return
         }
         Thread({ SmsSender.send(applicationContext, a, text, sub); runOnUiThread { MsgStore.changed() } }, "sms-send").start()
+    }
+
+    // ---------- invio pianificato ----------
+
+    private fun whenLabel(t: Long): String = DateUtils.formatDateTime(
+        this, t,
+        DateUtils.FORMAT_SHOW_TIME or (if (DateUtils.isToday(t)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL),
+    )
+
+    /** Orario di oggi/domani/lunedì alle h:00. */
+    private fun at(daysAhead: Int, hour: Int): Long = java.util.Calendar.getInstance().apply {
+        add(java.util.Calendar.DAY_OF_YEAR, daysAhead)
+        set(java.util.Calendar.HOUR_OF_DAY, hour); set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    /** Tenendo premuto Invia: intervalli pronti e data/ora a scelta. */
+    private fun scheduleMenu(): Boolean {
+        if (input.text.isBlank() && picked == null) { toast(tr("Scrivi prima il messaggio")); return true }
+        val now = System.currentTimeMillis()
+        val cal = java.util.Calendar.getInstance()
+        val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
+        val dow = cal.get(java.util.Calendar.DAY_OF_WEEK)
+        val toMonday = ((java.util.Calendar.MONDAY - dow + 7) % 7).let { if (it == 0) 7 else it }
+        val options = mutableListOf<Pair<String, Long>>()
+        options += tr("Tra 1 ora") to now + 3_600_000L
+        if (hour < 17) options += tr("Più tardi oggi") to at(0, 18)
+        if (hour < 20) options += tr("Stasera") to at(0, 21)
+        options += tr("Domani mattina") to at(1, 8)
+        options += tr("Domani pomeriggio") to at(1, 13)
+        if (toMonday > 1) options += tr("Lunedì mattina") to at(toMonday, 8)
+        val labels = options.map { (l, t) -> "$l · ${whenLabel(t)}" } + tr("Scegli data e ora…")
+        AlertDialog.Builder(this)
+            .setTitle(tr("Pianifica l'invio"))
+            .setItems(labels.toTypedArray()) { _, i ->
+                if (i < options.size) send(options[i].second) else pickDateTime(now + 3_600_000L) { send(it) }
+            }
+            .setNegativeButton(tr("Annulla"), null)
+            .show()
+        return true
+    }
+
+    private fun pickDateTime(initial: Long, done: (Long) -> Unit) {
+        val c = java.util.Calendar.getInstance().apply { timeInMillis = initial }
+        android.app.DatePickerDialog(this, { _, y, mo, d ->
+            android.app.TimePickerDialog(this, { _, h, mi ->
+                val t = java.util.Calendar.getInstance().apply { set(y, mo, d, h, mi, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+                if (t <= System.currentTimeMillis()) toast(tr("Scegli un orario futuro")) else done(t)
+            }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(this)).show()
+        }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)).apply {
+            datePicker.minDate = System.currentTimeMillis() - 1000
+        }.show()
+    }
+
+    /** Senza "Sveglie e promemoria" Android può ritardare l'invio di qualche minuto: lo si propone una volta. */
+    private fun offerExactAlarms() {
+        val p = getSharedPreferences("threads", MODE_PRIVATE)
+        if (p.getBoolean("exact_offered", false) || android.os.Build.VERSION.SDK_INT < 31) return
+        p.edit().putBoolean("exact_offered", true).apply()
+        AlertDialog.Builder(this)
+            .setMessage(tr("Per inviare all'orario esatto, consenti a SMS Privato \"Sveglie e promemoria\". Senza, Android può ritardare l'invio di qualche minuto."))
+            .setPositiveButton(tr("Consenti")) { _, _ ->
+                launch(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+            }
+            .setNegativeButton(tr("Non ora"), null)
+            .show()
+    }
+
+    /** Tocco su un messaggio pianificato: invia ora, cambia orario o annulla. */
+    private fun queuedMenu(m: Msg) {
+        val app = applicationContext
+        iconMenu(tr("Pianificato: {0}", whenLabel(m.date)), listOf(
+            MenuEntry(R.drawable.ic_send, tr("Invia ora")) { Thread { Scheduler.sendNow(app, m); Scheduler.rearm(app) }.start() },
+            MenuEntry(R.drawable.ic_edit, tr("Cambia orario")) {
+                pickDateTime(m.date) { t -> Thread { Scheduler.reschedule(app, m.id, t); runOnUiThread { MsgStore.changed() } }.start() }
+            },
+            MenuEntry(R.drawable.ic_delete, tr("Annulla l'invio")) {
+                MsgStore.write(this, { NativeCore.storeDelete(m.id) }) { Thread { Scheduler.rearm(app) }.start() }
+            },
+        ))
     }
 
     private fun retry(m: Msg) {
@@ -383,7 +476,7 @@ class ConversationActivity : BaseActivity() {
         val text = input.text.toString()
         val c = if (text.isEmpty()) null else NativeCore.smsCount(text)
         counter.text = when {
-            picked != null || isGroup -> "MMS"
+            picked != null || isGroup -> tr("MMS (sperimentale)")
             c == null -> ""
             c[0] > 1 -> tr("{0} SMS · {1}", c[0], c[1])
             c[1] <= 20 -> c[1].toString()
@@ -439,6 +532,7 @@ class ConversationActivity : BaseActivity() {
         val pending = m.pendingMms
         when {
             m.folder == Folder.FAILED -> retry(m)
+            m.folder == Folder.QUEUED -> queuedMenu(m)
             pending != null -> {
                 toast(tr("Scaricamento in corso"))
                 val app = applicationContext
@@ -548,7 +642,8 @@ class ConversationActivity : BaseActivity() {
     }
 
     private fun statusLabel(m: Msg): String? = when {
-        m.folder == Folder.OUTBOX || m.folder == Folder.QUEUED -> tr("In invio…")
+        m.folder == Folder.QUEUED -> tr("Pianificato: {0}", whenLabel(m.date))
+        m.folder == Folder.OUTBOX -> tr("In invio…")
         m.folder == Folder.FAILED -> tr("Non inviato · tocca per riprovare")
         m.folder == Folder.SENT && m.status == Status.COMPLETE -> tr("Consegnato")
         m.folder == Folder.SENT && m.status == Status.FAILED -> tr("Consegna non riuscita")

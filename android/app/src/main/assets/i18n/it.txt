@@ -300,7 +300,6 @@
 305	Invio di SMS a {0}
 307	Foto
 308	Rimuovi la foto
-309	Invio di MMS a {0}
 310	Nessuna app per scegliere le foto
 311	Impossibile aprire la foto
 312	Scaricamento in corso
@@ -330,3 +329,24 @@
 336	{0} risultati
 337	Nessuna conversazione archiviata
 338	Archiviate
+339	Invio di MMS (sperimentale) a {0}
+340	Invio pianificato: {0}
+341	Scrivi prima il messaggio
+342	Tra 1 ora
+343	Più tardi oggi
+344	Stasera
+345	Domani mattina
+346	Domani pomeriggio
+347	Lunedì mattina
+348	Scegli data e ora…
+349	Pianifica l'invio
+350	Scegli un orario futuro
+351	Per inviare all'orario esatto, consenti a SMS Privato "Sveglie e promemoria". Senza, Android può ritardare l'invio di qualche minuto.
+352	Consenti
+353	Pianificato: {0}
+354	Invia ora
+355	Cambia orario
+356	Annulla l'invio
+357	MMS (sperimentale)
+358	Pianificato: 
+359	Foto e messaggi di gruppo. Funzione nuova e non ancora provata con tutti gli operatori: se dà problemi, disattivala

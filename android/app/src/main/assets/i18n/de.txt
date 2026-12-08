@@ -300,7 +300,6 @@
 305	SMS an {0} senden
 307	Foto
 308	Foto entfernen
-309	MMS an {0} senden
 310	Keine App zum Auswählen von Fotos
 311	Foto kann nicht geöffnet werden
 312	Wird heruntergeladen
@@ -330,3 +329,24 @@
 336	{0} Ergebnisse
 337	Keine archivierten Unterhaltungen
 338	Archiviert
+339	MMS (experimentell) an {0} senden
+340	Geplant: {0}
+341	Schreibe zuerst die Nachricht
+342	In 1 Stunde
+343	Später heute
+344	Heute Abend
+345	Morgen früh
+346	Morgen Nachmittag
+347	Montag früh
+348	Datum und Uhrzeit wählen…
+349	Senden planen
+350	Wähle eine Uhrzeit in der Zukunft
+351	Um pünktlich zu senden, erlaube SMS Privato „Wecker und Erinnerungen“. Ohne kann Android das Senden um einige Minuten verzögern.
+352	Erlauben
+353	Geplant: {0}
+354	Jetzt senden
+355	Uhrzeit ändern
+356	Senden abbrechen
+357	MMS (experimentell)
+358	Geplant: 
+359	Fotos und Gruppennachrichten. Neue Funktion, noch nicht mit allen Anbietern getestet: bei Problemen ausschalten

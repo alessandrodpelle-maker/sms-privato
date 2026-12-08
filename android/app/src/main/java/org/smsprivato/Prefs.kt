@@ -31,6 +31,8 @@ class Prefs(private val ctx: Context) {
     /** Chiede alla rete la conferma di consegna (spenta di default: alcuni operatori la fanno pagare). */
     var deliveryReports get() = bool("delivery_reports", false); set(v) = setBool("delivery_reports", v)
     /** Tasto Invio della tastiera = invia (spento: Invio va a capo). */
+    /** MMS (sperimentali): foto, gruppi, scaricamento automatico. */
+    var mmsEnabled get() = bool("mms_enabled", true); set(v) = setBool("mms_enabled", v)
     var enterSends get() = bool("enter_sends", false); set(v) = setBool("enter_sends", v)
     /** SIM per inviare: -1 = chiedi ogni volta (con due SIM) o predefinita di sistema. */
     var sendSubId get() = int("send_sub", -1); set(v) = setInt("send_sub", v)

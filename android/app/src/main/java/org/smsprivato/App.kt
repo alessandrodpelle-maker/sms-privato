@@ -22,6 +22,8 @@ class App : Application() {
         MsgStore.applyRetention(this)
         // allegati orfani e file di scambio MMS rimasti da sessioni interrotte
         MsgStore.run(this, { NativeCore.storeCleanAttachments(); Mms.cleanup(this); true })
+        // invii pianificati scaduti mentre l'app era chiusa (o sveglia persa)
+        Thread({ Scheduler.sendDue(this) }, "sms-scheduled").start()
     }
 
     override fun onTrimMemory(level: Int) {

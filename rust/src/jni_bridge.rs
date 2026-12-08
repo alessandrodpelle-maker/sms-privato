@@ -297,6 +297,27 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeMessages<'l>(
     out_bytes(&mut env, &b)
 }
 
+/// Messaggi pianificati (cartella Queued) di tutte le conversazioni, dal più vicino.
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeQueued(mut env: JNIEnv, _c: JClass) -> jbyteArray {
+    let b = with_store(Zeroizing::new(Vec::new()), |s| {
+        let mut q: Vec<&Message> = s.all().filter(|m| m.folder == Folder::Queued).collect();
+        q.sort_by_key(|m| m.date_ms);
+        Some(encode_messages(q))
+    });
+    out_bytes(&mut env, &b)
+}
+
+/// Cambia la data di un messaggio (orario di un invio pianificato).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeSetDate(_env: JNIEnv, _c: JClass, id: jlong, date_ms: jlong) -> jboolean {
+    jbool(with_store(false, |s| {
+        let mut m = s.get(id as u64)?.clone();
+        m.date_ms = date_ms;
+        s.replace(m).ok().map(|_| true)
+    }))
+}
+
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_storeSearch<'l>(
     mut env: JNIEnv<'l>,

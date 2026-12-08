@@ -114,6 +114,10 @@ pub struct Part {
 }
 
 impl Part {
+    #[cfg(test)]
+    fn text_utf8(s: &str) -> Part {
+        Part { content_type: "text/plain".into(), charset: CHARSET_UTF8, data: s.as_bytes().to_vec(), ..Default::default() }
+    }
     pub fn is_text(&self) -> bool {
         self.content_type.eq_ignore_ascii_case("text/plain")
     }
@@ -894,6 +898,118 @@ mod tests {
         assert_eq!(participants(&m, "", "39").len(), 3);
         let solo = Retrieved { from: "+393331111111".into(), to: vec!["+393402222222".into()], ..Default::default() };
         assert_eq!(participants(&solo, "", "39"), vec!["+393331111111"]);
+    }
+
+    /// MMS come lo manda un centro MMS reale: intestazioni in ordine tipico, campi
+    /// sconosciuti, Content-Type con parametri, SMIL, parti con charset numerico.
+    #[test]
+    fn mms_reale_di_un_gestore() {
+        let mut p: Vec<u8> = vec![0x8C, 0x84, 0x98];
+        p.extend_from_slice(b"0123456789ab\0");
+        p.extend_from_slice(&[0x8D, 0x90]); // versione 1.0
+        p.extend_from_slice(&[0x85, 0x04, 0x67, 0x5A, 0x1B, 0x20]); // Date
+        p.extend_from_slice(&[0x89, 0x18, 0x80]);
+        p.extend_from_slice(b"+393331234567/TYPE=PLMN\0");
+        p.push(0x97);
+        p.extend_from_slice(b"+393409876543/TYPE=PLMN\0");
+        p.push(0x82); // Cc
+        p.extend_from_slice(b"+393501112222/TYPE=PLMN\0");
+        // Subject in UTF-8: value-length, charset 0xEA, testo
+        let subj = "Città 🎉".as_bytes();
+        p.push(0x96);
+        p.push((subj.len() + 2) as u8);
+        p.push(0xEA);
+        p.extend_from_slice(subj);
+        p.push(0);
+        p.extend_from_slice(&[0x8A, 0x80, 0x8F, 0x81, 0x86, 0x81, 0x90, 0x81]);
+        p.extend_from_slice(&[0xA1, 0x81]); // intestazione ignota a un byte
+        p.extend_from_slice(b"X-Carrier-Info\0abc\0"); // intestazione testuale
+        // Content-Type: multipart.related; type="application/smil"; start="<0000>"
+        let mut ct = vec![0xB3, 0x89];
+        ct.extend_from_slice(b"application/smil\0");
+        ct.push(0x8A);
+        ct.extend_from_slice(b"<0000>\0");
+        p.push(0x84);
+        p.push(ct.len() as u8);
+        p.extend_from_slice(&ct);
+        p.push(3); // tre parti
+        let smil = b"<smil><body><par><img src=\"IMG_1.jpg\"/><text src=\"text_0.txt\"/></par></body></smil>";
+        let part = |p: &mut Vec<u8>, headers: &[u8], data: &[u8]| {
+            p.push(headers.len() as u8);
+            let mut w = Wr(Vec::new());
+            w.uintvar(data.len() as u64);
+            p.extend_from_slice(&w.0);
+            p.extend_from_slice(headers);
+            p.extend_from_slice(data);
+        };
+        // tipo testuale con charset: value-length, testo, parametro
+        let mut ctv = b"application/smil\0".to_vec();
+        ctv.extend_from_slice(&[0x81, 0xEA]);
+        let mut h = vec![ctv.len() as u8];
+        h.extend_from_slice(&ctv);
+        h.extend_from_slice(&[0xC0, 0x22]);
+        h.extend_from_slice(b"<0000>\0");
+        h.push(0x8E);
+        h.extend_from_slice(b"smil.xml\0");
+        part(&mut p, &h, smil);
+        // immagine con tipo ben noto e nome
+        let mut h = vec![0x0C, 0x9E, 0x85];
+        h.extend_from_slice(b"IMG_1.jpg\0");
+        h.extend_from_slice(&[0xC0, 0x22]);
+        h.extend_from_slice(b"<IMG_1>\0");
+        let jpeg: Vec<u8> = (0..200u8).collect();
+        part(&mut p, &h, &jpeg);
+        // testo in ISO-8859-1 (charset 4): "perché"
+        let mut h = vec![0x03, 0x83, 0x81, 0x84];
+        h.push(0x8E);
+        h.extend_from_slice(b"text_0.txt\0");
+        part(&mut p, &h, b"perch\xE9");
+
+        let m = parse_retrieve(&p).unwrap();
+        assert_eq!(m.transaction_id, "0123456789ab");
+        assert_eq!(m.date, 0x675A1B20);
+        assert_eq!(m.from, "+393331234567");
+        assert_eq!(m.to, vec!["+393409876543"]);
+        assert_eq!(m.cc, vec!["+393501112222"]);
+        assert_eq!(m.subject, "Città 🎉");
+        assert_eq!(m.parts.len(), 3);
+        assert!(m.parts[0].is_smil());
+        assert_eq!(m.parts[0].content_id, "<0000>");
+        assert_eq!(m.parts[1].content_type, "image/jpeg");
+        assert_eq!(m.parts[1].name, "IMG_1.jpg");
+        assert_eq!(m.parts[1].content_id, "<IMG_1>");
+        assert_eq!(m.parts[1].data, jpeg);
+        assert_eq!(m.parts[2].content_location, "text_0.txt");
+        assert_eq!(m.text(), "perché");
+        assert_eq!(participants(&m, "+393409876543", "39"), vec!["+393331234567", "+393501112222"]);
+    }
+
+    /// Byte casuali e PDU alterate: mai un panico, al massimo un errore.
+    #[test]
+    fn dati_casuali_non_fanno_panico() {
+        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut rnd = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let base = encode_send_req("t", &["+391234567".into()], "x", false, &[
+            Part { content_type: "image/jpeg".into(), data: vec![9; 64], ..Default::default() },
+            Part::text_utf8("ciao"),
+        ]);
+        for i in 0..20_000 {
+            let mut b = if i % 2 == 0 { base.clone() } else { (0..(rnd() % 300) as usize).map(|_| rnd() as u8).collect() };
+            if i % 2 == 0 {
+                for _ in 0..(1 + rnd() % 4) {
+                    let at = (rnd() as usize) % b.len();
+                    b[at] = rnd() as u8;
+                }
+            }
+            let _ = parse_retrieve(&b);
+            let _ = parse_notification(&b);
+            let _ = parse_send_conf(&b);
+        }
     }
 
     #[test]
