@@ -877,6 +877,30 @@ fn with_keys<T>(default: T, save: Save, f: impl FnOnce(&mut e2e::KeyRing) -> Opt
     .unwrap_or(default)
 }
 
+/// Tutte le chiavi E2E (con lo stato contro le ripetizioni), per il backup cifrato con password.
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_e2eExport(mut env: JNIEnv, _c: JClass) -> jbyteArray {
+    let b = with_keys(Zeroizing::new(Vec::new()), Save::No, |r| Some(r.encode()));
+    out_bytes(&mut env, &b)
+}
+
+/// Chiavi E2E di un backup: [len] byte da [off]. Aggiunge solo quelle delle conversazioni senza
+/// chiave. Restituisce quante, -1 se il blocco non è leggibile o non si può salvare.
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_e2eImport<'l>(
+    env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    data: JByteArray<'l>,
+    off: jint,
+    len: jint,
+) -> jint {
+    let all = Zeroizing::new(env.convert_byte_array(&data).unwrap_or_default());
+    let (off, len) = (off.max(0) as usize, len.max(0) as usize);
+    let Some(part) = all.get(off..off.saturating_add(len)) else { return -1 };
+    let Some(other) = e2e::KeyRing::decode(part) else { return -1 };
+    with_keys(-1, Save::Must, |r| Some(r.merge(other) as jint))
+}
+
 /// 0 = nessuna chiave, 1 = chiave e invio cifrato, 2 = chiave ma invio in chiaro.
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_e2eStatus<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jint {

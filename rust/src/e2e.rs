@@ -403,6 +403,19 @@ impl KeyRing {
         self.entries.retain(|x| x.thread != thread);
     }
 
+    /// Aggiunge le chiavi di un backup per le conversazioni che non ne hanno già una
+    /// (quelle presenti non si toccano). Restituisce quante ne ha aggiunte.
+    pub fn merge(&mut self, other: KeyRing) -> usize {
+        let mut added = 0;
+        for e in other.entries {
+            if self.get(&e.thread).is_none() {
+                self.entries.push(e);
+                added += 1;
+            }
+        }
+        added
+    }
+
     pub fn encode(&self) -> Zeroizing<Vec<u8>> {
         let mut w = W(Vec::new());
         w.u8(5).u32(self.entries.len() as u32);
@@ -709,6 +722,19 @@ mod tests {
         // "ricevuto" sopravvive al salvataggio, anche dalle versioni senza il campo
         let back = KeyRing::decode(&ring_b.encode()).unwrap();
         assert!(!back.can_swap_role("+392"));
+    }
+
+    #[test]
+    fn chiavi_dal_backup_non_sovrascrivono() {
+        let mut mine = KeyRing::default();
+        mine.set(Entry::new("a", [1; 32], 0, 0));
+        let mut backup = KeyRing::default();
+        backup.set(Entry::new("a", [9; 32], 1, 0));
+        backup.set(Entry::new("b", [2; 32], 1, 0));
+        let restored = KeyRing::decode(&backup.encode()).unwrap();
+        assert_eq!(mine.merge(restored), 1);
+        assert_eq!(mine.get("a").unwrap().fingerprint(), Entry::new("a", [1; 32], 0, 0).fingerprint());
+        assert!(mine.get("b").is_some());
     }
 
     #[test]

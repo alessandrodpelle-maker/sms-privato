@@ -342,6 +342,7 @@ private const val MIN_PASSWORD = 8
 
 private object Pending {
     var password: CharArray? = null
+    var withKeys = true
     fun clear() { password?.fill('\u0000'); password = null }
 }
 
@@ -364,15 +365,20 @@ internal fun SettingsActivity.backupPage() {
 private fun SettingsActivity.exportDialog() {
     val pw = passwordField(tr("Password (almeno {0} caratteri)", MIN_PASSWORD))
     val pw2 = passwordField(tr("Ripeti la password"))
+    val keys = CheckBox(this).apply {
+        text = tr("Includi le chiavi di crittografia end-to-end")
+        isChecked = true
+    }
+    val keysNote = text(tr("Servono per continuare le chat cifrate su un nuovo telefono. Il file resta protetto dalla password: sceglila lunga."), 13f, pal.textSecondary)
     AlertDialog.Builder(this).setTitle(tr("Esporta backup"))
-        .setView(vbox(pw, pw2).apply { setPadding(dp(20), dp(8), dp(20), 0) })
+        .setView(vbox(pw, pw2, keys, keysNote).apply { setPadding(dp(20), dp(8), dp(20), 0) })
         .setPositiveButton(tr("Scegli dove salvare")) { _, _ ->
             val p = pw.text.toString()
             when {
                 p.length < MIN_PASSWORD -> toast(tr("La password deve avere almeno {0} caratteri", MIN_PASSWORD))
                 p != pw2.text.toString() -> toast(tr("Le due password non coincidono"))
                 else -> {
-                    Pending.clear(); Pending.password = p.toCharArray()
+                    Pending.clear(); Pending.password = p.toCharArray(); Pending.withKeys = keys.isChecked
                     val name = "sms-privato-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()) + ".spbk"
                     val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name)
@@ -391,7 +397,8 @@ internal fun SettingsActivity.backupResult(requestCode: Int, uri: Uri?) {
         Pending.password = null
         toast(tr("Esportazione in corso…"))
         Thread {
-            val r = runCatching { Backup.export(applicationContext, uri, password) }
+            val withKeys = Pending.withKeys
+            val r = runCatching { Backup.export(applicationContext, uri, password, withKeys) }
             password.fill('\u0000')
             runOnUiThread {
                 r.onSuccess { n -> AlertDialog.Builder(this).setMessage(tr("Backup salvato: {0} messaggi.", n)).setPositiveButton(tr("OK"), null).showSafe() }
@@ -420,14 +427,20 @@ internal fun SettingsActivity.backupResult(requestCode: Int, uri: Uri?) {
 }
 
 private fun SettingsActivity.confirmImport(c: Backup.Content) {
-    val withPrefs = CheckBox(this).apply { text = tr("Importa anche impostazioni e numeri bloccati ({0})", c.blocked.size) }
+    val withPrefs = CheckBox(this).apply { text = tr("Importa anche impostazioni, chat archiviate e numeri bloccati ({0})", c.blocked.size) }
+    val withKeys = CheckBox(this).apply {
+        text = tr("Importa le chiavi di crittografia end-to-end")
+        isChecked = c.hasKeys
+        visibility = if (c.hasKeys) android.view.View.VISIBLE else android.view.View.GONE
+    }
     AlertDialog.Builder(this).setTitle(tr("Contenuto del backup"))
         .setMessage(tr("{0} messaggi. Quelli già presenti non vengono duplicati.", c.messageCount))
-        .setView(vbox(withPrefs).apply { setPadding(dp(20), dp(8), dp(20), 0) })
+        .setView(vbox(withPrefs, withKeys).apply { setPadding(dp(20), dp(8), dp(20), 0) })
         .setPositiveButton(tr("Importa")) { _, _ ->
             val prefsToo = withPrefs.isChecked
+            val keysToo = withKeys.isChecked
             Thread {
-                val n = runCatching { Backup.apply(applicationContext, c, prefsToo) }.getOrDefault(-1)
+                val n = runCatching { Backup.apply(applicationContext, c, prefsToo, keysToo) }.getOrDefault(-1)
                 runOnUiThread {
                     MsgStore.changed()
                     if (n < 0) toast(tr("Importazione non riuscita: {0}", MsgStore.lastError ?: "?"))

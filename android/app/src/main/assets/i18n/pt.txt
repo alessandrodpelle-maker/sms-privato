@@ -261,7 +261,6 @@
 269	Lendo o backup…
 270	Senha errada ou arquivo danificado
 271	Falha na importação: {0}
-272	Importar também configurações e números bloqueados ({0})
 273	Conteúdo da cópia
 274	{0} mensagens. As já presentes não são duplicadas.
 275	Importar
@@ -461,3 +460,7 @@
 486	meses
 487	Escolha uma duração entre 1 dia e 10 anos
 488	Personalizado
+489	Incluir as chaves de encriptação ponto a ponto
+490	Necessárias para continuar as conversas encriptadas num telemóvel novo. O ficheiro continua protegido pela palavra-passe: escolha uma longa.
+491	Importar também definições, conversas arquivadas e números bloqueados ({0})
+492	Importar as chaves de encriptação ponto a ponto

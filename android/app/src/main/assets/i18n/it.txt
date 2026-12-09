@@ -261,7 +261,6 @@
 269	Lettura del backup…
 270	Password errata o file danneggiato
 271	Importazione non riuscita: {0}
-272	Importa anche impostazioni e numeri bloccati ({0})
 273	Contenuto del backup
 274	{0} messaggi. Quelli già presenti non vengono duplicati.
 275	Importa
@@ -461,3 +460,7 @@
 486	mesi
 487	Scegli una durata tra 1 giorno e 10 anni
 488	Personalizzato
+489	Includi le chiavi di crittografia end-to-end
+490	Servono per continuare le chat cifrate su un nuovo telefono. Il file resta protetto dalla password: sceglila lunga.
+491	Importa anche impostazioni, chat archiviate e numeri bloccati ({0})
+492	Importa le chiavi di crittografia end-to-end

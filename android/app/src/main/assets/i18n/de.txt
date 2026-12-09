@@ -261,7 +261,6 @@
 269	Backup wird gelesen…
 270	Falsches Passwort oder beschädigte Datei
 271	Import fehlgeschlagen: {0}
-272	Auch Einstellungen und blockierte Nummern importieren ({0})
 273	Inhalt des Backups
 274	{0} Nachrichten. Bereits vorhandene werden nicht dupliziert.
 275	Importieren
@@ -461,3 +460,7 @@
 486	Monate
 487	Wähle eine Dauer zwischen 1 Tag und 10 Jahren
 488	Benutzerdefiniert
+489	Ende-zu-Ende-Schlüssel einschließen
+490	Nötig, um verschlüsselte Chats auf einem neuen Telefon fortzusetzen. Die Datei bleibt durch das Passwort geschützt: wähle ein langes.
+491	Auch Einstellungen, archivierte Chats und blockierte Nummern importieren ({0})
+492	Ende-zu-Ende-Schlüssel importieren

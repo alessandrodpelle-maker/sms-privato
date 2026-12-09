@@ -261,7 +261,6 @@
 269	Lecture de la sauvegarde…
 270	Mot de passe erroné ou fichier endommagé
 271	Échec de l'importation : {0}
-272	Importer aussi les paramètres et les numéros bloqués ({0})
 273	Contenu de la sauvegarde
 274	{0} messages. Ceux déjà présents ne sont pas dupliqués.
 275	Importer
@@ -461,3 +460,7 @@
 486	mois
 487	Choisissez une durée entre 1 jour et 10 ans
 488	Personnalisé
+489	Inclure les clés de chiffrement de bout en bout
+490	Nécessaires pour continuer les discussions chiffrées sur un nouveau téléphone. Le fichier reste protégé par le mot de passe : choisissez-en un long.
+491	Importer aussi les paramètres, les discussions archivées et les numéros bloqués ({0})
+492	Importer les clés de chiffrement de bout en bout

@@ -261,7 +261,6 @@
 269	Reading the backup…
 270	Wrong password or damaged file
 271	Import failed: {0}
-272	Also import settings and blocked numbers ({0})
 273	Backup contents
 274	{0} messages. Those already present are not duplicated.
 275	Import
@@ -461,3 +460,7 @@
 486	months
 487	Choose a duration between 1 day and 10 years
 488	Custom
+489	Include the end-to-end encryption keys
+490	Needed to continue encrypted chats on a new phone. The file stays protected by the password: choose a long one.
+491	Also import settings, archived chats and blocked numbers ({0})
+492	Import the end-to-end encryption keys

@@ -72,6 +72,10 @@ object NativeCore {
     // --- cifratura end-to-end (vedi rust/src/e2e.rs) ---
     /** 0 nessuna chiave, 1 chiave e invio cifrato, 2 chiave ma invio in chiaro. */
     @JvmStatic external fun e2eStatus(thread: String): Int
+    /** Chiavi E2E per il backup (cifrato con password). */
+    @JvmStatic external fun e2eExport(): ByteArray?
+    /** Chiavi E2E da un backup ([len] byte da [off]): solo per le chat senza chiave. Quante aggiunte, -1 se errore. */
+    @JvmStatic external fun e2eImport(data: ByteArray, off: Int, len: Int): Int
     @JvmStatic external fun e2eGenerate(): String?
     @JvmStatic external fun e2eAssign(thread: String, code: String, created: Boolean): Boolean
     @JvmStatic external fun e2eRemove(thread: String): Boolean

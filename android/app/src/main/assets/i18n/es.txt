@@ -261,7 +261,6 @@
 269	Leyendo la copia…
 270	Contraseña incorrecta o archivo dañado
 271	Error al importar: {0}
-272	Importar también ajustes y números bloqueados ({0})
 273	Contenido de la copia
 274	{0} mensajes. Los ya presentes no se duplican.
 275	Importar
@@ -461,3 +460,7 @@
 486	meses
 487	Elige una duración entre 1 día y 10 años
 488	Personalizado
+489	Incluir las claves de cifrado de extremo a extremo
+490	Sirven para continuar los chats cifrados en un teléfono nuevo. El archivo sigue protegido por la contraseña: elige una larga.
+491	Importar también ajustes, chats archivados y números bloqueados ({0})
+492	Importar las claves de cifrado de extremo a extremo
