@@ -435,7 +435,6 @@
 462	Allegato non leggibile
 463	Crea gruppo
 464	Avanti
-465	Massimo 20 destinatari
 466	Nuovo gruppo
 467	Scegli almeno due destinatari
 468	Rimuovi {0}
@@ -483,3 +482,80 @@
 510	Contatto
 511	Cerca nella conversazione con
 512	Messaggi di quando?
+513	Lista broadcast · {0} persone
+514	Stato di consegna
+515	✓✓ {0} su {1} consegnati
+516	✓ {0} su {1} inviati
+517	{0} in attesa
+518	{0} non riusciti
+519	Ognuno riceve un SMS singolo e ti risponde nella sua chat. Nessuno vede gli altri.
+520	Pianificato: {0} · {1} persone
+521	Scrivi il primo messaggio: partirà a tutte le persone della lista.
+522	Messaggio eliminato
+523	Consegnato {0}
+524	Non riuscito
+525	In coda: {0}
+526	Inviato, in attesa di conferma
+527	Riprova i non riusciti
+528	Nuovo invio a {0} persone
+529	Messaggio a tutta la lista
+530	Nessuno nella lista ha una chiave E2E
+531	Inviare a {0} persone?
+532	{0} cifrati end-to-end
+533	{0} in chiaro (senza chiave)
+534	{0} saltati: senza chiave E2E
+535	Una pausa di {0} s tra gli SMS: circa {1} in tutto
+536	{0} SMS in tutto
+537	Partenza: {0}
+538	{0} s
+539	{0} min
+540	Invio non riuscito
+541	Modifica la lista
+542	Elimina la lista
+543	Eliminare la lista? I messaggi già inviati restano nelle chat di ognuno.
+544	Nuova lista broadcast
+545	Nome della lista
+546	Pausa tra un SMS e l'altro
+547	Invia solo a chi ha la chiave E2E
+548	Gli altri vengono saltati
+549	Crea lista
+550	Destinatari ({0}) · tocca + per aggiungere
+551	Aggiungi
+552	Aggiungi almeno una persona.
+553	Tutti e {0} riceveranno il messaggio cifrato end-to-end.
+554	{0} cifrati end-to-end. {1} senza chiave verranno saltati: {2}
+555	{0} cifrati end-to-end, {1} in chiaro: {2}
+556	{0} secondi (evita i blocchi dell'operatore)
+557	{0} secondi
+558	Dai un nome alla lista
+559	Lista non salvata
+560	Conversazione ripristinata
+561	Segnata come letta
+562	Segnata come non letta
+563	Notifiche riattivate
+564	Notifiche disattivate
+565	Non più fissata in alto
+566	Fissata in alto
+567	Tolta dallo spam
+568	Spostare {0} nello spam?
+569	Sposta
+570	Bloccare {0}? I suoi messaggi andranno nello spam.
+571	Massimo {0} destinatari
+572	Lista broadcast
+573	Scegli le persone della lista
+574	Scorrimento sulle chat
+575	Destra: {0} · Sinistra: {1}
+576	Azioni
+577	Scorri verso destra
+578	Scorri verso sinistra
+579	Elimina, Spam e Blocca chiedono conferma; le altre azioni si possono annullare per qualche secondo.
+580	Prova
+581	Vibrazione allo scatto
+582	Una vibrazione breve quando l'azione è pronta
+583	Archivia / Ripristina
+584	Segna come letto / non letto
+585	Silenzia / Riattiva le notifiche
+586	Fissa in alto / Sblocca
+587	Blocca il numero
+588	Nessuna
+589	Esempio

@@ -90,6 +90,7 @@ class MainActivity : BaseActivity() {
             setPadding(0, 0, 0, dp(96))
             clipToPadding = false
             setOnItemClickListener { _, _, pos, _ -> open(items[pos]) }
+            setOnTouchListener(SwipeTouch(this, { swipeHaptic }) { pos, act -> items.getOrNull(pos)?.let { swipeAction(it, act) } })
             setOnItemLongClickListener { _, v, pos, _ ->
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 threadMenu(items[pos]); true
@@ -127,6 +128,8 @@ class MainActivity : BaseActivity() {
         root.addView(startChat, FrameLayout.LayoutParams(WRAP, dp(56), Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, dp(16), dp(16))
         })
+        undoBar = undoBar()
+        root.addView(undoBar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(12)) })
         setContentView(root)
         styleSystemBars(pal.screen, pal.dark)
         setFilter(0)
@@ -135,6 +138,13 @@ class MainActivity : BaseActivity() {
     }
 
     private var fabExpanded = true
+    private var swipeRight = SwipeActions.NONE
+    private var swipeLeft = SwipeActions.NONE
+    private var swipeHaptic = true
+    private lateinit var undoBar: LinearLayout
+    private lateinit var undoText: TextView
+    private var undoAction: (() -> Unit)? = null
+    private val hideUndo = Runnable { hideUndoBar() }
 
     private fun setFabExpanded(expanded: Boolean) {
         if (expanded == fabExpanded) return
@@ -147,6 +157,7 @@ class MainActivity : BaseActivity() {
         super.onResume()
         if (createdAnim != Anim.level) { recreate(); return }
         resumed = true
+        Prefs(this).let { swipeRight = it.swipeRight; swipeLeft = it.swipeLeft; swipeHaptic = it.swipeHaptic }
         ensureRoleAndPermissions()
         reload()
     }
@@ -191,7 +202,9 @@ class MainActivity : BaseActivity() {
                         else -> t
                     }
                 }
-                list.map { t -> Contacts.lookup(this, t.address).let { c -> ThreadItem(t, c?.first, c?.second) } }
+                // le fissate in alto prima, nello stesso ordine
+                list.sortedByDescending { ThreadPrefs.isPinned(this, it.thread) }
+                    .map { t -> Contacts.lookup(this, t.address).let { c -> ThreadItem(t, c?.first, c?.second) } }
             }
         }, failed = { if (seq == loadSeq && !isDestroyed) show(emptyList(), searching, tab) }) { result ->
             if (seq == loadSeq && !isDestroyed) show(result, searching, tab)
@@ -364,6 +377,126 @@ class MainActivity : BaseActivity() {
         iconMenu(item.name ?: t.address, entries)
     }
 
+    // ---------- scorrimento sulle chat ----------
+
+    private fun swipeAction(item: ThreadItem, act: Int) {
+        val t = item.info
+        val name = item.name ?: t.address
+        val spam = currentTab == 2
+        when (act) {
+            SwipeActions.ARCHIVE -> {
+                val was = ThreadPrefs.isArchived(this, t.thread)
+                ThreadPrefs.setArchived(this, t.thread, !was)
+                reload()
+                showUndo(if (was) tr("Conversazione ripristinata") else tr("Conversazione archiviata")) {
+                    ThreadPrefs.setArchived(this, t.thread, was); reload()
+                }
+            }
+            SwipeActions.DELETE -> confirmSwipe(tr("Eliminare tutta la conversazione? Non si può annullare."), tr("Elimina")) {
+                MsgStore.write(this, { NativeCore.storeDeleteThread(t.thread) }) { Notifier.cancel(this, t.thread); reload() }
+            }
+            SwipeActions.READ -> MsgStore.run(this, {
+                val msgs = MsgStore.messages(t.thread)
+                val unread = msgs.filter { !it.read && !it.outgoing }.map { it.id }
+                if (unread.isNotEmpty()) NativeCore.storeMarkThreadRead(t.thread)
+                else msgs.lastOrNull { !it.outgoing }?.let { NativeCore.storeSetRead(it.id, false) }
+                unread to (if (unread.isEmpty()) msgs.lastOrNull { !it.outgoing }?.id ?: -1L else -1L)
+            }) { (wasUnread, markedUnread) ->
+                MsgStore.changed()
+                if (wasUnread.isNotEmpty()) Notifier.cancel(this, t.thread)
+                showUndo(if (wasUnread.isNotEmpty()) tr("Segnata come letta") else tr("Segnata come non letta")) {
+                    MsgStore.write(this, {
+                        wasUnread.forEach { NativeCore.storeSetRead(it, false) }
+                        if (markedUnread >= 0) NativeCore.storeSetRead(markedUnread, true)
+                    })
+                }
+            }
+            SwipeActions.MUTE -> {
+                val until = ThreadPrefs.mutedUntil(this, t.thread)
+                ThreadPrefs.setMuted(this, t.thread, if (until > 0) 0 else ThreadPrefs.FOREVER)
+                reload()
+                showUndo(if (until > 0) tr("Notifiche riattivate") else tr("Notifiche disattivate")) {
+                    ThreadPrefs.setMuted(this, t.thread, until); reload()
+                }
+            }
+            SwipeActions.PIN -> {
+                val was = ThreadPrefs.isPinned(this, t.thread)
+                ThreadPrefs.setPinned(this, t.thread, !was)
+                reload()
+                showUndo(if (was) tr("Non più fissata in alto") else tr("Fissata in alto")) {
+                    ThreadPrefs.setPinned(this, t.thread, was); reload()
+                }
+            }
+            SwipeActions.SPAM -> if (spam) {
+                MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, false) }) {
+                    showUndo(tr("Tolta dallo spam")) { MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, true) }) }
+                }
+            } else confirmSwipe(tr("Spostare {0} nello spam?", name), tr("Sposta")) {
+                MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, true) }) { Notifier.cancel(this, t.thread) }
+            }
+            SwipeActions.BLOCK -> confirmSwipe(tr("Bloccare {0}? I suoi messaggi andranno nello spam.", name), tr("Blocca")) {
+                blockSender(t.address)
+                MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, true) }) { Notifier.cancel(this, t.thread) }
+            }
+        }
+    }
+
+    /** Numeri: elenco di blocco di Android (anche per le chiamate); nomi: filtro spam dell'app. */
+    private fun blockSender(address: String) {
+        val numeric = address.none { it.isLetter() }
+        if (numeric && Blocked.available(this) && Blocked.add(this, address)) return
+        val p = Prefs(this)
+        val entry = address.trim()
+        if (p.spamList.lines().none { it.trim().substringBefore('#').trim().equals(entry, ignoreCase = true) }) p.spamList = p.spamList.trimEnd() + "\n" + entry
+        if (!p.spamEnabled) p.spamEnabled = true
+    }
+
+    /** Conferma per le azioni che non si possono annullare; se si rinuncia la riga torna al suo posto. */
+    private fun confirmSwipe(message: String, confirm: String, go: () -> Unit) {
+        var done = false
+        val d = AlertDialog.Builder(this).setMessage(message)
+            .setPositiveButton(confirm) { _, _ -> done = true; go() }
+            .setNegativeButton(tr("Annulla"), null)
+            .create()
+        d.setOnDismissListener { if (!done) adapter.notifyDataSetChanged() }
+        d.showSafe()
+    }
+
+    private fun undoBar(): LinearLayout {
+        undoText = text("", 14f, if (pal.dark) 0xFF1B1B1F.toInt() else 0xFFF2F2F2.toInt())
+        val fg = if (pal.dark) 0xFF1B1B1F.toInt() else 0xFFF2F2F2.toInt()
+        val undo = hbox(icon(R.drawable.ic_refresh, fg, 18), text(tr("Annulla"), 14f, fg, medium = true)).apply {
+            (getChildAt(1).layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = ripple(pal.ripple, null, roundRect(android.graphics.Color.WHITE, dpf(18f)))
+            setOnClickListener { val a = undoAction; hideUndoBar(); a?.invoke() }
+        }
+        return hbox(undoText, undo).apply {
+            undoText.layoutParams = lp(0, WRAP, 1f)
+            setPadding(dp(16), dp(4), dp(4), dp(4))
+            minimumHeight = dp(48)
+            background = roundRect(if (pal.dark) 0xFFE4E4E8.toInt() else 0xFF303034.toInt(), dpf(8f))
+            elevation = dpf(6f)
+            visibility = View.GONE
+        }
+    }
+
+    private fun showUndo(message: String, undo: () -> Unit) {
+        undoText.text = message
+        undoAction = undo
+        undoBar.visibility = View.VISIBLE
+        startChat.visibility = View.GONE
+        undoBar.removeCallbacks(hideUndo)
+        undoBar.postDelayed(hideUndo, 5000)
+    }
+
+    private fun hideUndoBar() {
+        undoBar.removeCallbacks(hideUndo)
+        undoAction = null
+        undoBar.visibility = View.GONE
+        startChat.visibility = if (currentTab == 2) View.GONE else View.VISIBLE
+    }
+
     // ---------- barra di ricerca ----------
 
     private fun searchBar(): View {
@@ -486,8 +619,11 @@ class MainActivity : BaseActivity() {
         override fun getItem(p: Int) = items[p]
         override fun getItemId(p: Int) = p.toLong()
         override fun getView(p: Int, convertView: View?, parent: ViewGroup?): View {
-            val row = (convertView as? ThreadRow) ?: ThreadRow(this@MainActivity, pal)
-            row.bind(items[p])
+            val row = (convertView as? SwipeLayout) ?: SwipeLayout(this@MainActivity, ThreadRow(this@MainActivity, pal), pal.screen)
+            row.reset()
+            row.rightAction = swipeRight
+            row.leftAction = swipeLeft
+            (row.content as ThreadRow).bind(items[p])
             return row
         }
     }
@@ -505,6 +641,7 @@ class ThreadRow(ctx: Context, private val pal: Palette) : LinearLayout(ctx) {
     private val snippet = ctx.text(size = 14f, color = pal.textSecondary)
     private val time = ctx.text(size = 12f, color = pal.textSecondary)
     private val badge = ctx.text(size = 12f, color = pal.onPrimary, medium = true, gravity = Gravity.CENTER)
+    private val pin = ctx.icon(R.drawable.ic_pin, pal.textSecondary, 14)
 
     init {
         orientation = HORIZONTAL
@@ -519,7 +656,8 @@ class ThreadRow(ctx: Context, private val pal: Palette) : LinearLayout(ctx) {
         badge.background = roundRect(pal.primary, ctx.dpf(10f))
         badge.minWidth = ctx.dp(20)
         badge.setPadding(ctx.dp(6), ctx.dp(1), ctx.dp(6), ctx.dp(1))
-        addView(ctx.vbox(time, badge).apply {
+        val top = ctx.hbox(pin, time).apply { (pin.layoutParams as LayoutParams).rightMargin = ctx.dp(4) }
+        addView(ctx.vbox(top, badge).apply {
             gravity = Gravity.END
             (badge.layoutParams as LayoutParams).apply { topMargin = ctx.dp(6); gravity = Gravity.END }
         }, lp(WRAP, WRAP))
@@ -549,6 +687,7 @@ class ThreadRow(ctx: Context, private val pal: Palette) : LinearLayout(ctx) {
         time.typeface = name.typeface
         badge.text = if (t.unread > 99) "99+" else t.unread.toString()
         badge.visibility = if (unread) View.VISIBLE else View.GONE
+        pin.visibility = if (item.match == null && ThreadPrefs.isPinned(context, t.thread)) View.VISIBLE else View.GONE
     }
 }
 

@@ -435,7 +435,6 @@
 462	Pièce jointe illisible
 463	Créer un groupe
 464	Suivant
-465	20 destinataires au maximum
 466	Nouveau groupe
 467	Choisissez au moins deux destinataires
 468	Retirer {0}
@@ -483,3 +482,80 @@
 510	Contact
 511	Rechercher dans la conversation avec
 512	Messages de quand ?
+513	Liste de diffusion · {0} personnes
+514	État de la remise
+515	✓✓ {0} sur {1} remis
+516	✓ {0} sur {1} envoyés
+517	{0} en attente
+518	{0} échoués
+519	Chacun reçoit un SMS individuel et te répond dans sa conversation. Personne ne voit les autres.
+520	Programmé : {0} · {1} personnes
+521	Écris le premier message : il partira à toutes les personnes de la liste.
+522	Message supprimé
+523	Remis {0}
+524	Échec
+525	En file : {0}
+526	Envoyé, en attente de confirmation
+527	Réessayer les échecs
+528	Nouvel envoi à {0} personnes
+529	Message à toute la liste
+530	Personne dans la liste n'a de clé E2E
+531	Envoyer à {0} personnes ?
+532	{0} chiffrés de bout en bout
+533	{0} en clair (sans clé)
+534	{0} ignorés : sans clé E2E
+535	Une pause de {0} s entre les SMS : environ {1} au total
+536	{0} SMS au total
+537	Départ : {0}
+538	{0} s
+539	{0} min
+540	Échec de l'envoi
+541	Modifier la liste
+542	Supprimer la liste
+543	Supprimer la liste ? Les messages déjà envoyés restent dans la conversation de chacun.
+544	Nouvelle liste de diffusion
+545	Nom de la liste
+546	Pause entre deux SMS
+547	Envoyer seulement à ceux qui ont une clé E2E
+548	Les autres sont ignorés
+549	Créer la liste
+550	Destinataires ({0}) · touche + pour ajouter
+551	Ajouter
+552	Ajoute au moins une personne.
+553	Les {0} recevront le message chiffré de bout en bout.
+554	{0} chiffrés de bout en bout. {1} sans clé seront ignorés : {2}
+555	{0} chiffrés de bout en bout, {1} en clair : {2}
+556	{0} secondes (évite les blocages de l'opérateur)
+557	{0} secondes
+558	Donne un nom à la liste
+559	Liste non enregistrée
+560	Conversation restaurée
+561	Marquée comme lue
+562	Marquée comme non lue
+563	Notifications réactivées
+564	Notifications désactivées
+565	N'est plus épinglée
+566	Épinglée en haut
+567	Retirée des spams
+568	Déplacer {0} dans les spams ?
+569	Déplacer
+570	Bloquer {0} ? Ses messages iront dans les spams.
+571	Au maximum {0} destinataires
+572	Liste de diffusion
+573	Choisis les personnes de la liste
+574	Balayage sur les conversations
+575	Droite : {0} · Gauche : {1}
+576	Actions
+577	Balayer vers la droite
+578	Balayer vers la gauche
+579	Supprimer, Spam et Bloquer demandent une confirmation ; les autres actions peuvent être annulées pendant quelques secondes.
+580	Essai
+581	Vibrer au déclenchement
+582	Une courte vibration quand l'action est prête
+583	Archiver / Restaurer
+584	Marquer comme lu / non lu
+585	Désactiver / Réactiver les notifications
+586	Épingler en haut / Désépingler
+587	Bloquer le numéro
+588	Aucune
+589	Exemple

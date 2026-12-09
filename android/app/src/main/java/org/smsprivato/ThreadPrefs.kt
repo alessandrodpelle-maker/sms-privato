@@ -4,12 +4,13 @@ import android.content.Context
 import java.security.MessageDigest
 
 /**
- * Impostazioni per conversazione (archiviata, notifiche disattivate). I numeri restano solo
+ * Impostazioni per conversazione (archiviata, fissata in alto, notifiche disattivate). I numeri restano solo
  * nell'archivio cifrato: qui si salva un'impronta SHA-256 della conversazione, non il numero.
  */
 object ThreadPrefs {
     private const val ARCHIVED = "archived_threads"
     private const val MUTED = "muted_threads"
+    private const val PINNED = "pinned_threads"
     const val FOREVER = Long.MAX_VALUE
 
     private fun p(ctx: Context) = ctx.getSharedPreferences("threads", Context.MODE_PRIVATE)
@@ -24,6 +25,14 @@ object ThreadPrefs {
         val h = hash(thread)
         val set = p(ctx).getStringSet(ARCHIVED, emptySet()).orEmpty().toMutableSet()
         if (if (archived) set.add(h) else set.remove(h)) p(ctx).edit().putStringSet(ARCHIVED, set).apply()
+    }
+
+    fun isPinned(ctx: Context, thread: String) = hash(thread) in p(ctx).getStringSet(PINNED, emptySet()).orEmpty()
+
+    fun setPinned(ctx: Context, thread: String, pinned: Boolean) {
+        val h = hash(thread)
+        val set = p(ctx).getStringSet(PINNED, emptySet()).orEmpty().toMutableSet()
+        if (if (pinned) set.add(h) else set.remove(h)) p(ctx).edit().putStringSet(PINNED, set).apply()
     }
 
     /** Fino a quando (ms) le notifiche sono disattivate; 0 = attive. */

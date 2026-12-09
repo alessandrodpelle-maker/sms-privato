@@ -63,6 +63,7 @@ class SettingsActivity : BaseActivity() {
             "spam" -> spam()
             "about" -> about()
             "backup" -> backupPage()
+            "swipe" -> swipePage()
             else -> main()
         }
     }
@@ -169,7 +170,7 @@ class SettingsActivity : BaseActivity() {
         private val TITLES get() = mapOf(
             "main" to tr("Impostazioni"), "display" to tr("Aspetto"), "messages" to tr("Messaggi"), "notifications" to tr("Notifiche"),
             "security" to tr("Sicurezza e privacy"), "blocked" to tr("Numeri bloccati"), "spam" to tr("Filtro spam"),
-            "about" to tr("Informazioni"), "backup" to tr("Backup cifrato"),
+            "about" to tr("Informazioni"), "backup" to tr("Backup cifrato"), "swipe" to tr("Scorrimento sulle chat"),
         )
     }
 }

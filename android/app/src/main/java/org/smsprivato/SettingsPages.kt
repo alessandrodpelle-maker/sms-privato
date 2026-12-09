@@ -50,6 +50,8 @@ internal fun SettingsActivity.display() {
     }
     accentRow()
     choice(tr("Dimensione del testo"), listOf(0 to tr("Piccolo"), 1 to tr("Normale"), 2 to tr("Grande")), prefs.textSize, iconRes = R.drawable.ic_font) { prefs.textSize = it }
+    row(tr("Scorrimento sulle chat"), tr("Destra: {0} · Sinistra: {1}", SwipeActions.label(prefs.swipeRight), SwipeActions.label(prefs.swipeLeft)),
+        R.drawable.ic_forward) { open("swipe") }
     header(tr("Lingua"))
     val cur = prefs.language
     val langs = listOf("" to tr("Automatica (lingua del telefono)")) + I18n.LANGS
@@ -477,4 +479,21 @@ internal fun SettingsActivity.about() {
     row(tr("Licenza"), tr("GNU GPL v3 o successiva. Software libero, senza alcuna garanzia."), R.drawable.ic_description, null)
     row(tr("Privacy"), tr("Nessun permesso Internet, nessuna telemetria, nessun servizio Google. I messaggi restano solo sul telefono, cifrati."), R.drawable.ic_privacy, null)
     row(tr("Componenti"), tr("Logica in Rust (sms_core): archivio cifrato, ricerca, filtro spam, conteggio SMS. Interfaccia ripresa da Dialer Privato."), R.drawable.ic_code, null)
+}
+
+/** Scorrimento sulle chat: un'azione per lato e una riga di prova. */
+internal fun SettingsActivity.swipePage() {
+    header(tr("Azioni"))
+    row(tr("Scorri verso destra"), SwipeActions.label(prefs.swipeRight), SwipeActions.icon(prefs.swipeRight)) {
+        SwipeActions.choose(this, tr("Scorri verso destra"), prefs.swipeRight) { prefs.swipeRight = it; build() }
+    }
+    row(tr("Scorri verso sinistra"), SwipeActions.label(prefs.swipeLeft), SwipeActions.icon(prefs.swipeLeft)) {
+        SwipeActions.choose(this, tr("Scorri verso sinistra"), prefs.swipeLeft) { prefs.swipeLeft = it; build() }
+    }
+    note(tr("Elimina, Spam e Blocca chiedono conferma; le altre azioni si possono annullare per qualche secondo."))
+    header(tr("Prova"))
+    body.addView(swipeDemo(prefs), lp(MATCH, WRAP).apply { setMargins(dp(16), dp(4), dp(16), dp(8)) })
+    switchRow(tr("Vibrazione allo scatto"), tr("Una vibrazione breve quando l'azione è pronta"), { prefs.swipeHaptic }, iconRes = R.drawable.ic_notifications) {
+        prefs.swipeHaptic = it
+    }
 }

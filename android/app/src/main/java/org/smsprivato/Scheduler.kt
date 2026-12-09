@@ -60,10 +60,14 @@ object Scheduler {
     fun canExact(ctx: Context): Boolean =
         android.os.Build.VERSION.SDK_INT < 31 || ctx.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
 
-    /** Invia i messaggi arrivati all'orario (con mezzo minuto di margine). */
+    /**
+     * Invia i messaggi arrivati all'orario (margine di 2 secondi: la sveglia esatta non scatta in
+     * anticipo). Margine piccolo perché gli SMS delle liste broadcast sono distanziati di pochi
+     * secondi e devono partire uno alla volta, ognuno con la sua sveglia.
+     */
     fun sendDue(ctx: Context) {
         var due: List<Msg> = emptyList()
-        MsgStore.submit(ctx) { due = queued().filter { it.date <= System.currentTimeMillis() + 30_000 } }
+        MsgStore.submit(ctx) { due = queued().filter { it.date <= System.currentTimeMillis() + 2_000 } }
         for (m in due) sendNow(ctx, m)
         rearm(ctx)
     }

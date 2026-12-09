@@ -435,7 +435,6 @@
 462	Attachment not readable
 463	Create group
 464	Next
-465	At most 20 recipients
 466	New group
 467	Choose at least two recipients
 468	Remove {0}
@@ -483,3 +482,80 @@
 510	Contact
 511	Search the conversation with
 512	Messages from when?
+513	Broadcast list · {0} people
+514	Delivery status
+515	✓✓ {0} of {1} delivered
+516	✓ {0} of {1} sent
+517	{0} waiting
+518	{0} failed
+519	Everyone gets a single SMS and replies in their own chat. No one sees the others.
+520	Scheduled: {0} · {1} people
+521	Write the first message: it will go to everyone on the list.
+522	Message deleted
+523	Delivered {0}
+524	Failed
+525	Queued: {0}
+526	Sent, waiting for confirmation
+527	Retry failed ones
+528	Sending again to {0} people
+529	Message to the whole list
+530	No one on the list has an E2E key
+531	Send to {0} people?
+532	{0} end-to-end encrypted
+533	{0} unencrypted (no key)
+534	{0} skipped: no E2E key
+535	A {0} s pause between messages: about {1} in total
+536	{0} SMS in total
+537	Starts: {0}
+538	{0} s
+539	{0} min
+540	Sending failed
+541	Edit list
+542	Delete list
+543	Delete the list? Messages already sent stay in each person's chat.
+544	New broadcast list
+545	List name
+546	Pause between messages
+547	Send only to people with an E2E key
+548	The others are skipped
+549	Create list
+550	Recipients ({0}) · tap + to add
+551	Add
+552	Add at least one person.
+553	All {0} will receive the message end-to-end encrypted.
+554	{0} end-to-end encrypted. {1} without a key will be skipped: {2}
+555	{0} end-to-end encrypted, {1} unencrypted: {2}
+556	{0} seconds (avoids carrier blocks)
+557	{0} seconds
+558	Give the list a name
+559	List not saved
+560	Conversation restored
+561	Marked as read
+562	Marked as unread
+563	Notifications turned on
+564	Notifications turned off
+565	Unpinned
+566	Pinned to top
+567	Removed from spam
+568	Move {0} to spam?
+569	Move
+570	Block {0}? Their messages will go to spam.
+571	At most {0} recipients
+572	Broadcast list
+573	Choose the people on the list
+574	Swipe on chats
+575	Right: {0} · Left: {1}
+576	Actions
+577	Swipe right
+578	Swipe left
+579	Delete, Spam and Block ask for confirmation; the other actions can be undone for a few seconds.
+580	Try it
+581	Vibrate on trigger
+582	A short vibration when the action is ready
+583	Archive / Restore
+584	Mark as read / unread
+585	Mute / Unmute notifications
+586	Pin to top / Unpin
+587	Block number
+588	None
+589	Example

@@ -61,6 +61,10 @@ class Prefs(private val ctx: Context) {
     /** La tastiera non impara le parole scritte (flag "nessun apprendimento personalizzato"). */
     /** Chiede conferma prima di ogni invio (contro gli invii per errore). */
     var confirmSend get() = bool("confirm_send", false); set(v) = setBool("confirm_send", v)
+    /** Scorrimento sulle chat: azione verso destra e verso sinistra ([SwipeActions]). */
+    var swipeRight get() = int("swipe_right", SwipeActions.ARCHIVE); set(v) = setInt("swipe_right", v)
+    var swipeLeft get() = int("swipe_left", SwipeActions.DELETE); set(v) = setInt("swipe_left", v)
+    var swipeHaptic get() = bool("swipe_haptic", true); set(v) = setBool("swipe_haptic", v)
     var incognitoKeyboard get() = bool("incognito_keyboard", true); set(v) = setBool("incognito_keyboard", v)
 
     // --- Filtro spam ---

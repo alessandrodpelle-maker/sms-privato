@@ -39,7 +39,7 @@ class Palette(val dark: Boolean, accent: Int = if (dark) 0xFF5B9BFF.toInt() else
     val primaryContainer = blend(accent, screen, if (dark) 0.32f else 0.16f)
     val onPrimaryContainer = text
     /** Finestre di dialogo e menu: superficie appena tinta dall'accento, come in Material 3. */
-    val dialog = if (dark) blend(accent, 0xFF222326.toInt(), 0.06f) else blend(accent, 0xFFF7F7FA.toInt(), 0.06f)
+    val dialog = if (dark) blend(accent, 0xFF232830.toInt(), 0.06f) else blend(accent, 0xFFF7F7FA.toInt(), 0.06f)
 
     private fun blend(fg: Int, bg: Int, a: Float): Int {
         fun ch(shift: Int) = (((fg shr shift) and 0xFF) * a + ((bg shr shift) and 0xFF) * (1 - a)).toInt().coerceIn(0, 255)

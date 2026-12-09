@@ -435,7 +435,6 @@
 462	Anhang nicht lesbar
 463	Gruppe erstellen
 464	Weiter
-465	Höchstens 20 Empfänger
 466	Neue Gruppe
 467	Mindestens zwei Empfänger wählen
 468	{0} entfernen
@@ -483,3 +482,80 @@
 510	Kontakt
 511	In der Unterhaltung suchen mit
 512	Nachrichten von wann?
+513	Broadcast-Liste · {0} Personen
+514	Zustellstatus
+515	✓✓ {0} von {1} zugestellt
+516	✓ {0} von {1} gesendet
+517	{0} wartend
+518	{0} fehlgeschlagen
+519	Jede Person erhält eine einzelne SMS und antwortet in ihrem eigenen Chat. Niemand sieht die anderen.
+520	Geplant: {0} · {1} Personen
+521	Schreib die erste Nachricht: Sie geht an alle Personen der Liste.
+522	Nachricht gelöscht
+523	Zugestellt {0}
+524	Fehlgeschlagen
+525	In Warteschlange: {0}
+526	Gesendet, wartet auf Bestätigung
+527	Fehlgeschlagene erneut senden
+528	Erneuter Versand an {0} Personen
+529	Nachricht an die ganze Liste
+530	Niemand auf der Liste hat einen E2E-Schlüssel
+531	An {0} Personen senden?
+532	{0} Ende-zu-Ende-verschlüsselt
+533	{0} unverschlüsselt (ohne Schlüssel)
+534	{0} übersprungen: kein E2E-Schlüssel
+535	{0} s Pause zwischen den SMS: insgesamt etwa {1}
+536	Insgesamt {0} SMS
+537	Start: {0}
+538	{0} s
+539	{0} Min.
+540	Senden fehlgeschlagen
+541	Liste bearbeiten
+542	Liste löschen
+543	Liste löschen? Bereits gesendete Nachrichten bleiben im Chat jeder Person.
+544	Neue Broadcast-Liste
+545	Name der Liste
+546	Pause zwischen den SMS
+547	Nur an Personen mit E2E-Schlüssel senden
+548	Die anderen werden übersprungen
+549	Liste erstellen
+550	Empfänger ({0}) · tippe auf +, um hinzuzufügen
+551	Hinzufügen
+552	Füge mindestens eine Person hinzu.
+553	Alle {0} erhalten die Nachricht Ende-zu-Ende-verschlüsselt.
+554	{0} Ende-zu-Ende-verschlüsselt. {1} ohne Schlüssel werden übersprungen: {2}
+555	{0} Ende-zu-Ende-verschlüsselt, {1} unverschlüsselt: {2}
+556	{0} Sekunden (vermeidet Sperren des Anbieters)
+557	{0} Sekunden
+558	Gib der Liste einen Namen
+559	Liste nicht gespeichert
+560	Unterhaltung wiederhergestellt
+561	Als gelesen markiert
+562	Als ungelesen markiert
+563	Benachrichtigungen aktiviert
+564	Benachrichtigungen deaktiviert
+565	Nicht mehr angeheftet
+566	Oben angeheftet
+567	Aus dem Spam entfernt
+568	{0} in den Spam verschieben?
+569	Verschieben
+570	{0} blockieren? Die Nachrichten landen im Spam.
+571	Höchstens {0} Empfänger
+572	Broadcast-Liste
+573	Wähle die Personen der Liste
+574	Wischen in Chats
+575	Rechts: {0} · Links: {1}
+576	Aktionen
+577	Nach rechts wischen
+578	Nach links wischen
+579	Löschen, Spam und Blockieren fragen nach; die anderen Aktionen lassen sich einige Sekunden lang rückgängig machen.
+580	Ausprobieren
+581	Vibration beim Auslösen
+582	Eine kurze Vibration, wenn die Aktion bereit ist
+583	Archivieren / Wiederherstellen
+584	Als gelesen / ungelesen markieren
+585	Benachrichtigungen stumm / wieder an
+586	Oben anheften / Lösen
+587	Nummer blockieren
+588	Keine
+589	Beispiel
