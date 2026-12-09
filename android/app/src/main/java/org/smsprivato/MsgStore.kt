@@ -138,18 +138,22 @@ object MsgStore {
     /** SMS arrivati mentre l'archivio non si apriva: si salvano ora (siamo nel thread dell'archivio). */
     private fun drainEmergency(ctx: Context) {
         if (EmergencyQueue.isEmpty(ctx)) return
-        val items = EmergencyQueue.take(ctx)
         val notify = LinkedHashSet<String>()
-        var saved = 0
-        for (item in items) {
-            val r = runCatching { Incoming.store(ctx, item) }.getOrNull() ?: break
-            saved++
-            ThreadPrefs.onIncoming(ctx, r.first)
-            if (r.second) notify += r.first
+        // stesso lock dei metodi della coda: un SMS messo in coda proprio ora non va perso
+        synchronized(EmergencyQueue) {
+            val items = EmergencyQueue.take(ctx)
+            // nulla di leggibile (es. Keystore non disponibile ora): la coda resta per il prossimo tentativo
+            if (items.isEmpty()) return@synchronized
+            var saved = 0
+            for (item in items) {
+                val r = runCatching { Incoming.store(ctx, item) }.getOrNull() ?: break
+                saved++
+                ThreadPrefs.onIncoming(ctx, r.first)
+                if (r.second) notify += r.first
+            }
+            // in coda resta solo ciò che non è entrato nell'archivio (riscritta in modo atomico)
+            EmergencyQueue.replace(ctx, items.drop(saved))
         }
-        // in coda resta solo ciò che non è entrato nell'archivio
-        EmergencyQueue.clear(ctx)
-        items.drop(saved).forEach { EmergencyQueue.add(ctx, it) }
         main.post { changed() }
         // le notifiche leggono l'archivio: fuori da questo thread
         if (notify.isNotEmpty()) Thread({ notify.forEach { Notifier.showThread(ctx, it) } }, "sms-emergenza").start()

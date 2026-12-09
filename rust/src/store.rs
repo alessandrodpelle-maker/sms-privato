@@ -259,8 +259,10 @@ impl Store {
         }
         s.file.seek(SeekFrom::End(0))?;
         if recovered {
-            // riscrive un archivio pulito con i soli record buoni
-            s.compact()?;
+            // riscrive un archivio pulito con i soli record buoni. Se non ci riesce (memoria
+            // piena) l'archivio si apre comunque: i record buoni sono già in memoria, quelli nuovi
+            // si aggiungono in coda e la pulizia si riprova al prossimo avvio
+            let _ = s.compact();
         }
         Ok(s)
     }
@@ -286,8 +288,12 @@ impl Store {
     /// Conserva i byte illeggibili accanto all'archivio (restano cifrati: non si perde nulla
     /// che si potrebbe ancora recuperare).
     fn save_damaged(&self, bytes: &[u8]) {
-        let name = format!("danneggiato-{}-{}.bin", std::process::id(), self.seq);
-        let _ = fs::write(self.path.with_file_name(name), bytes);
+        // stesso punto e stessa lunghezza = stessa copia (se la pulizia non è riuscita, al
+        // prossimo avvio non se ne crea un'altra)
+        let path = self.path.with_file_name(format!("danneggiato-{}-{}.bin", self.seq, bytes.len()));
+        if !path.exists() {
+            let _ = fs::write(path, bytes);
+        }
     }
 
     fn truncate_at(&mut self, pos: usize) -> io::Result<()> {
@@ -369,7 +375,8 @@ impl Store {
             self.apply(op);
         }
         if self.dead > 256 && self.dead > self.msgs.len() as u64 {
-            self.compact()?;
+            // pulizia facoltativa: i dati sono già salvati, un errore qui non va riportato
+            let _ = self.compact();
         }
         Ok(())
     }
@@ -470,7 +477,7 @@ impl Store {
         self.remove_files(&files);
         if !old.is_empty() {
             self.append_many(old.iter().map(|&id| Op::Delete(id)).collect())?;
-            self.compact()?;
+            let _ = self.compact();
         }
         Ok(old.len())
     }
@@ -635,7 +642,10 @@ impl Store {
         let file_id = random16()?;
         let tmp = self.path.with_extension("tmp");
         let ops = self.msgs.values().cloned().map(Op::Put);
-        write_new(&tmp, &self.cipher, &file_id, ops)?;
+        if let Err(e) = write_new(&tmp, &self.cipher, &file_id, ops) {
+            let _ = fs::remove_file(&tmp);
+            return Err(e);
+        }
         fs::rename(&tmp, &self.path)?;
         if let Some(dir) = self.path.parent() {
             if let Ok(d) = File::open(dir) {
@@ -802,8 +812,8 @@ impl W {
 
 pub(crate) struct R<'a>(pub &'a [u8]);
 
-impl R<'_> {
-    fn take(&mut self, n: usize) -> Option<&[u8]> {
+impl<'a> R<'a> {
+    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
         if self.0.len() < n {
             return None;
         }
@@ -827,7 +837,7 @@ impl R<'_> {
         self.take(8).map(|b| i64::from_le_bytes(b.try_into().unwrap()))
     }
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-    pub fn bytes(&mut self, n: usize) -> Option<&[u8]> {
+    pub fn bytes(&mut self, n: usize) -> Option<&'a [u8]> {
         self.take(n)
     }
     pub fn str(&mut self) -> Option<String> {
@@ -1068,6 +1078,47 @@ mod tests {
         let next = s.insert(msg("a", "dopo", 2000, Folder::Inbox)).unwrap();
         assert_eq!(next, ids[699] + 1);
         let _ = fs::remove_file(&p);
+    }
+
+    #[test]
+    fn archivio_riparato_si_apre_anche_se_la_pulizia_fallisce() {
+        let dir = std::env::temp_dir().join(format!("sms_rip_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("messaggi.store");
+        {
+            let mut s = Store::open(&p, &K).unwrap();
+            s.insert(msg("a", "uno", 1, Folder::Inbox)).unwrap();
+            s.insert(msg("a", "due", 2, Folder::Inbox)).unwrap();
+            s.insert(msg("a", "tre", 3, Folder::Inbox)).unwrap();
+        }
+        // rovina il secondo record
+        let mut raw = fs::read(&p).unwrap();
+        let first_len = u32::from_le_bytes(raw[HEADER_LEN as usize..HEADER_LEN as usize + 4].try_into().unwrap()) as usize;
+        let i = HEADER_LEN as usize + 4 + first_len + 40;
+        raw[i] ^= 0xFF;
+        fs::write(&p, &raw).unwrap();
+        // la riscrittura pulita non può avvenire (come con la memoria piena)
+        fs::create_dir(p.with_extension("tmp")).unwrap();
+        {
+            let mut s = Store::open(&p, &K).unwrap();
+            let bodies: Vec<&str> = s.all().map(|m| m.body.as_str()).collect();
+            assert_eq!(bodies, vec!["uno", "tre"]);
+            s.insert(msg("a", "quattro", 4, Folder::Inbox)).unwrap();
+        }
+        {
+            let s = Store::open(&p, &K).unwrap();
+            let bodies: Vec<&str> = s.all().map(|m| m.body.as_str()).collect();
+            assert_eq!(bodies, vec!["uno", "tre", "quattro"]);
+        }
+        // spazio di nuovo disponibile: la pulizia riesce al prossimo avvio
+        fs::remove_dir(p.with_extension("tmp")).unwrap();
+        let s = Store::open(&p, &K).unwrap();
+        assert_eq!(s.len(), 3);
+        drop(s);
+        let damaged = fs::read_dir(&dir).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with("danneggiato")).count();
+        assert_eq!(damaged, 1);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

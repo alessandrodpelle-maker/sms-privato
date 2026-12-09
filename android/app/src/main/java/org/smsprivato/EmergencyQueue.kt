@@ -7,7 +7,6 @@ import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
 import java.security.KeyStore
@@ -31,22 +30,34 @@ object EmergencyQueue {
 
     private fun file(ctx: Context) = File(ctx.noBackupFilesDir, FILE)
 
-    /** Salva un SMS in coda. Restituisce false se non è stato possibile neanche questo. */
-    @Synchronized
-    fun add(ctx: Context, item: Item): Boolean = try {
+    /** Marcatore all'inizio di ogni record: un record rovinato si salta cercando il successivo. */
+    private val MAGIC = byteArrayOf(0x53, 0x50, 0x45, 0x51) // "SPEQ"
+
+    private fun encode(item: Item): ByteArray {
         val plain = ByteArrayOutputStream().also { b ->
             DataOutputStream(b).apply {
                 writeUTF(item.address); writeLong(item.date); writeInt(item.subId); writeBoolean(item.spam)
                 val body = item.body.toByteArray(Charsets.UTF_8)
                 writeInt(body.size); write(body)
+                body.fill(0)
             }
         }.toByteArray()
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, key())
         val rec = c.iv + c.doFinal(plain)
         plain.fill(0)
+        return ByteArrayOutputStream(8 + rec.size).also { b ->
+            DataOutputStream(b).apply { write(MAGIC); writeInt(rec.size); write(rec) }
+        }.toByteArray()
+    }
+
+    /** Salva un SMS in coda. Restituisce false se non è stato possibile neanche questo. */
+    @Synchronized
+    fun add(ctx: Context, item: Item): Boolean = try {
+        val rec = encode(item)
         FileOutputStream(file(ctx), true).use { out ->
-            DataOutputStream(out).apply { writeInt(rec.size); write(rec); flush() }
+            out.write(rec)
+            out.flush()
             out.fd.sync()
         }
         true
@@ -57,44 +68,73 @@ object EmergencyQueue {
 
     fun isEmpty(ctx: Context) = !file(ctx).exists()
 
+    private fun decrypt(rec: ByteArray, off: Int, n: Int): Item? = runCatching {
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, rec, off, 12))
+        val plain = c.doFinal(rec, off + 12, n - 12)
+        val d = DataInputStream(plain.inputStream())
+        val address = d.readUTF(); val date = d.readLong(); val subId = d.readInt(); val spam = d.readBoolean()
+        val body = ByteArray(d.readInt()).also { d.readFully(it) }
+        Item(address, String(body, Charsets.UTF_8), date, subId, spam).also { plain.fill(0); body.fill(0) }
+    }.onFailure { Log.e(TAG, "record della coda di emergenza illeggibile", it) }.getOrNull()
+
+    private fun magicAt(b: ByteArray, i: Int) = i + 4 <= b.size && (0 until 4).all { b[i + it] == MAGIC[it] }
+
     /**
-     * Legge e cancella la coda. Un record illeggibile (file troncato da uno spegnimento) si salta.
+     * Legge la coda senza cancellarla. Un record rovinato (file troncato da uno spegnimento,
+     * lunghezza alterata) si salta cercando il marcatore del successivo.
      * Da chiamare solo quando l'archivio è aperto e i messaggi si possono salvare subito.
      */
     @Synchronized
     fun take(ctx: Context): List<Item> {
         val f = file(ctx)
         if (!f.exists()) return emptyList()
+        val all = runCatching { f.readBytes() }.getOrElse { Log.e(TAG, "coda di emergenza non letta", it); return emptyList() }
         val out = ArrayList<Item>()
-        try {
-            DataInputStream(f.inputStream().buffered()).use { inp ->
-                while (true) {
-                    val n = try { inp.readInt() } catch (e: EOFException) { break }
-                    if (n !in 29..MAX_RECORD) break
-                    val rec = ByteArray(n)
-                    try { inp.readFully(rec) } catch (e: EOFException) { break }
-                    val item = runCatching {
-                        val c = Cipher.getInstance("AES/GCM/NoPadding")
-                        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, rec, 0, 12))
-                        val plain = c.doFinal(rec, 12, rec.size - 12)
-                        val d = DataInputStream(plain.inputStream())
-                        val address = d.readUTF(); val date = d.readLong(); val subId = d.readInt(); val spam = d.readBoolean()
-                        val body = ByteArray(d.readInt()).also { d.readFully(it) }
-                        Item(address, String(body, Charsets.UTF_8), date, subId, spam).also { plain.fill(0); body.fill(0) }
-                    }.onFailure { Log.e(TAG, "record della coda di emergenza illeggibile", it) }.getOrNull()
-                    if (item != null) out += item
-                }
+        if (!magicAt(all, 0)) {
+            // formato della 0.3.1 (senza marcatore): lettura in sequenza
+            val d = DataInputStream(all.inputStream())
+            while (true) {
+                val n = runCatching { d.readInt() }.getOrNull() ?: break
+                if (n !in 29..MAX_RECORD) break
+                val rec = ByteArray(n)
+                if (runCatching { d.readFully(rec) }.isFailure) break
+                decrypt(rec, 0, n)?.let { out += it }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "coda di emergenza non letta", e)
+        } else {
+            var i = 0
+            while (i < all.size) {
+                if (!magicAt(all, i)) { i++; continue }
+                val n = if (i + 8 <= all.size) java.nio.ByteBuffer.wrap(all, i + 4, 4).int else -1
+                val item = if (n in 29..MAX_RECORD && i + 8 + n <= all.size) decrypt(all, i + 8, n) else null
+                if (item != null) { out += item; i += 8 + n } else i++
+            }
         }
+        all.fill(0)
         return out
     }
 
-    /** Da chiamare dopo aver salvato nell'archivio tutto ciò che [take] ha restituito. */
+    /**
+     * Sostituisce la coda con [rest] (i messaggi non ancora entrati nell'archivio). Si scrive un
+     * file nuovo e lo si rinomina: un'interruzione lascia la coda vecchia intera, mai una a metà.
+     */
     @Synchronized
-    fun clear(ctx: Context) {
-        file(ctx).delete()
+    fun replace(ctx: Context, rest: List<Item>) {
+        val f = file(ctx)
+        if (rest.isEmpty()) { f.delete(); return }
+        val tmp = File(f.path + ".tmp")
+        try {
+            FileOutputStream(tmp).use { out ->
+                rest.forEach { out.write(encode(it)) }
+                out.flush()
+                out.fd.sync()
+            }
+            if (!tmp.renameTo(f)) throw java.io.IOException("rinomina non riuscita")
+        } catch (e: Exception) {
+            // la coda vecchia resta: al massimo qualche doppione, nessun messaggio perso
+            Log.e(TAG, "coda di emergenza non riscritta", e)
+            tmp.delete()
+        }
     }
 
     private fun key(): SecretKey {

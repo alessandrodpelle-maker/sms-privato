@@ -85,6 +85,9 @@ object NativeCore {
     @JvmStatic external fun e2eDecryptManual(thread: String, code: String, sms: String, remember: Boolean): String?
     /** Inverte il ruolo della chiave (quando entrambi l'hanno inserita). */
     @JvmStatic external fun e2eSwapRole(thread: String): Boolean
+    @JvmStatic external fun e2eCanSwapRole(thread: String): Boolean
+    /** Azzera il controllo dell'ora della chat (dopo SMS con la data sbagliata). */
+    @JvmStatic external fun e2eResetTime(thread: String): Boolean
     @JvmStatic external fun storeSetBody(id: Long, body: String, flags: Int): Boolean
     @JvmStatic external fun storeSetRaw(id: Long, raw: String): Boolean
 

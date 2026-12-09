@@ -31,6 +31,9 @@ const SEEN_MAX: usize = 2000;
 /// Un messaggio scritto più di 7 giorni prima dell'ultimo accettato è considerato ripetuto:
 /// copre il caso in cui il nonce è uscito dalla memoria dei nonce visti.
 const MAX_AGE_S: u32 = 7 * 24 * 3600;
+/// Un'ora di scrittura più avanti di così rispetto al nostro orologio è sbagliata (telefono del
+/// mittente con la data errata): il messaggio si accetta ma non diventa il riferimento.
+const FUTURE_SLACK_S: u32 = 24 * 3600;
 /// Lunghezza del codice della chiave: 32 byte di chiave + 3 di controllo, in base32.
 const CODE_BYTES: usize = 35;
 /// Il testo in chiaro (ora + messaggio) si riempie fino a un multiplo di questi byte.
@@ -66,6 +69,8 @@ pub struct Entry {
     last_ts: u32,
     /// Nonce dei messaggi inviati da noi: un nostro messaggio rimandato indietro si riconosce.
     sent: VecDeque<[u8; 8]>,
+    /// È già arrivato almeno un messaggio decifrato dall'altra persona.
+    received: bool,
 }
 
 impl Entry {
@@ -79,6 +84,7 @@ impl Entry {
             seen: VecDeque::new(),
             last_ts: 0,
             sent: VecDeque::new(),
+            received: false,
         }
     }
 
@@ -112,8 +118,21 @@ impl Entry {
         Some(format!("{PREFIX}{}", base64(&out)))
     }
 
-    /// Decifra un SMS ricevuto; restituisce testo e ora di scrittura (secondi, 32 bit).
+    /// Come [`Entry::decrypt_at`] con un orologio "infinito" (solo per i test).
+    #[cfg(test)]
     pub fn decrypt(&mut self, sms: &str) -> Result<(Zeroizing<String>, u32), E2eError> {
+        self.decrypt_at(sms, u64::from(u32::MAX))
+    }
+
+    /// Il cambio di ruolo ha senso solo per chi ha inserito la chiave e non ha ancora ricevuto
+    /// nulla: altrimenti un messaggio con il nostro ruolo è un nostro messaggio rimandato indietro.
+    pub fn can_swap_role(&self) -> bool {
+        self.role == 1 && !self.received
+    }
+
+    /// Decifra un SMS ricevuto; restituisce testo e ora di scrittura (secondi, 32 bit).
+    /// `now_s` è l'ora del nostro telefono.
+    pub fn decrypt_at(&mut self, sms: &str, now_s: u64) -> Result<(Zeroizing<String>, u32), E2eError> {
         let raw = parse(sms)?;
         let sender = raw[0];
         if sender > 1 {
@@ -136,17 +155,26 @@ impl Entry {
                 .map_err(|_| E2eError::BadKey)?,
         );
         if sender == self.role {
-            return Err(E2eError::SameRole);
+            // a chi ha creato la chiave, o a chi ha già ricevuto messaggi veri, non si propone
+            // mai di cambiare ruolo: è un suo messaggio rimandato indietro
+            return Err(if self.can_swap_role() { E2eError::SameRole } else { E2eError::Replay });
         }
         if plain.len() < 4 {
             return Err(E2eError::Malformed);
         }
         let ts = u32::from_be_bytes(plain[..4].try_into().unwrap());
-        if ts.saturating_add(MAX_AGE_S) < self.last_ts {
+        let now = now_s.min(u64::from(u32::MAX)) as u32;
+        let limit = now.saturating_add(FUTURE_SLACK_S);
+        // un riferimento nel futuro viene da un orologio sbagliato (anche di versioni precedenti): si ignora
+        let reference = if self.last_ts > limit { 0 } else { self.last_ts };
+        if ts.saturating_add(MAX_AGE_S) < reference {
             return Err(E2eError::Replay);
         }
         let text = String::from_utf8(unpad(&plain[4..]).to_vec()).map_err(|_| E2eError::Malformed)?;
-        self.last_ts = self.last_ts.max(ts);
+        // un'ora nel futuro non diventa il riferimento: un solo SMS con la data sbagliata non
+        // deve far scartare tutti i successivi
+        self.last_ts = if ts > limit { reference } else { reference.max(ts) };
+        self.received = true;
         self.seen.push_back(tag8);
         while self.seen.len() > SEEN_MAX {
             self.seen.pop_front();
@@ -299,7 +327,7 @@ impl KeyRing {
     pub fn decrypt_manual(&mut self, thread: &str, key: [u8; 32], sms: &str, remember: bool, now_s: u64) -> Result<Zeroizing<String>, E2eError> {
         if let Some(e) = self.get_mut(thread) {
             if *e.key == key {
-                return e.decrypt(sms).map(|(t, _)| t);
+                return e.decrypt_at(sms, now_s).map(|(t, _)| t);
             }
         }
         let sender = *parse(sms)?.first().ok_or(E2eError::Malformed)?;
@@ -307,7 +335,7 @@ impl KeyRing {
             return Err(E2eError::Malformed);
         }
         let mut tmp = Entry::new(thread, key, 1 - sender, now_s);
-        let (text, _) = tmp.decrypt(sms)?;
+        let (text, _) = tmp.decrypt_at(sms, now_s)?;
         if remember {
             self.set(tmp);
         }
@@ -318,7 +346,10 @@ impl KeyRing {
     /// messaggi già inviati diventano "visti": rimandati indietro non passano per messaggi dell'altro.
     pub fn swap_role(&mut self, thread: &str) -> bool {
         let Some(e) = self.get_mut(thread) else { return false };
-        e.role = 1 - e.role.min(1);
+        if !e.can_swap_role() {
+            return false;
+        }
+        e.role = 0;
         let sent = std::mem::take(&mut e.sent);
         e.seen.extend(sent);
         while e.seen.len() > SEEN_MAX * 2 {
@@ -327,13 +358,24 @@ impl KeyRing {
         true
     }
 
+    /// Azzera il controllo dell'ora (dopo messaggi con la data sbagliata). I nonce visti restano.
+    pub fn reset_time(&mut self, thread: &str) -> bool {
+        let Some(e) = self.get_mut(thread) else { return false };
+        e.last_ts = 0;
+        true
+    }
+
+    pub fn can_swap_role(&self, thread: &str) -> bool {
+        self.get(thread).is_some_and(Entry::can_swap_role)
+    }
+
     pub fn remove(&mut self, thread: &str) {
         self.entries.retain(|x| x.thread != thread);
     }
 
     pub fn encode(&self) -> Zeroizing<Vec<u8>> {
         let mut w = W(Vec::new());
-        w.u8(3).u32(self.entries.len() as u32);
+        w.u8(4).u32(self.entries.len() as u32);
         for e in &self.entries {
             w.str(&e.thread);
             w.0.extend_from_slice(e.key.as_ref());
@@ -345,6 +387,7 @@ impl KeyRing {
             for s in &e.sent {
                 w.0.extend_from_slice(s);
             }
+            w.u8(e.received as u8);
         }
         Zeroizing::new(w.0)
     }
@@ -352,7 +395,7 @@ impl KeyRing {
     pub fn decode(b: &[u8]) -> Option<KeyRing> {
         let mut r = R(b);
         let version = r.u8()?;
-        if !(1..=3).contains(&version) {
+        if !(1..=4).contains(&version) {
             return None;
         }
         let n = r.u32()? as usize;
@@ -381,7 +424,9 @@ impl KeyRing {
                     sent.push_back(s);
                 }
             }
-            entries.push(Entry { thread, key, role, created_s, send_encrypted, seen, last_ts, sent });
+            // chiavi delle versioni precedenti: "ricevuto" se c'è almeno un messaggio visto
+            let received = if version >= 4 { r.u8()? != 0 } else { !seen.is_empty() || last_ts > 0 };
+            entries.push(Entry { thread, key, role, created_s, send_encrypted, seen, last_ts, sent, received });
         }
         Some(KeyRing { entries })
     }
@@ -608,6 +653,53 @@ mod tests {
         // il cambio si salva
         let back = KeyRing::decode(&ring_c.encode()).unwrap();
         assert_eq!(back.get("x").unwrap().role, 0);
+    }
+
+    #[test]
+    fn messaggio_rimandato_non_propone_il_cambio_di_ruolo() {
+        // chi ha creato la chiave (ruolo 0), con una chiave salvata senza l'elenco degli inviati
+        let (mut a, mut b) = pair();
+        let mine = a.encrypt("mio", 1).unwrap();
+        let mut ring = KeyRing::default();
+        ring.set(a.clone());
+        let mut old = KeyRing::decode(&ring.encode()).unwrap();
+        old.get_mut("+391").unwrap().sent.clear();
+        assert_eq!(old.get_mut("+391").unwrap().decrypt(&mine).unwrap_err(), E2eError::Replay);
+        assert!(!old.swap_role("+391"));
+        // chi ha inserito la chiave e ha già ricevuto messaggi veri: niente cambio di ruolo
+        b.decrypt(&a.encrypt("vero", 2).unwrap()).unwrap();
+        let mut b_old = b.clone();
+        let mine_b = b.encrypt("di b", 3).unwrap();
+        b_old.sent.clear();
+        assert_eq!(b_old.decrypt(&mine_b).unwrap_err(), E2eError::Replay);
+        let mut ring_b = KeyRing::default();
+        ring_b.set(b_old);
+        assert!(!ring_b.swap_role("+392"));
+        // "ricevuto" sopravvive al salvataggio, anche dalle versioni senza il campo
+        let back = KeyRing::decode(&ring_b.encode()).unwrap();
+        assert!(!back.can_swap_role("+392"));
+    }
+
+    #[test]
+    fn orologio_del_mittente_nel_futuro() {
+        let (mut a, mut b) = pair();
+        let now: u64 = 1_800_000_000;
+        // un SMS con la data del 2036
+        b.decrypt_at(&a.encrypt("data sbagliata", 2_100_000_000).unwrap(), now).unwrap();
+        // i successivi con l'ora giusta passano ancora
+        assert_eq!(b.decrypt_at(&a.encrypt("ora giusta", now).unwrap(), now).unwrap().0.as_str(), "ora giusta");
+        // un riferimento già "avvelenato" da una versione precedente si ignora
+        b.last_ts = 2_100_000_000;
+        assert!(b.decrypt_at(&a.encrypt("dopo", now + 10).unwrap(), now + 10).is_ok());
+        assert_eq!(b.last_ts, (now + 10) as u32);
+        // il controllo dell'età resta attivo
+        let vecchio = a.encrypt("vecchio", now - 30 * 86400).unwrap();
+        assert_eq!(b.decrypt_at(&vecchio, now + 20).unwrap_err(), E2eError::Replay);
+        // comando "azzera il controllo dell'ora"
+        let mut ring = KeyRing::default();
+        ring.set(b);
+        assert!(ring.reset_time("+392"));
+        assert!(ring.get_mut("+392").unwrap().decrypt_at(&vecchio, now + 20).is_ok());
     }
 
     #[test]

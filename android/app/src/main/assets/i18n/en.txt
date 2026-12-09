@@ -406,6 +406,14 @@
 416	Change key role
 417	Only needed if you and {0} both entered the same key (neither of you generated it in the app): in that case messages can't be decrypted. Change the role on only one of the two phones.
 418	Change role
-419	No key for this chat
 420	Role changed. Messages decrypted: {0}
 421	Role changed
+422	PIN too short
+423	The app PIN has fewer than {0} digits and is easier to guess. Choose a new one.
+424	Later
+425	Reset the time check
+426	The role can't be changed: you generated this key or you have already received encrypted messages
+427	Use it if {0}'s messages are discarded as "too old" after their phone had the wrong date. Messages already received are still rejected if repeated.
+428	Reset
+429	Time check reset
+430	Operation failed

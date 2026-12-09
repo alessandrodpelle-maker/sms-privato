@@ -406,6 +406,14 @@
 416	Cambia ruolo della chiave
 417	Serve solo se tu e {0} avete inserito entrambi la stessa chiave (nessuno dei due l'ha generata nell'app): in quel caso i messaggi non si decifrano. Cambia ruolo su uno solo dei due telefoni.
 418	Cambia ruolo
-419	Nessuna chiave per questa chat
 420	Ruolo cambiato. Messaggi decifrati: {0}
 421	Ruolo cambiato
+422	PIN troppo corto
+423	Il PIN dell'app ha meno di {0} cifre e si indovina più facilmente. Scegline uno nuovo.
+424	Più tardi
+425	Azzera il controllo dell'ora
+426	Il ruolo non si può cambiare: questa chiave l'hai generata tu o hai già ricevuto messaggi cifrati
+427	Usalo se i messaggi di {0} vengono scartati come «troppo vecchi» dopo che il suo telefono ha avuto la data sbagliata. I messaggi già ricevuti restano comunque rifiutati se ripetuti.
+428	Azzera
+429	Controllo dell'ora azzerato
+430	Operazione non riuscita
