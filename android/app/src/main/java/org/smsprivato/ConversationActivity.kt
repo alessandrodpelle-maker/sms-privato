@@ -847,6 +847,17 @@ class ConversationActivity : BaseActivity() {
         if (numeric && Blocked.available(this)) entries += MenuEntry(R.drawable.ic_block, tr("Blocca numero")) {
             if (Blocked.add(this, address)) toast(tr("Numero bloccato: non riceverai più messaggi e chiamate"))
         }
+        // mittenti con nome: Android non li blocca, se ne occupa il filtro spam dell'app
+        if (!numeric && !isGroup) entries += MenuEntry(R.drawable.ic_block, tr("Blocca mittente")) {
+            val p = Prefs(this)
+            val name = address.trim()
+            if (p.spamList.lines().none { it.trim().equals(name, ignoreCase = true) }) p.spamList = p.spamList.trimEnd() + "\n" + name
+            if (!p.spamEnabled) p.spamEnabled = true
+            MsgStore.write(this, { NativeCore.storeSetThreadSpam(thread, true) }) {
+                toast(tr("{0} bloccato: i suoi messaggi andranno nello spam", name))
+                finish()
+            }
+        }
         entries += MenuEntry(R.drawable.ic_delete, tr("Elimina conversazione")) { confirmDeleteThread(this, thread) { finish() } }
         iconMenu(null, entries)
     }

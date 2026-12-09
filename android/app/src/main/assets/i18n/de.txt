@@ -218,7 +218,6 @@
 224	Nummern mit einer anderen Vorwahl als +{0}
 225	Listen
 226	Persönliche Liste
-227	{0} Muster · z. B. stoppt +39899* Mehrwertnummern
 228	Spamliste (eine pro Zeile)
 229	Ausnahmen
 230	{0} Nummern immer erlaubt
@@ -464,3 +463,13 @@
 490	Nötig, um verschlüsselte Chats auf einem neuen Telefon fortzusetzen. Die Datei bleibt durch das Passwort geschützt: wähle ein langes.
 491	Auch Einstellungen, archivierte Chats und blockierte Nummern importieren ({0})
 492	Ende-zu-Ende-Schlüssel importieren
+493	Absender blockieren
+494	{0} blockiert: Nachrichten landen im Spam
+495	Text
+496	Betrugslinks
+497	Gekürzte Links, IP-Adressen oder ungewöhnliche Domains zusammen mit typischen Phishing-Sätzen (Paket wartet, Konto gesperrt…). Kontakte kommen immer durch
+498	Blockierte Wörter
+499	{0} Wörter oder Sätze · Nachrichten damit landen im Spam
+500	Blockierte Wörter (eins pro Zeile)
+501	z. B. Krypto
+502	{0} Einträge · Nummern, Muster wie +39899* oder Absendernamen (z. B. PromoShop)

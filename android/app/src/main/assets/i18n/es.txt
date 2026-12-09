@@ -218,7 +218,6 @@
 224	Números con prefijo distinto de +{0}
 225	Listas
 226	Lista personal
-227	{0} patrones · p. ej. +39899* detiene los números de tarificación especial
 228	Lista de spam (uno por línea)
 229	Excepciones
 230	{0} números siempre permitidos
@@ -464,3 +463,13 @@
 490	Sirven para continuar los chats cifrados en un teléfono nuevo. El archivo sigue protegido por la contraseña: elige una larga.
 491	Importar también ajustes, chats archivados y números bloqueados ({0})
 492	Importar las claves de cifrado de extremo a extremo
+493	Bloquear remitente
+494	{0} bloqueado: sus mensajes irán a spam
+495	Texto
+496	Enlaces fraudulentos
+497	Enlaces acortados, direcciones IP o dominios inusuales junto con frases típicas de phishing (paquete retenido, cuenta bloqueada…). Los contactos siempre pasan
+498	Palabras bloqueadas
+499	{0} palabras o frases · los mensajes que las contienen van a spam
+500	Palabras bloqueadas (una por línea)
+501	p. ej. criptomonedas
+502	{0} entradas · números, patrones como +39899* o nombres de remitente (p. ej. PromoShop)

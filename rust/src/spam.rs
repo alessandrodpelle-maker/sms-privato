@@ -2,6 +2,7 @@
 //! Le regole arrivano da Kotlin; qui si decide se una chiamata va bloccata.
 
 use crate::phone::{normalize, same_number, strip_trunk, to_e164};
+use crate::store::fold;
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -173,6 +174,99 @@ fn bucket(n: &str) -> Option<String> {
     Some(d[d.len().saturating_sub(7)..].iter().collect::<String>() + if d.len() < 7 { "s" } else { "" })
 }
 
+/// Mittenti con nome (banche, corrieri, servizi) presenti in un elenco: le righe che
+/// contengono lettere, confrontate senza maiuscole né accenti. `#` inizia un commento.
+pub fn parse_names(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|l| {
+            let e = l.split('#').next().unwrap_or("").trim().trim_matches(|c| c == '"' || c == '\'').trim();
+            e.chars().any(|c| c.is_alphabetic()).then(|| fold(e))
+        })
+        .collect()
+}
+
+/// `true` se il mittente con nome è nell'elenco (stesso nome, maiuscole e accenti a parte).
+pub fn name_listed(sender: &str, names: &[String]) -> bool {
+    let s = fold(sender.trim());
+    !s.is_empty() && names.contains(&s)
+}
+
+/// Esito del controllo sul testo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum TextVerdict {
+    Allow = 0,
+    /// Contiene una parola o frase dell'elenco dell'utente.
+    Word = 1,
+    /// Link insieme a segnali tipici delle truffe (phishing).
+    Suspicious = 2,
+}
+
+/// Parole o frasi da filtrare, una per riga (senza maiuscole né accenti).
+pub fn parse_words(text: &str) -> Vec<String> {
+    text.lines().map(|l| fold(l.split('#').next().unwrap_or("").trim())).filter(|w| w.chars().count() >= 2).collect()
+}
+
+const SHORTENERS: &[&str] = &[
+    "bit.ly", "tinyurl.com", "t.ly", "cutt.ly", "is.gd", "rb.gy", "shorturl.at", "tiny.cc", "ow.ly", "s.id",
+    "rebrand.ly", "t.co", "goo.su", "u.to", "clck.ru",
+];
+const ODD_TLDS: &[&str] =
+    &[".xyz", ".top", ".club", ".icu", ".buzz", ".live", ".shop", ".cfd", ".sbs", ".click", ".rest", ".monster"];
+const PHRASES: &[&str] = &[
+    // italiano
+    "pacco in giacenza", "spedizione in sospeso", "il tuo pacco", "consegna sospesa", "account sospeso",
+    "conto sospeso", "conto bloccato", "carta bloccata", "verifica i tuoi dati", "aggiorna i tuoi dati",
+    "clicca qui", "clicca sul link", "hai vinto", "rimborso", "accesso anomalo", "accesso sospetto",
+    "attivita sospetta", "ultimo avviso", "entro 24 ore", "dispositivo non riconosciuto",
+    // inglese
+    "your package", "account suspended", "verify your", "click here", "you have won", "tax refund",
+    "unusual activity", "final notice", "within 24 hours",
+];
+
+/// Controllo del testo di un messaggio: parole dell'utente e, con `heuristics`, link truffa.
+/// Un link da solo non basta: serve insieme a un accorciatore, un indirizzo IP, un dominio
+/// insolito o frasi tipiche del phishing, così i messaggi normali con un link passano.
+pub fn text_verdict(body: &str, words: &[String], heuristics: bool) -> TextVerdict {
+    let t = fold(body);
+    if words.iter().any(|w| t.contains(w.as_str())) {
+        return TextVerdict::Word;
+    }
+    if !heuristics {
+        return TextVerdict::Allow;
+    }
+    let links: Vec<&str> = t
+        .split(|c: char| c.is_whitespace() || c == '<' || c == '>' || c == '"')
+        .filter(|w| w.starts_with("http://") || w.starts_with("https://") || w.starts_with("www.") || looks_like_domain(w))
+        .collect();
+    if links.is_empty() {
+        return TextVerdict::Allow;
+    }
+    let mut score = 1;
+    for l in &links {
+        let host = l.trim_start_matches("http://").trim_start_matches("https://");
+        let host = host.split(['/', '?', '#', ':']).next().unwrap_or("").trim_end_matches(['.', ',', ';', ')']);
+        if SHORTENERS.iter().any(|s| host == *s || host.ends_with(&format!(".{s}"))) {
+            score += 2;
+        }
+        if !host.is_empty() && host.split('.').count() == 4 && host.split('.').all(|p| p.parse::<u8>().is_ok()) {
+            score += 2;
+        }
+        if ODD_TLDS.iter().any(|d| host.ends_with(d)) {
+            score += 1;
+        }
+    }
+    score += PHRASES.iter().filter(|p| t.contains(*p)).count().min(2);
+    if score >= 3 { TextVerdict::Suspicious } else { TextVerdict::Allow }
+}
+
+/// "nome.dominio/percorso" senza http: almeno un punto, una parte finale di 2-10 lettere e una barra.
+fn looks_like_domain(w: &str) -> bool {
+    let Some((host, _)) = w.split_once('/') else { return false };
+    let Some((name, tld)) = host.rsplit_once('.') else { return false };
+    !name.is_empty() && (2..=10).contains(&tld.len()) && tld.chars().all(|c| c.is_ascii_lowercase())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -302,5 +396,30 @@ mod tests {
         for (i, g) in got.iter().enumerate() {
             assert_eq!(*g, (i * 5) % 7 == 0, "{}", refs[i]);
         }
+    }
+
+    #[test]
+    fn testo_sospetto() {
+        let none: Vec<String> = Vec::new();
+        let v = |b: &str| text_verdict(b, &none, true);
+        assert_eq!(v("Ci vediamo alle 8, ecco il posto: https://maps.example.com/abc"), TextVerdict::Allow);
+        assert_eq!(v("Il tuo pacco è in giacenza, clicca qui: https://bit.ly/3xYz"), TextVerdict::Suspicious);
+        assert_eq!(v("POSTE: account sospeso, verifica i tuoi dati su http://192.168.4.20/login"), TextVerdict::Suspicious);
+        assert_eq!(v("Hai vinto! Ritira il premio su premio-subito.xyz/ritira"), TextVerdict::Suspicious);
+        assert_eq!(v("Hai vinto la scommessa, offro io"), TextVerdict::Allow);
+        assert_eq!(text_verdict("Hai vinto! bit.ly/x", &none, false), TextVerdict::Allow);
+        let words = parse_words("criptovalute\n# commento\nPRESTITO veloce");
+        assert_eq!(text_verdict("Offerta: prestito VELOCE senza busta paga", &words, false), TextVerdict::Word);
+        assert_eq!(text_verdict("Ciao", &words, true), TextVerdict::Allow);
+    }
+
+    #[test]
+    fn mittenti_con_nome() {
+        let names = parse_names("+39899*\nPromoShop\n\"Offerte Più\"\n3331234567");
+        assert_eq!(names, ["promoshop", "offerte piu"]);
+        assert!(name_listed("PROMOSHOP", &names));
+        assert!(name_listed("Offerte Più", &names));
+        assert!(!name_listed("Poste", &names));
+        assert!(!name_listed("", &names));
     }
 }

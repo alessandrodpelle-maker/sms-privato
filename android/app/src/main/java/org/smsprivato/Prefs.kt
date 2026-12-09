@@ -74,6 +74,10 @@ class Prefs(private val ctx: Context) {
     var neverBlockContacts get() = bool("spam_contacts_pass", true); set(v) = setBool("spam_contacts_pass", v)
     var spamList get() = str("spam_list", DEFAULT_SPAM); set(v) = setStr("spam_list", v)
     var spamAllow get() = str("spam_allow", ""); set(v) = setStr("spam_allow", v)
+    /** Parole o frasi che mandano il messaggio nello spam, una per riga. */
+    var spamWords get() = str("spam_words", ""); set(v) = setStr("spam_words", v)
+    /** Link truffa (phishing): link insieme a segnali sospetti. */
+    var spamSuspicious get() = bool("spam_suspicious", true); set(v) = setBool("spam_suspicious", v)
 
     // --- Paese ---
     /** Paese scelto a mano (codice ISO); vuoto = automatico dalla SIM. */

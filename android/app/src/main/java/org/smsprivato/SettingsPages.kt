@@ -257,9 +257,15 @@ internal fun SettingsActivity.spam() {
     switchRow(tr("Call center"), tr("Numeri che iniziano con 0843 (sondaggi) o 0844 (telemarketing)"), { prefs.blockTelemarketing }, on, iconRes = R.drawable.ic_report) { prefs.blockTelemarketing = it }
     switchRow(tr("Mittenti non in rubrica"), tr("Solo i tuoi contatti arrivano tra le conversazioni. I mittenti con nome (banche, corrieri) passano sempre"), { prefs.blockUnknown }, on, iconRes = R.drawable.ic_person_off) { prefs.blockUnknown = it }
     switchRow(tr("Numeri esteri"), tr("Numeri con prefisso diverso da +{0}", prefs.countryCode), { prefs.blockForeign }, on, iconRes = R.drawable.ic_public) { prefs.blockForeign = it }
+    header(tr("Testo"))
+    switchRow(tr("Link truffa"), tr("Link accorciati, indirizzi IP o domini insoliti insieme a frasi tipiche del phishing (pacco in giacenza, conto bloccato…). I contatti passano sempre"), { prefs.spamSuspicious }, on, iconRes = R.drawable.ic_shield) { prefs.spamSuspicious = it }
+    val wordCount = prefs.spamWords.lines().count { it.substringBefore('#').isNotBlank() }
+    row(tr("Parole bloccate"), tr("{0} parole o frasi · i messaggi che le contengono vanno nello spam", wordCount), iconRes = R.drawable.ic_block) {
+        editText(tr("Parole bloccate (una per riga)"), prefs.spamWords, true, tr("es. criptovalute")) { prefs.spamWords = it }
+    }
     header(tr("Elenchi"))
     val listCount = prefs.spamList.lines().count { it.substringBefore('#').isNotBlank() }
-    row(tr("Elenco personale"), tr("{0} schemi · es. +39899* ferma i numeri a sovrapprezzo", listCount), iconRes = R.drawable.ic_rule) {
+    row(tr("Elenco personale"), tr("{0} voci · numeri, schemi come +39899* o nomi del mittente (es. PromoShop)", listCount), iconRes = R.drawable.ic_rule) {
         editText(tr("Elenco spam (uno per riga)"), prefs.spamList, true) { prefs.spamList = it }
     }
     val allowCount = prefs.spamAllow.lines().count { it.substringBefore('#').isNotBlank() }

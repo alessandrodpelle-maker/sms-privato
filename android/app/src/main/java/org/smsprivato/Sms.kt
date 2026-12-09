@@ -42,7 +42,7 @@ class SmsReceiver : BroadcastReceiver() {
 
 object Incoming {
     fun handle(ctx: Context, address: String, body: String, date: Long, subId: Int) {
-        val spam = isSpam(ctx, address)
+        val spam = isSpam(ctx, address, body)
         val item = EmergencyQueue.Item(address, body, date, subId, spam)
         var saved: Pair<String, Boolean>? = null
         MsgStore.submit(ctx) { saved = store(ctx, item) }
@@ -75,15 +75,21 @@ object Incoming {
     }
 
     /** Regole del filtro spam (in Rust). I contatti passano sempre se l'opzione è attiva. */
-    fun isSpam(ctx: Context, address: String): Boolean {
+    /** Mittente (numero o nome) e, se c'è, testo: parole dell'elenco e link truffa. */
+    fun isSpam(ctx: Context, address: String, body: String? = null): Boolean {
         val p = Prefs(ctx)
         if (!p.spamEnabled) return false
         val known = Contacts.inContacts(ctx, address)
         if (known && p.neverBlockContacts) return false
-        return NativeCore.spamVerdict(
-            address, known, p.blockUnknown, p.blockForeign, p.blockTelemarketing,
-            Country.code(ctx), p.spamList, p.spamAllow,
-        ) != 0
+        if (NativeCore.spamVerdict(
+                address, known, p.blockUnknown, p.blockForeign, p.blockTelemarketing,
+                Country.code(ctx), p.spamList, p.spamAllow,
+            ) != 0
+        ) return true
+        // il testo di un SMS cifrato end-to-end non dice nulla; i contatti non passano dal controllo del testo
+        if (body == null || known || E2e.looksEncrypted(body)) return false
+        if (p.spamWords.isBlank() && !p.spamSuspicious) return false
+        return NativeCore.spamText(body, p.spamWords, p.spamSuspicious) != 0
     }
 }
 

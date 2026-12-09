@@ -218,7 +218,6 @@
 224	Numbers with a prefix other than +{0}
 225	Lists
 226	Personal list
-227	{0} patterns · e.g. +39899* stops premium-rate numbers
 228	Spam list (one per line)
 229	Exceptions
 230	{0} numbers always allowed
@@ -464,3 +463,13 @@
 490	Needed to continue encrypted chats on a new phone. The file stays protected by the password: choose a long one.
 491	Also import settings, archived chats and blocked numbers ({0})
 492	Import the end-to-end encryption keys
+493	Block sender
+494	{0} blocked: their messages will go to spam
+495	Text
+496	Scam links
+497	Shortened links, IP addresses or unusual domains together with typical phishing phrases (parcel on hold, account blocked…). Contacts always get through
+498	Blocked words
+499	{0} words or phrases · messages containing them go to spam
+500	Blocked words (one per line)
+501	e.g. crypto
+502	{0} entries · numbers, patterns like +39899* or sender names (e.g. PromoShop)

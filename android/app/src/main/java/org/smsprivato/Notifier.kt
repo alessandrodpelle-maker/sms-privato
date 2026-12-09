@@ -56,9 +56,9 @@ object Notifier {
         return PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    private fun action(ctx: Context, action: String, thread: String, address: String, extra: String? = null, mutable: Boolean = false): PendingIntent {
+    private fun action(ctx: Context, action: String, thread: String, address: String, extra: String? = null, mutable: Boolean = false, subId: Int = -1): PendingIntent {
         val i = Intent(ctx, NotificationActionReceiver::class.java).setAction(action)
-            .putExtra("thread", thread).putExtra("address", address).putExtra("extra", extra)
+            .putExtra("thread", thread).putExtra("address", address).putExtra("extra", extra).putExtra("sub", subId)
             .setData(android.net.Uri.parse("smsprivato://$action/" + android.net.Uri.encode(thread)))
         val flags = if (mutable) PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         else PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -95,9 +95,11 @@ object Notifier {
             .setContentTitle(tr("SMS Privato"))
             .setContentText(if (unread.size == 1) tr("Nuovo messaggio") else tr("{0} nuovi messaggi", unread.size))
             .build()
-        val reply = Notification.Action.Builder(
+        // gruppo: la risposta va a tutti (MMS) e non solo a chi ha scritto; parte dalla SIM della chat
+        val group = thread.contains(',')
+        val reply = if (group && !p.mmsEnabled) null else Notification.Action.Builder(
             Icon.createWithResource(ctx, R.drawable.ic_send), tr("Rispondi"),
-            action(ctx, NotificationActionReceiver.REPLY, thread, last.address, mutable = true),
+            action(ctx, NotificationActionReceiver.REPLY, thread, if (group) thread else last.address, mutable = true, subId = last.subId),
         ).addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel(tr("Scrivi un messaggio")).build())
             .setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY)
             .setAllowGeneratedReplies(false)
@@ -118,7 +120,7 @@ object Notifier {
             .setNumber(unread.size)
             .setVisibility(if (p.discreetLock) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
             .setPublicVersion(publicVersion)
-            .addAction(reply)
+        if (reply != null) b.addAction(reply)
         if (otp != null) {
             b.addAction(
                 Notification.Action.Builder(
@@ -203,7 +205,10 @@ class NotificationActionReceiver : BroadcastReceiver() {
             try {
                 when (action) {
                     REPLY -> if (!text.isNullOrBlank()) {
-                        SmsSender.send(ctx.applicationContext, address, text, -1)
+                        val app = ctx.applicationContext
+                        val sub = intent.getIntExtra("sub", -1)
+                        if (address.contains(',')) Mms.send(app, address, listOf(MmsPart.text(text)), sub)
+                        else SmsSender.send(app, address, text, sub)
                         MsgStore.submit(ctx) { NativeCore.storeMarkThreadRead(thread) }
                         Notifier.cancel(ctx, thread)
                     }

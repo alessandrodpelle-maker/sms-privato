@@ -218,7 +218,6 @@
 224	Numeri con prefisso diverso da +{0}
 225	Elenchi
 226	Elenco personale
-227	{0} schemi · es. +39899* ferma i numeri a sovrapprezzo
 228	Elenco spam (uno per riga)
 229	Eccezioni
 230	{0} numeri sempre consentiti
@@ -464,3 +463,13 @@
 490	Servono per continuare le chat cifrate su un nuovo telefono. Il file resta protetto dalla password: sceglila lunga.
 491	Importa anche impostazioni, chat archiviate e numeri bloccati ({0})
 492	Importa le chiavi di crittografia end-to-end
+493	Blocca mittente
+494	{0} bloccato: i suoi messaggi andranno nello spam
+495	Testo
+496	Link truffa
+497	Link accorciati, indirizzi IP o domini insoliti insieme a frasi tipiche del phishing (pacco in giacenza, conto bloccato…). I contatti passano sempre
+498	Parole bloccate
+499	{0} parole o frasi · i messaggi che le contengono vanno nello spam
+500	Parole bloccate (una per riga)
+501	es. criptovalute
+502	{0} voci · numeri, schemi come +39899* o nomi del mittente (es. PromoShop)

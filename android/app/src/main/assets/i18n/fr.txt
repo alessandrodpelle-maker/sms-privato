@@ -218,7 +218,6 @@
 224	Numéros avec un indicatif différent de +{0}
 225	Listes
 226	Liste personnelle
-227	{0} motifs · ex. +39899* arrête les numéros surtaxés
 228	Liste de spam (un par ligne)
 229	Exceptions
 230	{0} numéros toujours autorisés
@@ -464,3 +463,13 @@
 490	Nécessaires pour continuer les discussions chiffrées sur un nouveau téléphone. Le fichier reste protégé par le mot de passe : choisissez-en un long.
 491	Importer aussi les paramètres, les discussions archivées et les numéros bloqués ({0})
 492	Importer les clés de chiffrement de bout en bout
+493	Bloquer l'expéditeur
+494	{0} bloqué : ses messages iront dans les spams
+495	Texte
+496	Liens frauduleux
+497	Liens raccourcis, adresses IP ou domaines inhabituels avec des phrases typiques d'hameçonnage (colis en attente, compte bloqué…). Les contacts passent toujours
+498	Mots bloqués
+499	{0} mots ou phrases · les messages qui les contiennent vont dans les spams
+500	Mots bloqués (un par ligne)
+501	ex. cryptomonnaies
+502	{0} entrées · numéros, modèles comme +39899* ou noms d'expéditeur (ex. PromoShop)

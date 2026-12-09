@@ -52,6 +52,8 @@ object NativeCore {
         blockList: String,
         allowList: String,
     ): Int
+    /** Testo del messaggio: 0 passa, 1 parola dell'elenco, 2 link truffa. */
+    @JvmStatic external fun spamText(body: String, words: String, heuristics: Boolean): Int
     @JvmStatic external fun matchesPattern(pattern: String, number: String, homeCc: String): Boolean
 
     // --- MMS (vedi rust/src/mms.rs) ---

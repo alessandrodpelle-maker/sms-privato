@@ -218,7 +218,6 @@
 224	Números com indicativo diferente de +{0}
 225	Listas
 226	Lista pessoal
-227	{0} padrões · ex. +39899* para números de tarifa especial
 228	Lista de spam (um por linha)
 229	Exceções
 230	{0} números sempre permitidos
@@ -464,3 +463,13 @@
 490	Necessárias para continuar as conversas encriptadas num telemóvel novo. O ficheiro continua protegido pela palavra-passe: escolha uma longa.
 491	Importar também definições, conversas arquivadas e números bloqueados ({0})
 492	Importar as chaves de encriptação ponto a ponto
+493	Bloquear remetente
+494	{0} bloqueado: as mensagens vão para o spam
+495	Texto
+496	Links fraudulentos
+497	Links encurtados, endereços IP ou domínios invulgares com frases típicas de phishing (encomenda retida, conta bloqueada…). Os contactos passam sempre
+498	Palavras bloqueadas
+499	{0} palavras ou frases · as mensagens que as contêm vão para o spam
+500	Palavras bloqueadas (uma por linha)
+501	ex. criptomoedas
+502	{0} entradas · números, padrões como +39899* ou nomes de remetente (ex. PromoShop)

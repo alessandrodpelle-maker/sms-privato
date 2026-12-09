@@ -592,20 +592,40 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_spamVerdict<'l>(
     allow_list: JString<'l>,
 ) -> jint {
     let number = jstr(&mut env, &number);
+    let (block_text, allow_text) = (jstr(&mut env, &block_list), jstr(&mut env, &allow_list));
+    // I mittenti alfanumerici (banche, corrieri) non sono numeri: mai "esteri" o "nascosti";
+    // si fermano solo se il loro nome è nell'elenco spam (e non in quello dei consentiti).
+    if number.chars().any(|c| c.is_alphabetic()) {
+        return guard(0, || {
+            let blocked = spam::name_listed(&number, &spam::parse_names(&block_text))
+                && !spam::name_listed(&number, &spam::parse_names(&allow_text));
+            blocked as jint
+        });
+    }
     let rules = spam::Rules {
         block_hidden: false,
         block_unknown: block_unknown == JNI_TRUE,
         block_foreign: block_foreign == JNI_TRUE,
         block_telemarketing: block_telemarketing == JNI_TRUE,
         home_cc: jstr(&mut env, &home_cc),
-        block_list: spam::Rules::parse_list(&jstr(&mut env, &block_list)),
-        allow_list: spam::Rules::parse_list(&jstr(&mut env, &allow_list)),
+        block_list: spam::Rules::parse_list(&block_text),
+        allow_list: spam::Rules::parse_list(&allow_text),
     };
-    // I mittenti alfanumerici (banche, corrieri) non sono numeri: mai "esteri" o "nascosti".
-    if number.chars().any(|c| c.is_alphabetic()) {
-        return 0;
-    }
     guard(0, || spam::verdict(&number, in_contacts == JNI_TRUE, false, &rules) as jint)
+}
+
+/// Controllo del testo: 0 = passa, 1 = parola dell'elenco, 2 = link truffa (vedi `spam::text_verdict`).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_spamText<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    body: JString<'l>,
+    words: JString<'l>,
+    heuristics: jboolean,
+) -> jint {
+    let body = Zeroizing::new(jstr(&mut env, &body));
+    let words = jstr(&mut env, &words);
+    guard(0, || spam::text_verdict(&body, &spam::parse_words(&words), heuristics == JNI_TRUE) as jint)
 }
 
 #[no_mangle]
