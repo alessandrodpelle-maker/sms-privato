@@ -293,7 +293,6 @@
 301	Cerca nelle conversazioni
 302	Solo non letti
 303	Messaggio
-304	Allega
 305	Invio di SMS a {0}
 307	Foto
 308	Rimuovi la foto
@@ -423,3 +422,9 @@
 435	In questa chat ci sono {0} messaggi cifrati scartati. Vuoi riprovare a decifrarli? Fallo solo se erano messaggi recenti di {1}.
 436	Messaggi decifrati: {0}
 437	No
+438	Scatta una foto
+439	Galleria
+440	Condividi un contatto
+441	Nessuna app fotocamera
+442	Nessuna app per scegliere i contatti
+443	Contatto non leggibile

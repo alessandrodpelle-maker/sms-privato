@@ -56,6 +56,8 @@ class ConversationActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // l'app può essere chiusa mentre la fotocamera è aperta: il file dello scatto si ritrova
+        cameraFile = savedInstanceState?.getString(STATE_CAMERA)?.let { java.io.File(it) }
         if (!readIntent(intent)) { finish(); return }
         val prefs = Prefs(this)
 
@@ -139,14 +141,16 @@ class ConversationActivity : BaseActivity() {
             setPadding(dp(12), 0, 0, 0)
             visibility = View.GONE
         }
-        // barra a pillola su una riga: [+] Messaggio [foto], cresce solo con il testo (max 6 righe)
-        attachBtn = toolbarIcon(R.drawable.ic_add_circle, tr("Allega")) { pickAttachment() }.apply {
+        // barra a pillola su una riga: [+] Messaggio [foto], cresce solo con il testo (max 6 righe).
+        // [+] = menu con le altre azioni; [foto] = apre subito la galleria
+        attachBtn = toolbarIcon(R.drawable.ic_add_circle, tr("Altre opzioni")) { plusMenu() }.apply {
             imageTintList = android.content.res.ColorStateList.valueOf(pal.textSecondary)
         }
         val galleryBtn = toolbarIcon(R.drawable.ic_image, tr("Allega una foto")) { pickAttachment() }.apply {
             imageTintList = android.content.res.ColorStateList.valueOf(pal.textSecondary)
         }
-        if (!prefs.mmsEnabled) { attachBtn.visibility = View.GONE; galleryBtn.visibility = View.GONE }
+        // senza MMS niente foto, ma il [+] resta per contatto, pianificazione e cifratura
+        if (!prefs.mmsEnabled) galleryBtn.visibility = View.GONE
         val field = vbox(input, infoRow)
         val pill = hbox(attachBtn, field, galleryBtn).apply {
             gravity = Gravity.BOTTOM
@@ -508,6 +512,69 @@ class ConversationActivity : BaseActivity() {
         infoRow.visibility = if (simChip.visibility == View.VISIBLE || counter.text.isNotEmpty()) View.VISIBLE else View.GONE
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        cameraFile?.let { outState.putString(STATE_CAMERA, it.path) }
+    }
+
+    /** Menu del tasto [+]: le azioni che non sono "scegli una foto" (quella ha il suo tasto). */
+    private fun plusMenu() {
+        val mms = Prefs(this).mmsEnabled
+        val entries = mutableListOf<MenuEntry>()
+        if (mms) {
+            entries += MenuEntry(R.drawable.ic_photo_camera, tr("Scatta una foto")) { takePhoto() }
+            entries += MenuEntry(R.drawable.ic_image, tr("Galleria")) { pickAttachment() }
+        }
+        entries += MenuEntry(R.drawable.ic_person, tr("Condividi un contatto")) { pickContact() }
+        entries += MenuEntry(R.drawable.ic_schedule_send, tr("Pianifica l'invio")) { scheduleMenu() }
+        if (!isGroup && contactName.isNotEmpty()) {
+            entries += MenuEntry(R.drawable.ic_lock, tr("Crittografia end-to-end")) {
+                E2e.manage(this, thread, contactName.ifBlank { address }) { refreshE2e() }
+            }
+        }
+        iconMenu(null, entries)
+    }
+
+    /** File in cui la fotocamera salva lo scatto (cartella privata dell'app, passato con un permesso temporaneo). */
+    private var cameraFile: java.io.File? = null
+
+    /** Fotocamera di sistema: nessun permesso CAMERA, la foto arriva in un file nostro. */
+    private fun takePhoto() {
+        val f = java.io.File(Mms.exchangeDir(this), "cam-${System.currentTimeMillis()}.pdu")
+        val uri = MmsFileProvider.uriFor(f)
+        val i = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+            .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.clipData = android.content.ClipData.newRawUri("", uri)
+        cameraFile = f
+        runCatching { @Suppress("DEPRECATION") startActivityForResult(i, REQ_CAMERA) }
+            .onFailure { cameraFile = null; toast(tr("Nessuna app fotocamera")) }
+    }
+
+    /** Selettore dei contatti di sistema: il nome e il numero scelti finiscono nel testo. */
+    private fun pickContact() {
+        val i = Intent(Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+        runCatching { @Suppress("DEPRECATION") startActivityForResult(i, REQ_CONTACT) }
+            .onFailure { toast(tr("Nessuna app per scegliere i contatti")) }
+    }
+
+    private fun insertContact(uri: android.net.Uri) {
+        val cols = arrayOf(
+            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+        )
+        val (name, number) = runCatching {
+            contentResolver.query(uri, cols, null, null, null)?.use { c ->
+                if (c.moveToFirst()) (c.getString(0) ?: "") to (c.getString(1) ?: "") else null
+            }
+        }.getOrNull() ?: run { toast(tr("Contatto non leggibile")); return }
+        val text = listOf(name, number).filter { it.isNotBlank() }.joinToString(": ")
+        if (text.isEmpty()) return
+        val start = input.selectionStart.coerceAtLeast(0)
+        val end = input.selectionEnd.coerceAtLeast(start)
+        input.text.replace(start, end, text)
+    }
+
     /** Scelta di una foto: selettore di sistema, nessun permesso di accesso alla galleria. */
     private fun pickAttachment() {
         val i = if (android.os.Build.VERSION.SDK_INT >= 33) Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
@@ -527,12 +594,30 @@ class ConversationActivity : BaseActivity() {
             }
             return
         }
+        if (requestCode == REQ_CONTACT) {
+            data?.data?.takeIf { resultCode == RESULT_OK }?.let { insertContact(it) }
+            return
+        }
+        if (requestCode == REQ_CAMERA) {
+            val f = cameraFile
+            cameraFile = null
+            if (f == null) return
+            if (resultCode != RESULT_OK || !f.exists() || f.length() == 0L) { f.delete(); return }
+            loadPhoto(MmsFileProvider.uriFor(f)) { f.delete() }
+            return
+        }
         val uri = data?.data
         if (requestCode != REQ_PICK_IMAGE || resultCode != RESULT_OK || uri == null) return
+        loadPhoto(uri) {}
+    }
+
+    /** Prepara una foto per l'MMS (ridotta e compressa) fuori dal thread principale. */
+    private fun loadPhoto(uri: android.net.Uri, after: () -> Unit) {
         val sub = if (subId >= 0) subId else Prefs(this).sendSubId
         val app = applicationContext
         Thread({
             val part = runCatching { MmsPart.photo(app, uri, Mms.maxBytes(app, sub)) }.getOrNull()
+            after()
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 if (part == null) toast(tr("Impossibile aprire la foto")) else setPicked(part)
@@ -830,6 +915,9 @@ class ConversationActivity : BaseActivity() {
     companion object {
         private const val REQ_PICK_IMAGE = 21
         private const val REQ_DETAILS = 22
+        private const val REQ_CAMERA = 23
+        private const val REQ_CONTACT = 24
+        private const val STATE_CAMERA = "camera_file"
         /** Miniature decifrate, solo in memoria. */
         private val thumbs = object : android.util.LruCache<String, Bitmap>(8 * 1024 * 1024) {
             override fun sizeOf(key: String, value: Bitmap) = value.byteCount

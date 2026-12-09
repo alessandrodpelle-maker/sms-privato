@@ -293,7 +293,6 @@
 301	Rechercher dans les conversations
 302	Non lus uniquement
 303	Message
-304	Joindre
 305	Envoi de SMS à {0}
 307	Photo
 308	Retirer la photo
@@ -423,3 +422,9 @@
 435	Cette conversation contient {0} messages chiffrés écartés. Réessayer de les déchiffrer ? Faites-le seulement s'il s'agissait de messages récents de {1}.
 436	Messages déchiffrés : {0}
 437	Non
+438	Prendre une photo
+439	Galerie
+440	Partager un contact
+441	Aucune app d'appareil photo
+442	Aucune app pour choisir les contacts
+443	Contact illisible

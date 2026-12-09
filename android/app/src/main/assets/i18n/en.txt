@@ -293,7 +293,6 @@
 301	Search conversations
 302	Unread only
 303	Message
-304	Attach
 305	Sending SMS to {0}
 307	Photo
 308	Remove photo
@@ -423,3 +422,9 @@
 435	This chat has {0} discarded encrypted messages. Try to decrypt them again? Do it only if they were recent messages from {1}.
 436	Messages decrypted: {0}
 437	No
+438	Take a photo
+439	Gallery
+440	Share a contact
+441	No camera app
+442	No app to pick contacts
+443	Contact not readable

@@ -293,7 +293,6 @@
 301	Pesquisar nas conversas
 302	Só não lidas
 303	Mensagem
-304	Anexar
 305	Enviando SMS para {0}
 307	Foto
 308	Remover a foto
@@ -423,3 +422,9 @@
 435	Este chat tem {0} mensagens cifradas descartadas. Tentar decifrá-las de novo? Faça isso só se eram mensagens recentes de {1}.
 436	Mensagens decifradas: {0}
 437	Não
+438	Tirar uma foto
+439	Galeria
+440	Partilhar um contacto
+441	Nenhuma app de câmara
+442	Nenhuma app para escolher contactos
+443	Contacto ilegível
