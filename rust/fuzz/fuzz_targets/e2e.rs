@@ -18,6 +18,8 @@ fuzz_target!(|data: &[u8]| {
             let _ = ring.can_swap_role(&t);
             let _ = ring.swap_role(&t);
             let _ = ring.reset_time(&t);
+            let _ = ring.can_undo_swap(&t);
+            let _ = ring.undo_swap(&t);
             let _ = ring.decrypt_manual(&t, [7u8; 32], &s, true, 0);
         }
     }
