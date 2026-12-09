@@ -20,6 +20,14 @@ class NewMessageActivity : BaseActivity() {
     private lateinit var adapter: RowAdapter<Contact>
     private var all: List<Contact> = emptyList()
     private var shared: String? = null
+    /** Modalità gruppo: destinatari scelti finora (numero → nome da mostrare). */
+    private var groupMode = false
+    private val members = LinkedHashMap<String, String>()
+    private lateinit var chipRow: android.widget.HorizontalScrollView
+    private lateinit var chips: LinearLayout
+    private lateinit var titleView: android.widget.TextView
+    private lateinit var groupBtn: View
+    private lateinit var nextBtn: View
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,8 +41,29 @@ class NewMessageActivity : BaseActivity() {
             background = ripple(pal.ripple, null, oval(0xFFFFFFFF.toInt()))
             setOnClickListener { finish() }
         }
-        val toolbar = hbox(back, text(tr("Nuovo messaggio"), 20f, pal.text, medium = true).apply { setPadding(dp(12), 0, 0, 0) })
+        titleView = text(tr("Nuovo messaggio"), 20f, pal.text, medium = true).apply { setPadding(dp(12), 0, 0, 0) }
+        groupBtn = icon(R.drawable.ic_group_add, pal.text).apply {
+            contentDescription = tr("Crea gruppo")
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            background = ripple(pal.ripple, null, oval(0xFFFFFFFF.toInt()))
+            setOnClickListener { setGroupMode(true) }
+            visibility = if (Prefs(this@NewMessageActivity).mmsEnabled) View.VISIBLE else View.GONE
+        }
+        nextBtn = text(tr("Avanti"), 15f, pal.onPrimary, medium = true, gravity = android.view.Gravity.CENTER).apply {
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+            background = ripple(pal.ripple, roundRect(pal.primary, dpf(20f)))
+            setOnClickListener { openGroup() }
+            visibility = View.GONE
+        }
+        val toolbar = hbox(back, titleView, View(this).apply { layoutParams = lp(0, 1, 1f) }, groupBtn, nextBtn)
             .apply { setPadding(dp(4), dp(12), dp(16), dp(8)) }
+        chips = hbox().apply { setPadding(dp(16), 0, dp(16), dp(8)) }
+        chipRow = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(chips)
+            visibility = View.GONE
+        }
         query = EditText(this).apply {
             hint = tr("Nome o numero")
             setHintTextColor(pal.textSecondary)
@@ -46,7 +75,7 @@ class NewMessageActivity : BaseActivity() {
             imeOptions = EditorInfo.IME_ACTION_GO or
                 (if (Prefs(this@NewMessageActivity).incognitoKeyboard) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0)
             setPadding(dp(12), 0, dp(4), 0)
-            setOnEditorActionListener { _, _, _ -> typedNumber()?.let { openThread(it) }; true }
+            setOnEditorActionListener { _, _, _ -> typedNumber()?.let { pick(it, it) }; true }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -71,11 +100,14 @@ class NewMessageActivity : BaseActivity() {
             divider = null
             selector = android.graphics.drawable.ColorDrawable(0)
             isFastScrollEnabled = true
-            setOnItemClickListener { _, _, pos, _ -> openThread(this@NewMessageActivity.adapter.items[pos].number) }
+            setOnItemClickListener { _, _, pos, _ ->
+                val c = this@NewMessageActivity.adapter.items[pos]
+                pick(c.number, if (c.id >= 0) c.name else c.number)
+            }
         }
         val card = FrameLayout(this).apply { addView(list) }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.screen))
-        setContentView(vbox(toolbar, searchBox, card).apply {
+        setContentView(vbox(toolbar, chipRow, searchBox, card).apply {
             (searchBox.layoutParams as LinearLayout.LayoutParams).setMargins(dp(16), 0, dp(16), dp(8))
             card.layoutParams = lp(MATCH, 0, 1f)
         })
@@ -99,6 +131,65 @@ class NewMessageActivity : BaseActivity() {
         val found = Contacts.search(all, query.text.toString())
         val number = typedNumber()
         adapter.update(if (number != null) listOf(Contact(-1, tr("Invia a {0}", number), number, "", null)) + found else found)
+    }
+
+    /** Tocco su un contatto o numero: apre la chat, oppure in modalità gruppo lo aggiunge. */
+    private fun pick(number: String, label: String) {
+        if (!groupMode) { openThread(number); return }
+        val key = NativeCore.threadKey(number, Country.code(this))
+        if (members.keys.any { NativeCore.threadKey(it, Country.code(this)) == key }) return
+        if (members.size >= 20) { toast(tr("Massimo 20 destinatari")); return }
+        members[number] = label
+        query.setText("")
+        renderChips()
+    }
+
+    private fun setGroupMode(on: Boolean) {
+        groupMode = on
+        if (!on) members.clear()
+        titleView.text = if (on) tr("Nuovo gruppo") else tr("Nuovo messaggio")
+        groupBtn.visibility = if (on || !Prefs(this).mmsEnabled) View.GONE else View.VISIBLE
+        renderChips()
+    }
+
+    private fun renderChips() {
+        chips.removeAllViews()
+        chipRow.visibility = if (groupMode) View.VISIBLE else View.GONE
+        nextBtn.visibility = if (groupMode && members.size >= 2) View.VISIBLE else View.GONE
+        if (groupMode && members.isEmpty()) {
+            chips.addView(text(tr("Scegli almeno due destinatari"), 14f, pal.textSecondary))
+        }
+        for ((number, label) in members) {
+            val chip = hbox(
+                text(label, 14f, pal.text),
+                icon(R.drawable.ic_close, pal.textSecondary, 18).apply { contentDescription = tr("Rimuovi {0}", label) },
+            ).apply {
+                setPadding(dp(14), dp(6), dp(10), dp(6))
+                (getChildAt(1).layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6)
+                background = ripple(pal.ripple, roundRect(pal.surfaceVariant, dpf(16f)))
+                setOnClickListener { members.remove(number); renderChips() }
+            }
+            chips.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(8) })
+        }
+        chipRow.post { chipRow.fullScroll(View.FOCUS_RIGHT) }
+    }
+
+    /** Apre la chat del gruppo: i messaggi partono come MMS a tutti i destinatari. */
+    private fun openGroup() {
+        if (members.size < 2) return
+        val address = members.keys.joinToString(",")
+        startActivity(
+            Intent(this, ConversationActivity::class.java)
+                .putExtra(ConversationActivity.EXTRA_THREAD, NativeCore.threadKey(address, Country.code(this)))
+                .putExtra(ConversationActivity.EXTRA_ADDRESS, address)
+                .apply { shared?.let { putExtra(ConversationActivity.EXTRA_TEXT, it) } },
+        )
+        finish()
+    }
+
+    @Deprecated("API di sistema")
+    override fun onBackPressed() {
+        if (groupMode) setGroupMode(false) else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     private fun openThread(number: String) {

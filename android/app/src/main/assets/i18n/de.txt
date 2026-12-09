@@ -295,9 +295,7 @@
 303	Nachricht
 305	SMS an {0} senden
 307	Foto
-308	Foto entfernen
 310	Keine App zum Auswählen von Fotos
-311	Foto kann nicht geöffnet werden
 312	Wird heruntergeladen
 313	MMS zum Herunterladen ({0} KB): zum Herunterladen tippen
 314	MMS zum Herunterladen
@@ -426,3 +424,23 @@
 446	Nächster Monat
 447	Stunden
 448	Minuten
+449	Audio
+450	Keine App zur Audioauswahl
+451	Kein Platz mehr in der MMS (höchstens {0} KB)
+452	Datei zu groß für eine MMS (höchstens {0} KB)
+453	Datei kann nicht geöffnet werden
+454	Video
+455	MMS-Download fehlgeschlagen ({0} KB): zum Wiederholen tippen
+456	zum Anhören tippen
+457	Zurück
+458	Weiter
+459	Abspielen
+460	Pause
+461	Diese Datei kann nicht abgespielt werden
+462	Anhang nicht lesbar
+463	Gruppe erstellen
+464	Weiter
+465	Höchstens 20 Empfänger
+466	Neue Gruppe
+467	Mindestens zwei Empfänger wählen
+468	{0} entfernen

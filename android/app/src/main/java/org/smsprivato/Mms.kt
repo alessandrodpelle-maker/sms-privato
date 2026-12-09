@@ -90,6 +90,7 @@ object Mms {
 
     /** Scarica (o riscarica) un MMS. */
     fun download(ctx: Context, id: Long, transactionId: String, location: String, subId: Int) {
+        MsgStore.submit(ctx) { NativeCore.storeSetStatus(id, -1, Status.PENDING) }
         try {
             val file = File(exchangeDir(ctx), "in-$id.pdu")
             file.delete()
@@ -103,6 +104,7 @@ object Mms {
             manager(ctx, subId).downloadMultimediaMessage(ctx, location, uri, null, pending(ctx, ACTION_DOWNLOADED, id, extras))
         } catch (e: Exception) {
             Log.e(TAG, "scaricamento MMS non avviato", e)
+            MsgStore.submit(ctx) { NativeCore.storeSetStatus(id, -1, Status.FAILED) }
         }
     }
 
@@ -112,8 +114,8 @@ object Mms {
         file.delete()
         val subId = intent.getIntExtra("sub", -1)
         if (pdu == null || pdu.isEmpty()) {
-            // resta il segnaposto "MMS da scaricare": si riprova toccandolo
-            MsgStore.changed()
+            // resta il segnaposto, segnato come non riuscito: si riprova toccandolo
+            MsgStore.submit(ctx) { NativeCore.storeSetStatus(id, -1, Status.FAILED) }
             return
         }
         var res: ByteArray? = null

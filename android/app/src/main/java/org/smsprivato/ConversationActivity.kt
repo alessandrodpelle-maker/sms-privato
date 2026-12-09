@@ -172,16 +172,10 @@ class ConversationActivity : BaseActivity() {
             setPadding(dp(8), dp(4), dp(8), dp(8))
         }
 
-        previewImage = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = roundRect(pal.surfaceVariant, dpf(16f))
-            clipToOutline = true
-            contentDescription = tr("Foto")
-        }
-        val removePhoto = toolbarIcon(R.drawable.ic_close, tr("Rimuovi la foto")) { setPicked(null) }
-        previewRow = hbox(previewImage, removePhoto).apply {
-            previewImage.layoutParams = LinearLayout.LayoutParams(dp(96), dp(96))
-            setPadding(dp(20), dp(4), dp(8), dp(4))
+        previewList = hbox().apply { setPadding(dp(16), dp(4), dp(8), dp(4)) }
+        previewRow = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(previewList)
             visibility = View.GONE
         }
         // contenuto su un pannello chiaro con gli angoli superiori arrotondati
@@ -278,10 +272,11 @@ class ConversationActivity : BaseActivity() {
         refreshE2e()
     }
     private var contactName = ""
-    private lateinit var previewRow: LinearLayout
-    private lateinit var previewImage: ImageView
+    private lateinit var previewRow: android.widget.HorizontalScrollView
+    private lateinit var previewList: LinearLayout
     /** Foto scelta per il prossimo MMS (già ridotta e senza EXIF). */
-    private var picked: MmsPart? = null
+    /** Foto, video e audio da inviare con il prossimo MMS. */
+    private val picked = ArrayList<MmsPart>()
     private val isGroup get() = address.contains(',')
 
     private fun showHeader() {
@@ -368,8 +363,8 @@ class ConversationActivity : BaseActivity() {
     /** [at] = orario dell'invio pianificato, null = subito. */
     private fun send(at: Long? = null) {
         val text = input.text.toString()
-        val photo = picked
-        if (text.isBlank() && photo == null) return
+        val media = picked.toList()
+        if (text.isBlank() && media.isEmpty()) return
         if (!App.isDefaultSmsApp(this)) {
             AlertDialog.Builder(this)
                 .setMessage(tr("Per inviare SMS, SMS Privato deve essere l'app SMS predefinita."))
@@ -381,20 +376,20 @@ class ConversationActivity : BaseActivity() {
         }
         if (subs.size > 1 && subId < 0 && Prefs(this).sendSubId < 0) { pickSim { send(at) }; return }
         input.setText("")
-        setPicked(null)
+        clearPicked()
         val a = address
         val sub = if (subId >= 0) subId else Prefs(this).sendSubId
         if (at != null) {
             val app = applicationContext
             Thread({
-                Scheduler.schedule(app, a, text, photo, at, sub)
+                Scheduler.schedule(app, a, text, media, at, sub)
                 runOnUiThread { MsgStore.changed(); toast(tr("Invio pianificato: {0}", whenLabel(at))) }
             }, "sms-schedule").start()
             if (!Scheduler.canExact(this)) offerExactAlarms()
             return
         }
-        if (photo != null || isGroup) {
-            val parts = listOfNotNull(photo, text.takeIf { it.isNotBlank() }?.let { MmsPart.text(it) })
+        if (media.isNotEmpty() || isGroup) {
+            val parts = media + listOfNotNull(text.takeIf { it.isNotBlank() }?.let { MmsPart.text(it) })
             Thread({ Mms.send(applicationContext, a, parts, sub); runOnUiThread { MsgStore.changed() } }, "mms-send").start()
             return
         }
@@ -410,7 +405,7 @@ class ConversationActivity : BaseActivity() {
 
     /** Tenendo premuto Invia o dal menu +: si sceglie subito data e ora. */
     private fun scheduleMenu(): Boolean {
-        if (input.text.isBlank() && picked == null) { toast(tr("Scrivi prima il messaggio")); return true }
+        if (input.text.isBlank() && picked.isEmpty()) { toast(tr("Scrivi prima il messaggio")); return true }
         hideKeyboard()
         pickDateTime(tr("Pianifica l'invio"), System.currentTimeMillis() + 3_600_000L, tr("Pianifica")) { send(it) }
         return true
@@ -466,7 +461,7 @@ class ConversationActivity : BaseActivity() {
         // cifrato: si contano gli SMS del testo che parte davvero (più lungo, solo caratteri base)
         val c = if (text.isEmpty()) null else if (e2eOn) NativeCore.smsCount("A".repeat(E2e.cipherLength(text))) else NativeCore.smsCount(text)
         counter.text = when {
-            picked != null || isGroup -> tr("MMS (sperimentale)")
+            picked.isNotEmpty() || isGroup -> tr("MMS (sperimentale)")
             e2eOn && c != null -> tr("Cifrato · {0} SMS", c[0])
             c == null -> ""
             c[0] > 1 -> tr("{0} SMS · {1}", c[0], c[1])
@@ -492,6 +487,7 @@ class ConversationActivity : BaseActivity() {
         if (mms) {
             entries += MenuEntry(R.drawable.ic_photo_camera, tr("Scatta una foto")) { takePhoto() }
             entries += MenuEntry(R.drawable.ic_image, tr("Galleria")) { pickAttachment() }
+            entries += MenuEntry(R.drawable.ic_audio, tr("Audio")) { pickAudio() }
         }
         entries += MenuEntry(R.drawable.ic_person, tr("Condividi un contatto")) { pickContact() }
         entries += MenuEntry(R.drawable.ic_schedule_send, tr("Pianifica l'invio")) { scheduleMenu() }
@@ -544,11 +540,24 @@ class ConversationActivity : BaseActivity() {
     }
 
     /** Scelta di una foto: selettore di sistema, nessun permesso di accesso alla galleria. */
+    /** Foto e video dalla galleria (anche più di uno). */
     private fun pickAttachment() {
-        val i = if (android.os.Build.VERSION.SDK_INT >= 33) Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
-        else Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+        val i = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
+                .putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, 10)
+        } else {
+            Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
         runCatching { @Suppress("DEPRECATION") startActivityForResult(i, REQ_PICK_IMAGE) }
             .onFailure { toast(tr("Nessuna app per scegliere le foto")) }
+    }
+
+    private fun pickAudio() {
+        val i = Intent(Intent.ACTION_GET_CONTENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE)
+        runCatching { @Suppress("DEPRECATION") startActivityForResult(i, REQ_PICK_AUDIO) }
+            .onFailure { toast(tr("Nessuna app per scegliere un audio")) }
     }
 
     @Deprecated("API di sistema")
@@ -571,32 +580,104 @@ class ConversationActivity : BaseActivity() {
             cameraFile = null
             if (f == null) return
             if (resultCode != RESULT_OK || !f.exists() || f.length() == 0L) { f.delete(); return }
-            loadPhoto(MmsFileProvider.uriFor(f)) { f.delete() }
+            loadMedia(listOf(MmsFileProvider.uriFor(f)), "image/jpeg") { f.delete() }
             return
         }
-        val uri = data?.data
-        if (requestCode != REQ_PICK_IMAGE || resultCode != RESULT_OK || uri == null) return
-        loadPhoto(uri) {}
+        if ((requestCode != REQ_PICK_IMAGE && requestCode != REQ_PICK_AUDIO) || resultCode != RESULT_OK || data == null) return
+        val uris = ArrayList<android.net.Uri>()
+        data.clipData?.let { c -> for (i in 0 until c.itemCount) c.getItemAt(i).uri?.let { uris += it } }
+        if (uris.isEmpty()) data.data?.let { uris += it }
+        loadMedia(uris) {}
     }
 
-    /** Prepara una foto per l'MMS (ridotta e compressa) fuori dal thread principale. */
-    private fun loadPhoto(uri: android.net.Uri, after: () -> Unit) {
+    /**
+     * Prepara foto, video e audio per l'MMS fuori dal thread principale. Le foto si riducono per
+     * stare nello spazio rimasto; video e audio si inviano così come sono, se ci stanno.
+     */
+    private fun loadMedia(uris: List<android.net.Uri>, forcedMime: String? = null, after: () -> Unit) {
         val sub = if (subId >= 0) subId else Prefs(this).sendSubId
         val app = applicationContext
+        val used = picked.sumOf { it.data.size }
         Thread({
-            val part = runCatching { MmsPart.photo(app, uri, Mms.maxBytes(app, sub)) }.getOrNull()
+            val max = Mms.maxBytes(app, sub)
+            // margine per il testo e le intestazioni dell'MMS
+            var left = max - used - 8 * 1024
+            val parts = ArrayList<MmsPart>()
+            val problems = LinkedHashSet<String>()
+            for (uri in uris.take(10)) {
+                if (left < 16 * 1024) { problems += tr("Spazio dell'MMS esaurito ({0} KB al massimo)", max / 1024); break }
+                val mime = forcedMime ?: runCatching { app.contentResolver.getType(uri) }.getOrNull().orEmpty()
+                val part = try {
+                    when {
+                        mime.startsWith("image/") || mime.isEmpty() -> MmsPart.photo(app, uri, left)
+                        Media.isVideo(mime) || Media.isAudio(mime) ->
+                            MmsPart(mime, Media.displayName(app, uri), Media.readLimited(app, uri, left))
+                        else -> null
+                    }
+                } catch (e: Media.TooBig) {
+                    problems += tr("File troppo grande per un MMS ({0} KB al massimo)", left / 1024); null
+                } catch (e: Exception) {
+                    null
+                }
+                if (part == null) { if (problems.isEmpty()) problems += tr("Impossibile aprire il file"); continue }
+                parts += part
+                left -= part.data.size
+            }
             after()
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (part == null) toast(tr("Impossibile aprire la foto")) else setPicked(part)
+                if (isDestroyed) { parts.forEach { it.data.fill(0) }; return@runOnUiThread }
+                problems.forEach { toast(it) }
+                if (parts.isNotEmpty()) { picked += parts; renderPicked() }
             }
-        }, "mms-photo").start()
+        }, "mms-media").start()
     }
 
-    private fun setPicked(p: MmsPart?) {
-        picked = p
-        previewRow.visibility = if (p == null) View.GONE else View.VISIBLE
-        previewImage.setImageBitmap(p?.let { BitmapFactory.decodeByteArray(it.data, 0, it.data.size, BitmapFactory.Options().apply { inSampleSize = 4 }) })
+    private fun clearPicked() {
+        picked.clear()
+        renderPicked()
+    }
+
+    /** Anteprime di ciò che partirà con l'MMS, ognuna con la sua ✕. */
+    private fun renderPicked() {
+        previewList.removeAllViews()
+        previewRow.visibility = if (picked.isEmpty()) View.GONE else View.VISIBLE
+        for (p in picked.toList()) {
+            val thumb = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = roundRect(pal.surfaceVariant, dpf(16f))
+                clipToOutline = true
+            }
+            val size = dp(96)
+            when {
+                p.mime.startsWith("image/") -> {
+                    thumb.contentDescription = tr("Foto")
+                    thumb.setImageBitmap(decodeSampled(p.data, size))
+                }
+                Media.isVideo(p.mime) -> {
+                    thumb.contentDescription = tr("Video")
+                    thumb.setImageBitmap(Media.videoFrame(p.data, size))
+                }
+                else -> {
+                    thumb.contentDescription = p.name.ifBlank { tr("Audio") }
+                    thumb.scaleType = ImageView.ScaleType.CENTER
+                    thumb.setImageResource(R.drawable.ic_audio)
+                    thumb.imageTintList = android.content.res.ColorStateList.valueOf(pal.textSecondary)
+                }
+            }
+            val badge = if (Media.isVideo(p.mime)) icon(R.drawable.ic_play, 0xFFFFFFFF.toInt(), 28) else null
+            val remove = icon(R.drawable.ic_close, pal.text, 18).apply {
+                contentDescription = tr("Rimuovi")
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                background = oval(pal.surfaceVariant)
+                setOnClickListener { picked.remove(p); p.data.fill(0); renderPicked() }
+            }
+            val tile = FrameLayout(this).apply {
+                addView(thumb, FrameLayout.LayoutParams(size, size))
+                badge?.let { addView(it, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER)) }
+                addView(remove, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(4), dp(4), 0) })
+            }
+            previewList.addView(tile, LinearLayout.LayoutParams(size, size).apply { rightMargin = dp(8) })
+        }
         updateCounter()
     }
 
@@ -627,24 +708,8 @@ class ConversationActivity : BaseActivity() {
                 val app = applicationContext
                 Thread { Mms.download(app, m.id, pending.file, pending.name, m.subId) }.start()
             }
-            m.attachments.any { it.isImage } -> showImage(m.attachments.first { it.isImage })
+            Media.viewable(m.attachments).isNotEmpty() -> openMedia(Media.viewable(m.attachments), 0)
         }
-    }
-
-    /** Foto a schermo intero, decifrata solo in memoria. */
-    private fun showImage(a: Attachment) {
-        val view = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(0xFF000000.toInt())
-        }
-        val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-        d.setContentView(view)
-        view.setOnClickListener { d.dismiss() }
-        d.showSafe(true)
-        val max = maxOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
-        MsgStore.run(this, {
-            listOfNotNull(MsgStore.attachment(a.file)?.let { b -> decodeSampled(b, max).also { b.fill(0) } })
-        }) { result -> view.setImageBitmap(result.firstOrNull()) }
     }
 
     // ---------- doppia SIM ----------
@@ -774,13 +839,30 @@ class ConversationActivity : BaseActivity() {
     private inner class Bubble : LinearLayout(this@ConversationActivity) {
         private val day = text("", 12f, pal.textSecondary, medium = true, gravity = Gravity.CENTER)
         private val body = text("", textSizeSp(), pal.text)
-        private val image = ImageView(this@ConversationActivity).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            adjustViewBounds = true
-            clipToOutline = true
-            background = roundRect(pal.surfaceVariant, dpf(20f))
+        /** Foto e video del messaggio: fino a 4 riquadri, l'ultimo con "+N" se ce ne sono altri. */
+        private val mediaBox = LinearLayout(this@ConversationActivity).apply { orientation = VERTICAL }
+        private val tiles = ArrayList<Tile>()
+
+        private inner class Tile {
+            val image = ImageView(this@ConversationActivity).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+                background = roundRect(pal.surfaceVariant, dpf(20f))
+            }
+            val play = icon(R.drawable.ic_play, 0xFFFFFFFF.toInt(), 40).apply {
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = oval(0x66000000)
+            }
+            val more = text("", 28f, 0xFFFFFFFF.toInt(), medium = true, gravity = Gravity.CENTER).apply {
+                background = roundRect(0x88000000.toInt(), dpf(20f))
+            }
+            val frame = FrameLayout(this@ConversationActivity).apply {
+                addView(image, FrameLayout.LayoutParams(MATCH, MATCH))
+                addView(play, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
+                addView(more, FrameLayout.LayoutParams(MATCH, MATCH))
+            }
+            var file: String? = null
         }
-        private var imageFile: String? = null
         private val meta = text("", 11f, pal.textSecondary)
 
         init {
@@ -788,7 +870,7 @@ class ConversationActivity : BaseActivity() {
             setPadding(dp(4), dp(2), dp(4), dp(2))
             day.setPadding(0, dp(12), 0, dp(8))
             addView(day, lp(MATCH, WRAP))
-            addView(image, lp(dp(240), dp(240)).apply { bottomMargin = dp(2) })
+            addView(mediaBox, lp(WRAP, WRAP))
             body.setPadding(dp(14), dp(9), dp(14), dp(9))
             body.setTextIsSelectable(false)
             body.autoLinkMask = Linkify.WEB_URLS or Linkify.PHONE_NUMBERS or Linkify.EMAIL_ADDRESSES
@@ -798,20 +880,36 @@ class ConversationActivity : BaseActivity() {
             addView(meta, lp(WRAP, WRAP))
         }
 
-        private fun bindImage(a: Attachment?) {
-            imageFile = a?.file
-            if (a == null) { image.visibility = View.GONE; image.setImageDrawable(null); return }
-            image.visibility = View.VISIBLE
-            val file = a.file
-            thumbs.get(file)?.let { image.setImageBitmap(it); return }
-            image.setImageDrawable(null)
-            val size = dp(240)
-            MsgStore.run(this@ConversationActivity, {
-                listOfNotNull(MsgStore.attachment(file)?.let { b -> decodeSampled(b, size).also { b.fill(0) } })
-            }) { result ->
-                val bmp = result.firstOrNull() ?: return@run
-                thumbs.put(file, bmp)
-                if (imageFile == file) image.setImageBitmap(bmp)
+        private fun bindMedia(list: List<Attachment>) {
+            val shown = list.take(4)
+            while (tiles.size < shown.size) tiles += Tile().also { mediaBox.addView(it.frame) }
+            mediaBox.visibility = if (shown.isEmpty()) View.GONE else View.VISIBLE
+            val w = dp(240)
+            val h = if (shown.size == 1) dp(240) else dp(150)
+            tiles.forEachIndexed { i, t ->
+                val a = shown.getOrNull(i)
+                t.frame.visibility = if (a == null) View.GONE else View.VISIBLE
+                t.file = a?.file
+                if (a == null) { t.image.setImageDrawable(null); return@forEachIndexed }
+                t.frame.layoutParams = LayoutParams(w, h).apply { bottomMargin = dp(2) }
+                t.play.visibility = if (Media.isVideo(a.mime)) View.VISIBLE else View.GONE
+                val extra = list.size - shown.size
+                t.more.visibility = if (i == shown.size - 1 && extra > 0) View.VISIBLE else View.GONE
+                t.more.text = "+$extra"
+                t.image.contentDescription = if (a.isImage) tr("Foto") else tr("Video")
+                val file = a.file
+                thumbs.get(file)?.let { t.image.setImageBitmap(it); return@forEachIndexed }
+                t.image.setImageDrawable(null)
+                val video = Media.isVideo(a.mime)
+                MsgStore.run(this@ConversationActivity, {
+                    listOfNotNull(MsgStore.attachment(file)?.let { b ->
+                        (if (video) Media.videoFrame(b, w) else decodeSampled(b, w)).also { b.fill(0) }
+                    })
+                }) { result ->
+                    val bmp = result.firstOrNull() ?: return@run
+                    thumbs.put(file, bmp)
+                    if (t.file == file) t.image.setImageBitmap(bmp)
+                }
             }
         }
 
@@ -819,21 +917,24 @@ class ConversationActivity : BaseActivity() {
             day.visibility = if (newDay) View.VISIBLE else View.GONE
             if (newDay) day.text = DateUtils.formatDateTime(context, m.date, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY)
             val pending = m.pendingMms
-            val img = m.attachments.firstOrNull { it.isImage }
-            val others = m.attachments.filter { !it.isImage && it.mime != Attachment.PENDING }
+            val visual = m.attachments.filter { Media.isVisual(it) }
+            val others = m.attachments.filter { !Media.isVisual(it) && it.mime != Attachment.PENDING }
             body.text = when {
                 showRaw && m.e2e -> m.raw.ifEmpty { tr("(testo cifrato non salvato per questo messaggio)") }
                 (m.e2eLocked || m.e2eReplay) && showRaw -> m.body
                 m.e2eReplay -> "⚠ " + tr("Messaggio ripetuto o troppo vecchio: scartato per sicurezza")
                 m.e2eSameRole -> "🔒 " + tr("Avete inserito entrambi la stessa chiave: tocca per risolvere")
                 m.e2eLocked -> "🔒 " + tr("Messaggio cifrato: tocca per decifrarlo con la chiave")
+                pending != null && m.status == Status.FAILED -> tr("Scaricamento dell'MMS non riuscito ({0} KB): tocca per riprovare", (pending.size + 1023) / 1024)
                 pending != null -> tr("MMS da scaricare ({0} KB): tocca per scaricare", (pending.size + 1023) / 1024)
-                others.isNotEmpty() -> (listOf(m.body).filter { it.isNotBlank() } + others.map { "📎 " + it.name.ifBlank { it.mime } }).joinToString("\n")
+                others.isNotEmpty() -> (listOf(m.body).filter { it.isNotBlank() } + others.map {
+                    (if (Media.isAudio(it.mime)) "🎵 " + tr("Audio") + " · " + tr("tocca per ascoltare") else "📎 " + it.name.ifBlank { it.mime })
+                }).joinToString("\n")
                 else -> m.body
             }
-            body.visibility = if (body.text.isEmpty() && img != null) View.GONE else View.VISIBLE
+            body.visibility = if (body.text.isEmpty() && visual.isNotEmpty()) View.GONE else View.VISIBLE
             body.typeface = if (showRaw && (m.e2e || m.e2eLocked || m.e2eReplay)) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
-            bindImage(img)
+            bindMedia(visual)
             val mine = m.outgoing
             val failed = m.folder == Folder.FAILED
             val fg = when {
@@ -872,7 +973,7 @@ class ConversationActivity : BaseActivity() {
             setPadding(dp(4), if (joinedAbove) dp(1) else dp(4), dp(4), if (joinedBelow) dp(1) else dp(2))
             val g = if (mine) Gravity.END else Gravity.START
             (body.layoutParams as LayoutParams).gravity = g
-            (image.layoutParams as LayoutParams).gravity = g
+            (mediaBox.layoutParams as LayoutParams).gravity = g
             (meta.layoutParams as LayoutParams).gravity = g
             body.requestLayout()
         }
@@ -885,6 +986,7 @@ class ConversationActivity : BaseActivity() {
         private const val REQ_DETAILS = 22
         private const val REQ_CAMERA = 23
         private const val REQ_CONTACT = 24
+        private const val REQ_PICK_AUDIO = 25
         private const val STATE_CAMERA = "camera_file"
         /** Miniature decifrate, solo in memoria. */
         private val thumbs = object : android.util.LruCache<String, Bitmap>(8 * 1024 * 1024) {

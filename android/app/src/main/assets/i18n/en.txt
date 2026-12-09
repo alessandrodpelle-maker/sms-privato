@@ -295,9 +295,7 @@
 303	Message
 305	Sending SMS to {0}
 307	Photo
-308	Remove photo
 310	No app available to pick photos
-311	Couldn't open the photo
 312	Downloading
 313	MMS to download ({0} KB): tap to download
 314	MMS to download
@@ -426,3 +424,23 @@
 446	Next month
 447	Hours
 448	Minutes
+449	Audio
+450	No app to pick an audio file
+451	No space left in the MMS ({0} KB at most)
+452	File too large for an MMS ({0} KB at most)
+453	Can't open the file
+454	Video
+455	MMS download failed ({0} KB): tap to retry
+456	tap to listen
+457	Previous
+458	Next
+459	Play
+460	Pause
+461	Can't play this file
+462	Attachment not readable
+463	Create group
+464	Next
+465	At most 20 recipients
+466	New group
+467	Choose at least two recipients
+468	Remove {0}

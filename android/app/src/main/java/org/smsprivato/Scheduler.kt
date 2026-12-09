@@ -17,12 +17,12 @@ object Scheduler {
 
     fun queued(): List<Msg> = MsgStore.decodeMessages(NativeCore.storeQueued())
 
-    /** Salva un messaggio pianificato (testo e, per gli MMS, foto). Fuori dal thread principale. */
-    fun schedule(ctx: Context, address: String, text: String, photo: MmsPart?, at: Long, subId: Int): Long {
+    /** Salva un messaggio pianificato (testo e, per gli MMS, allegati). Fuori dal thread principale. */
+    fun schedule(ctx: Context, address: String, text: String, media: List<MmsPart>, at: Long, subId: Int): Long {
         var id = -1L
         MsgStore.submit(ctx) {
-            id = if (photo != null || address.contains(',')) {
-                val parts = listOfNotNull(photo, text.takeIf { it.isNotBlank() }?.let { MmsPart.text(it) })
+            id = if (media.isNotEmpty() || address.contains(',')) {
+                val parts = media + listOfNotNull(text.takeIf { it.isNotBlank() }?.let { MmsPart.text(it) })
                 NativeCore.storeInsertMms(address, MmsPart.encode(parts), at, Folder.QUEUED, subId, Status.PENDING, Country.code(ctx))
             } else {
                 val flags = if (E2e.sendEncrypted(NativeCore.threadKey(address, Country.code(ctx)))) E2e.FLAG_OK else 0

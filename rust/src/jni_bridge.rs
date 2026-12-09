@@ -265,7 +265,11 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeSetStatus(
     folder: jint,
     status: jint,
 ) -> jboolean {
-    jbool(with_store(false, |s| Some(s.set_status(id as u64, Folder::from_u8(folder as u8), status).is_ok())))
+    jbool(with_store(false, |s| {
+        // cartella negativa = resta dov'è (es. MMS da scaricare finito nello spam)
+        let f = if folder < 0 { s.get(id as u64)?.folder } else { Folder::from_u8(folder as u8) };
+        Some(s.set_status(id as u64, f, status).is_ok())
+    }))
 }
 
 #[no_mangle]
@@ -512,7 +516,8 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_threadKey<'l>(
     home_cc: JString<'l>,
 ) -> jstring {
     let (a, cc) = (jstr(&mut env, &address), jstr(&mut env, &home_cc));
-    let k = guard(String::new(), || phone::thread_key(&a, &cc));
+    // con più indirizzi separati da virgola è la chiave del gruppo
+    let k = guard(String::new(), || key_for(&a, &cc));
     out_str(&mut env, &k)
 }
 

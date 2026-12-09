@@ -295,9 +295,7 @@
 303	Message
 305	Envoi de SMS à {0}
 307	Photo
-308	Retirer la photo
 310	Aucune application pour choisir des photos
-311	Impossible d'ouvrir la photo
 312	Téléchargement en cours
 313	MMS à télécharger ({0} Ko) : touchez pour télécharger
 314	MMS à télécharger
@@ -426,3 +424,23 @@
 446	Mois suivant
 447	Heures
 448	Minutes
+449	Audio
+450	Aucune app pour choisir un audio
+451	Plus de place dans le MMS ({0} Ko au maximum)
+452	Fichier trop volumineux pour un MMS ({0} Ko au maximum)
+453	Impossible d'ouvrir le fichier
+454	Vidéo
+455	Échec du téléchargement du MMS ({0} Ko) : touchez pour réessayer
+456	touchez pour écouter
+457	Précédent
+458	Suivant
+459	Lire
+460	Pause
+461	Impossible de lire ce fichier
+462	Pièce jointe illisible
+463	Créer un groupe
+464	Suivant
+465	20 destinataires au maximum
+466	Nouveau groupe
+467	Choisissez au moins deux destinataires
+468	Retirer {0}

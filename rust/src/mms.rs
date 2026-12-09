@@ -753,11 +753,22 @@ fn default_name(mime: &str, i: usize) -> String {
         "image/webp" => "webp",
         "video/mp4" => "mp4",
         "video/3gpp" => "3gp",
+        "video/webm" => "webm",
         "audio/amr" => "amr",
+        "audio/mp4" | "audio/aac" | "audio/x-m4a" => "m4a",
+        "audio/mpeg" => "mp3",
+        "audio/ogg" => "ogg",
+        "audio/3gpp" => "3gp",
         "text/x-vcard" => "vcf",
         _ => "bin",
     };
-    let kind = if mime.starts_with("text/") { "text" } else if mime.starts_with("image/") { "image" } else { "part" };
+    let kind = match mime.split('/').next().unwrap_or("") {
+        "text" => "text",
+        "image" => "image",
+        "video" => "video",
+        "audio" => "audio",
+        _ => "part",
+    };
     format!("{kind}_{i}.{ext}")
 }
 
@@ -867,6 +878,29 @@ mod tests {
         assert_eq!(m.text(), "Ciao è così");
         let smil = m.parts[0].text();
         assert!(smil.contains("src=\"image_0.jpg\"") && smil.contains("src=\"text_1.txt\""));
+    }
+
+    #[test]
+    fn piu_foto_video_e_audio() {
+        let parts = vec![
+            Part { content_type: "image/jpeg".into(), data: vec![1; 300], ..Default::default() },
+            Part { content_type: "image/jpeg".into(), data: vec![2; 300], ..Default::default() },
+            Part { content_type: "video/mp4".into(), data: vec![3; 5000], ..Default::default() },
+            Part { content_type: "audio/mp4".into(), name: "voce.m4a".into(), data: vec![4; 2000], ..Default::default() },
+            Part { content_type: "text/plain".into(), charset: CHARSET_UTF8, data: b"ok".to_vec(), ..Default::default() },
+        ];
+        let pdu = encode_send_req("t", &["+391".into(), "+392".into()], "", false, &parts);
+        let m = parse_retrieve(&pdu).unwrap();
+        assert_eq!(m.parts.len(), 6);
+        let types: Vec<&str> = m.parts[1..].iter().map(|p| p.content_type.as_str()).collect();
+        assert_eq!(types, ["image/jpeg", "image/jpeg", "video/mp4", "audio/mp4", "text/plain"]);
+        assert_eq!(m.parts[3].name, "video_2.mp4");
+        assert_eq!(m.parts[4].name, "voce.m4a");
+        for (a, b) in m.parts[1..].iter().zip(&parts) {
+            assert_eq!(a.data, b.data);
+        }
+        let smil = m.parts[0].text();
+        assert!(smil.contains("<video src=\"video_2.mp4\"") && smil.contains("<audio src=\"voce.m4a\""));
     }
 
     #[test]
