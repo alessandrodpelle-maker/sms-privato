@@ -1,5 +1,5 @@
 #![no_main]
-//! SMS cifrati arbitrari e codici chiave arbitrari.
+//! SMS cifrati arbitrari, codici chiave arbitrari, portachiavi arbitrari, decifratura manuale e cambio ruolo.
 use libfuzzer_sys::fuzz_target;
 use sms_core::e2e;
 
@@ -10,10 +10,19 @@ fuzz_target!(|data: &[u8]| {
     let _ = e2e::decrypt_with_key(&[7u8; 32], &s);
     let _ = e2e::parse_code(&s);
     let _ = e2e::looks_encrypted(&s);
-    let _ = e2e::KeyRing::decode(data);
-    // un testo qualsiasi cifrato e decifrato torna uguale
-    let b = e2e::Entry::new("+392", [7u8; 32], 0, 0);
+    if let Some(mut ring) = e2e::KeyRing::decode(data) {
+        let _ = ring.encode();
+        let threads: Vec<String> = ring.entries.iter().map(|e| e.thread.clone()).collect();
+        for t in threads {
+            let _ = ring.swap_role(&t);
+            let _ = ring.decrypt_manual(&t, [7u8; 32], &s, true, 0);
+        }
+    }
+    let mut ring = e2e::KeyRing::default();
+    let _ = ring.decrypt_manual("+391", [7u8; 32], &s, data.first() == Some(&1), 0);
+    // un testo qualsiasi cifrato e decifrato torna uguale (salvo i NUL finali, tolti dal riempimento)
+    let mut b = e2e::Entry::new("+392", [7u8; 32], 0, 0);
     let ct = b.encrypt(&s, 1).unwrap();
     let mut c = e2e::Entry::new("+391", [7u8; 32], 1, 0);
-    assert_eq!(c.decrypt(&ct).unwrap().0.as_str(), &*s);
+    assert_eq!(c.decrypt(&ct).unwrap().0.as_str(), s.trim_end_matches('\0'));
 });
