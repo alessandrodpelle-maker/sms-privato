@@ -174,7 +174,6 @@
 179	Nutzungsland
 180	Aufbewahrung
 181	Je weniger Nachrichten du aufbewahrst, desto weniger persönliche Daten bleiben auf dem Telefon.
-182	Für immer
 183	3 Monate
 184	Nachrichten löschen, die älter sind als
 185	Nachrichten, die älter als {0} sind, werden jetzt und dann täglich gelöscht. Fortfahren?
@@ -453,3 +452,12 @@
 477	Nachricht senden?
 478	Vor dem Senden nachfragen
 479	Zeigt vor jedem Senden Empfänger und Text, um versehentlich gesendete Nachrichten zu vermeiden
+480	Nie
+481	{0} Jahre
+482	{0} Monate
+483	{0} Wochen
+484	Tage
+485	Wochen
+486	Monate
+487	Wähle eine Dauer zwischen 1 Tag und 10 Jahren
+488	Benutzerdefiniert

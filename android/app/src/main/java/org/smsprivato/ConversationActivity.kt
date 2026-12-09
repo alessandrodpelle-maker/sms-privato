@@ -131,14 +131,19 @@ class ConversationActivity : BaseActivity() {
                 }
             }
         }
-        counter = text("", 12f, pal.textSecondary, gravity = Gravity.END).apply { setPadding(dp(16), 0, dp(8), dp(4)) }
+        // contatore ("Cifrato · 1 SMS") sulla stessa riga del testo: con una riga la barra resta alta una riga
+        counter = text("", 12f, pal.textSecondary, gravity = Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            setPadding(dp(6), 0, dp(6), 0)
+            maxLines = 1
+            visibility = View.GONE
+        }
         simChip = text("", 12f, pal.primary, medium = true, gravity = Gravity.CENTER).apply {
             setPadding(dp(10), dp(4), dp(10), dp(4))
             background = ripple(pal.ripple, roundRect(if (pal.dark) 0x26FFFFFF else 0x14000000, dpf(12f)))
             visibility = View.GONE
             setOnClickListener { pickSim() }
         }
-        infoRow = hbox(simChip, View(this), counter).apply {
+        infoRow = hbox(simChip, View(this)).apply {
             // spazio vuoto tra SIM e contatore: altezza 0, altrimenti una View vuota "wrap_content"
             // prende tutta l'altezza disponibile e la barra di scrittura riempie lo schermo
             (getChildAt(1).layoutParams as LinearLayout.LayoutParams).apply { width = 0; height = 0; weight = 1f }
@@ -155,7 +160,12 @@ class ConversationActivity : BaseActivity() {
         }
         // senza MMS niente foto, ma il [+] resta per contatto, pianificazione e cifratura
         if (!prefs.mmsEnabled) galleryBtn.visibility = View.GONE
-        val field = vbox(input, infoRow)
+        val line = hbox(input, counter).apply {
+            gravity = Gravity.BOTTOM
+            input.layoutParams = lp(0, WRAP, 1f)
+            counter.layoutParams = LinearLayout.LayoutParams(WRAP, dp(48))
+        }
+        val field = vbox(line, infoRow)
         val pill = hbox(attachBtn, field, galleryBtn).apply {
             gravity = Gravity.BOTTOM
             background = roundRect(pal.surfaceVariant, dpf(28f))
@@ -545,7 +555,8 @@ class ConversationActivity : BaseActivity() {
     }
 
     private fun updateInfoRow() {
-        infoRow.visibility = if (simChip.visibility == View.VISIBLE || counter.text.isNotEmpty()) View.VISIBLE else View.GONE
+        counter.visibility = if (counter.text.isNotEmpty()) View.VISIBLE else View.GONE
+        infoRow.visibility = if (simChip.visibility == View.VISIBLE) View.VISIBLE else View.GONE
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

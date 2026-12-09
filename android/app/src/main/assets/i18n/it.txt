@@ -174,7 +174,6 @@
 179	Paese di utilizzo
 180	Conservazione
 181	Meno messaggi conservi, meno dati personali restano sul telefono.
-182	Per sempre
 183	3 mesi
 184	Elimina i messaggi più vecchi di
 185	I messaggi più vecchi di {0} verranno eliminati subito e poi ogni giorno. Continuare?
@@ -453,3 +452,12 @@
 477	Inviare il messaggio?
 478	Chiedi conferma prima di inviare
 479	Prima di ogni invio mostra destinatario e testo, per evitare messaggi partiti per errore
+480	Non eliminare mai
+481	{0} anni
+482	{0} mesi
+483	{0} settimane
+484	giorni
+485	settimane
+486	mesi
+487	Scegli una durata tra 1 giorno e 10 anni
+488	Personalizzato

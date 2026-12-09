@@ -174,7 +174,6 @@
 179	País de utilização
 180	Conservação
 181	Quanto menos mensagens guardar, menos dados pessoais ficam no telefone.
-182	Para sempre
 183	3 meses
 184	Excluir mensagens com mais de
 185	As mensagens com mais de {0} serão excluídas agora e depois todos os dias. Continuar?
@@ -453,3 +452,12 @@
 477	Enviar a mensagem?
 478	Pedir confirmação antes de enviar
 479	Antes de cada envio mostra o destinatário e o texto, para evitar mensagens enviadas por engano
+480	Nunca
+481	{0} anos
+482	{0} meses
+483	{0} semanas
+484	dias
+485	semanas
+486	meses
+487	Escolha uma duração entre 1 dia e 10 anos
+488	Personalizado

@@ -174,7 +174,6 @@
 179	Country of use
 180	Retention
 181	The fewer messages you keep, the less personal data stays on the phone.
-182	Forever
 183	3 months
 184	Delete messages older than
 185	Messages older than {0} will be deleted now and then every day. Continue?
@@ -453,3 +452,12 @@
 477	Send the message?
 478	Ask before sending
 479	Before each send, shows recipient and text, to avoid messages sent by mistake
+480	Never
+481	{0} years
+482	{0} months
+483	{0} weeks
+484	days
+485	weeks
+486	months
+487	Choose a duration between 1 day and 10 years
+488	Custom

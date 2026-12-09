@@ -7,8 +7,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.telephony.SubscriptionManager
 import android.text.InputType
+import android.view.Gravity
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Toast
 
 // Pagine delle impostazioni. Stessi elementi e stesso aspetto del dialer.
@@ -67,12 +69,64 @@ internal fun SettingsActivity.display() {
     choice(tr("Formato nome"), listOf(false to tr("Prima il nome"), true to tr("Prima il cognome")), prefs.nameLastFirst, iconRes = R.drawable.ic_badge) { prefs.nameLastFirst = it }
 }
 
-private fun retentionLabel(days: Int) = when (days) {
-    1 -> tr("1 giorno")
-    7 -> tr("1 settimana")
-    30 -> tr("1 mese")
-    365 -> tr("1 anno")
+private fun retentionLabel(days: Int) = when {
+    days <= 0 -> tr("Non eliminare mai")
+    days == 1 -> tr("1 giorno")
+    days == 7 -> tr("1 settimana")
+    days == 30 -> tr("1 mese")
+    days == 90 -> tr("3 mesi")
+    days == 365 -> tr("1 anno")
+    days % 365 == 0 -> tr("{0} anni", days / 365)
+    days % 30 == 0 -> tr("{0} mesi", days / 30)
+    days % 7 == 0 -> tr("{0} settimane", days / 7)
     else -> tr("{0} giorni", days)
+}
+
+/** Durata scelta dall'utente: un numero e l'unità (giorni, settimane, mesi). */
+private fun SettingsActivity.askCustomRetention(done: (Int) -> Unit) {
+    val units = listOf(1 to tr("giorni"), 7 to tr("settimane"), 30 to tr("mesi"))
+    var unit = 30
+    val number = EditText(this).apply {
+        inputType = InputType.TYPE_CLASS_NUMBER
+        setText("6")
+        setSelection(text.length)
+        textSize = 20f
+        setTextColor(pal.text)
+        gravity = Gravity.CENTER
+        background = roundRect(pal.surfaceVariant, dpf(12f))
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        filters = arrayOf(android.text.InputFilter.LengthFilter(4))
+    }
+    val chips = hbox()
+    fun renderChips() {
+        chips.removeAllViews()
+        for ((u, label) in units) {
+            val on = u == unit
+            chips.addView(text(label, 14f, if (on) pal.onPrimary else pal.text, medium = on, gravity = Gravity.CENTER).apply {
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                background = ripple(pal.ripple, roundRect(if (on) pal.primary else pal.surfaceVariant, dpf(18f)))
+                setOnClickListener { unit = u; renderChips() }
+            }, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(8) })
+        }
+    }
+    renderChips()
+    var dialog: AlertDialog? = null
+    val actions = dialogActions(tr("Conferma"), R.drawable.ic_check, { dialog?.dismiss() }) {
+        val n = number.text.toString().toIntOrNull() ?: 0
+        val days = n * unit
+        if (n <= 0 || days > 3650) { toast(tr("Scegli una durata tra 1 giorno e 10 anni")); return@dialogActions }
+        dialog?.dismiss()
+        done(days)
+    }
+    val content = vbox(
+        text(tr("Elimina i messaggi più vecchi di"), 20f, pal.text),
+        hbox(number, chips).apply {
+            number.layoutParams = LinearLayout.LayoutParams(dp(80), WRAP).apply { rightMargin = dp(12) }
+            setPadding(0, dp(16), 0, 0)
+        },
+        actions,
+    ).apply { setPadding(dp(24), dp(24), dp(24), dp(16)) }
+    dialog = AlertDialog.Builder(this).setView(content).showSafe()
 }
 
 internal fun SettingsActivity.messages() {
@@ -95,13 +149,24 @@ internal fun SettingsActivity.messages() {
 
     header(tr("Conservazione"))
     note(tr("Meno messaggi conservi, meno dati personali restano sul telefono."))
-    val opts = listOf(0 to tr("Per sempre"), 30 to tr("1 mese"), 90 to tr("3 mesi"), 365 to tr("1 anno"))
-    choice(tr("Elimina i messaggi più vecchi di"), opts, prefs.retentionDays, iconRes = R.drawable.ic_auto_delete) { d ->
-        if (d == 0 || d >= prefs.retentionDays && prefs.retentionDays != 0) { prefs.retentionDays = d; MsgStore.applyRetention(this); return@choice }
+    // "Non eliminare mai" in fondo e predefinito; "Personalizzato" chiede numero e unità
+    val custom = -1
+    val opts = listOf(30 to tr("1 mese"), 90 to tr("3 mesi"), custom to tr("Personalizzato"), 365 to tr("1 anno"), 0 to tr("Non eliminare mai"))
+    fun setRetention(d: Int) {
+        if (d == 0 || d >= prefs.retentionDays && prefs.retentionDays != 0) { prefs.retentionDays = d; MsgStore.applyRetention(this); build(); return }
         AlertDialog.Builder(this)
             .setMessage(tr("I messaggi più vecchi di {0} verranno eliminati subito e poi ogni giorno. Continuare?", retentionLabel(d)))
             .setPositiveButton(tr("Elimina")) { _, _ -> prefs.retentionDays = d; MsgStore.applyRetention(this); build() }
             .setNegativeButton(tr("Annulla"), null).showSafe()
+    }
+    row(tr("Elimina i messaggi più vecchi di"), retentionLabel(prefs.retentionDays), R.drawable.ic_auto_delete) {
+        val cur = opts.indexOfFirst { it.first == prefs.retentionDays }.let { if (it < 0) 2 else it }
+        AlertDialog.Builder(this).setTitle(tr("Elimina i messaggi più vecchi di"))
+            .setSingleChoiceItems(opts.map { it.second }.toTypedArray(), cur) { d, i ->
+                d.dismiss()
+                val v = opts[i].first
+                if (v == custom) askCustomRetention { setRetention(it) } else setRetention(v)
+            }.setNegativeButton(tr("Annulla"), null).showSafe()
     }
     row(tr("Importa gli SMS del telefono"), tr("Porta nell'archivio cifrato i messaggi della app precedente"), R.drawable.ic_file_download) {
         ImportSms.offer(this, force = true)

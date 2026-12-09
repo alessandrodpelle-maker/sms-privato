@@ -174,7 +174,6 @@
 179	Pays d'utilisation
 180	Conservation
 181	Moins vous gardez de messages, moins il reste de données personnelles sur le téléphone.
-182	Pour toujours
 183	3 mois
 184	Supprimer les messages de plus de
 185	Les messages de plus de {0} seront supprimés maintenant puis chaque jour. Continuer ?
@@ -453,3 +452,12 @@
 477	Envoyer le message ?
 478	Demander confirmation avant l'envoi
 479	Avant chaque envoi, affiche le destinataire et le texte, pour éviter les messages envoyés par erreur
+480	Jamais
+481	{0} ans
+482	{0} mois
+483	{0} semaines
+484	jours
+485	semaines
+486	mois
+487	Choisissez une durée entre 1 jour et 10 ans
+488	Personnalisé

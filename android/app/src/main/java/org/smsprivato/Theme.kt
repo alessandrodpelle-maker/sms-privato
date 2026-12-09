@@ -227,14 +227,42 @@ private fun styleDialog(a: BaseActivity, d: android.app.AlertDialog) {
     d.window?.setBackgroundDrawable(
         android.graphics.drawable.InsetDrawable(roundRect(pal.dialog, a.dpf(28f)), a.dp(16), a.dp(24), a.dp(16), a.dp(24))
     )
-    for (which in intArrayOf(android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEGATIVE, android.app.AlertDialog.BUTTON_NEUTRAL)) {
-        d.getButton(which)?.apply {
-            setTextColor(pal.primary)
-            isAllCaps = false
-            textSize = 15f
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            background = ripple(pal.ripple, null, roundRect(Color.WHITE, a.dpf(20f)))
+    // regola dell'app: annulla tutto a sinistra con la ✕, conferma tutto a destra con la sua icona
+    val neg = d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.takeIf { it.visibility == View.VISIBLE && it.text.isNotEmpty() }
+    val pos = d.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.takeIf { it.visibility == View.VISIBLE && it.text.isNotEmpty() }
+    val neu = d.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.takeIf { it.visibility == View.VISIBLE && it.text.isNotEmpty() }
+    fun android.widget.Button.look(fg: Int, bg: Int?, icon: Int?) {
+        setTextColor(fg)
+        isAllCaps = false
+        textSize = 15f
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        background = if (bg != null) ripple(pal.ripple, roundRect(bg, a.dpf(22f))) else ripple(pal.ripple, null, roundRect(Color.WHITE, a.dpf(22f)))
+        setPadding(a.dp(14), 0, a.dp(if (bg != null) 22 else 16), 0)
+        minHeight = a.dp(44)
+        minimumHeight = a.dp(44)
+        if (icon != null) {
+            setCompoundDrawablesRelative(a.getDrawable(icon)?.mutate()?.apply {
+                setBounds(0, 0, a.dp(20), a.dp(20))
+            }, null, null, null)
+            compoundDrawablePadding = a.dp(8)
+            compoundDrawableTintList = ColorStateList.valueOf(fg)
         }
+    }
+    neg?.look(pal.primary, null, R.drawable.ic_close)
+    neu?.look(pal.primary, null, null)
+    pos?.let { p ->
+        val label = p.text.toString()
+        val destructive = label.startsWith(tr("Elimina")) || label.startsWith(tr("Rimuovi"))
+        val icon = when {
+            destructive -> R.drawable.ic_delete
+            label == tr("Invia") -> R.drawable.ic_send
+            else -> R.drawable.ic_check
+        }
+        if (destructive) p.look(Color.WHITE, pal.red, icon) else p.look(pal.onPrimary, pal.primary, icon)
+    }
+    if (neg != null) (neg.parent as? android.view.ViewGroup)?.let { bar ->
+        bar.removeView(neg)
+        bar.addView(neg, 0)
     }
     d.findViewById<android.widget.TextView>(android.R.id.message)
         ?.setTextColor(if (pal.dark) 0xFFD0D3DA.toInt() else 0xFF44474E.toInt())
