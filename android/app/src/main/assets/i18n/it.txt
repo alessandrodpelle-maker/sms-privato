@@ -419,3 +419,7 @@
 431	Annulla il cambio di ruolo
 432	Ruolo ripristinato
 433	Serve solo se tu e {0} avete inserito entrambi la stessa chiave (nessuno dei due l'ha generata nell'app). Fallo solo se {0} ti conferma di averla inserita anche sul suo telefono, e su uno solo dei due telefoni: un tuo vecchio messaggio rimandato indietro da altri può sembrare lo stesso caso. Finché non arriva un messaggio decifrato puoi annullare dal menu della chiave.
+434	Ruolo ripristinato. Messaggi decifrati: {0}
+435	In questa chat ci sono {0} messaggi cifrati scartati. Vuoi riprovare a decifrarli? Fallo solo se erano messaggi recenti di {1}.
+436	Messaggi decifrati: {0}
+437	No

@@ -58,6 +58,25 @@ object E2e {
         return n
     }
 
+    /** SMS cifrati arrivati in questa chat e scartati come "ripetuti o troppo vecchi". Dentro il thread dell'archivio. */
+    private fun discarded(thread: String) =
+        MsgStore.messages(thread).filter { it.e2eReplay && !it.outgoing && looksEncrypted(it.body) }
+
+    /**
+     * Riprova a decifrare i messaggi scartati (dopo "Annulla il cambio di ruolo" o "Azzera il
+     * controllo dell'ora"). Quelli davvero ripetuti restano rifiutati dal controllo dei nonce già
+     * visti. Restituisce quanti ne ha decifrati. Dentro il thread dell'archivio.
+     */
+    fun retryDiscarded(thread: String): Int {
+        var n = 0
+        discarded(thread).forEach { m ->
+            val (plain, _) = parse(NativeCore.e2eDecrypt(thread, m.body))
+            // storeSetBody conserva il testo cifrato originale come "raw"
+            if (plain != null && NativeCore.storeSetBody(m.id, plain, FLAG_OK)) n++
+        }
+        return n
+    }
+
     /** Lunghezza del testo cifrato che partirà davvero (per il contatore degli SMS). */
     fun cipherLength(text: String): Int {
         // ora + testo riempiti fino a multipli di 16 byte (vedi rust/src/e2e.rs)
@@ -200,8 +219,16 @@ object E2e {
                 if (canSwap) MenuEntry(R.drawable.ic_refresh, tr("Cambia ruolo della chiave")) { askSwapRole(a, thread, name, changed) } else null,
                 // finché non arriva un messaggio decifrato il cambio si può annullare
                 if (canUndo) MenuEntry(R.drawable.ic_refresh, tr("Annulla il cambio di ruolo")) {
-                    MsgStore.run(a, { NativeCore.e2eUndoSwapRole(thread) }) { ok ->
-                        a.toast(if (ok) tr("Ruolo ripristinato") else tr("Operazione non riuscita"))
+                    // annullato il cambio, si riprovano da soli i messaggi scartati nel frattempo
+                    MsgStore.run(a, { if (NativeCore.e2eUndoSwapRole(thread)) retryDiscarded(thread) + unlockThread(thread) else -1 }) { n ->
+                        a.toast(
+                            when {
+                                n < 0 -> tr("Operazione non riuscita")
+                                n > 0 -> tr("Ruolo ripristinato. Messaggi decifrati: {0}", n)
+                                else -> tr("Ruolo ripristinato")
+                            },
+                        )
+                        MsgStore.changed()
                         changed()
                     }
                 } else null,
@@ -253,8 +280,23 @@ object E2e {
             .setTitle(tr("Azzera il controllo dell'ora"))
             .setMessage(tr("Usalo se i messaggi di {0} vengono scartati come «troppo vecchi» dopo che il suo telefono ha avuto la data sbagliata. I messaggi già ricevuti restano comunque rifiutati se ripetuti.", name))
             .setPositiveButton(tr("Azzera")) { _, _ ->
-                MsgStore.run(a, { NativeCore.e2eResetTime(thread) }) { ok ->
-                    a.toast(if (ok) tr("Controllo dell'ora azzerato") else tr("Operazione non riuscita"))
+                MsgStore.run(a, { if (NativeCore.e2eResetTime(thread)) discarded(thread).size else -1 }) { n ->
+                    when {
+                        n < 0 -> a.toast(tr("Operazione non riuscita"))
+                        n == 0 -> a.toast(tr("Controllo dell'ora azzerato"))
+                        // qui si chiede: un vecchio SMS davvero ripetuto, uscito dalla memoria dei nonce, passerebbe
+                        else -> AlertDialog.Builder(a)
+                            .setTitle(tr("Controllo dell'ora azzerato"))
+                            .setMessage(tr("In questa chat ci sono {0} messaggi cifrati scartati. Vuoi riprovare a decifrarli? Fallo solo se erano messaggi recenti di {1}.", n, name))
+                            .setPositiveButton(tr("Riprova")) { _, _ ->
+                                MsgStore.run(a, { retryDiscarded(thread) }) { k ->
+                                    a.toast(tr("Messaggi decifrati: {0}", k))
+                                    MsgStore.changed()
+                                }
+                            }
+                            .setNegativeButton(tr("No"), null)
+                            .showSafe(true)
+                    }
                     done()
                 }
             }
