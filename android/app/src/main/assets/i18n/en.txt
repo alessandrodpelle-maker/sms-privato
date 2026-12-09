@@ -419,3 +419,7 @@
 431	Undo the role change
 432	Role restored
 433	Only needed if you and {0} both entered the same key (neither of you generated it in the app). Do it only if {0} confirms having entered it on their phone too, and on only one of the two phones: an old message of yours sent back by someone else can look like the same case. Until a decrypted message arrives you can undo it from the key menu.
+434	Role restored. Messages decrypted: {0}
+435	This chat has {0} discarded encrypted messages. Try to decrypt them again? Do it only if they were recent messages from {1}.
+436	Messages decrypted: {0}
+437	No

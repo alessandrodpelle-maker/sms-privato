@@ -419,3 +419,7 @@
 431	Deshacer el cambio de rol
 432	Rol restablecido
 433	Solo hace falta si tú y {0} habéis introducido la misma clave (ninguno la generó en la app). Hazlo solo si {0} te confirma que también la introdujo en su teléfono, y en uno solo de los dos teléfonos: un mensaje tuyo antiguo reenviado por otra persona puede parecer el mismo caso. Hasta que llegue un mensaje descifrado puedes deshacerlo desde el menú de la clave.
+434	Rol restablecido. Mensajes descifrados: {0}
+435	En este chat hay {0} mensajes cifrados descartados. ¿Quieres intentar descifrarlos de nuevo? Hazlo solo si eran mensajes recientes de {1}.
+436	Mensajes descifrados: {0}
+437	No

@@ -419,3 +419,7 @@
 431	Annuler le changement de rôle
 432	Rôle rétabli
 433	Utile seulement si {0} et vous avez tous deux saisi la même clé (aucun ne l'a générée dans l'app). Faites-le uniquement si {0} vous confirme l'avoir saisie aussi sur son téléphone, et sur un seul des deux téléphones : un de vos anciens messages renvoyé par quelqu'un d'autre peut ressembler au même cas. Tant qu'aucun message déchiffré n'est arrivé, vous pouvez annuler depuis le menu de la clé.
+434	Rôle rétabli. Messages déchiffrés : {0}
+435	Cette conversation contient {0} messages chiffrés écartés. Réessayer de les déchiffrer ? Faites-le seulement s'il s'agissait de messages récents de {1}.
+436	Messages déchiffrés : {0}
+437	Non

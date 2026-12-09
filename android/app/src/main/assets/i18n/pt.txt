@@ -419,3 +419,7 @@
 431	Desfazer a mudança de papel
 432	Papel restaurado
 433	Só é necessário se você e {0} inseriram a mesma chave (nenhum a gerou no app). Faça isso só se {0} confirmar que também a inseriu no telefone dele, e em apenas um dos dois telefones: uma mensagem sua antiga reenviada por outra pessoa pode parecer o mesmo caso. Até chegar uma mensagem decifrada, você pode desfazer no menu da chave.
+434	Papel restaurado. Mensagens decifradas: {0}
+435	Este chat tem {0} mensagens cifradas descartadas. Tentar decifrá-las de novo? Faça isso só se eram mensagens recentes de {1}.
+436	Mensagens decifradas: {0}
+437	Não

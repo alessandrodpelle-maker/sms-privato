@@ -419,3 +419,7 @@
 431	Rollenwechsel rückgängig machen
 432	Rolle wiederhergestellt
 433	Nur nötig, wenn du und {0} beide denselben Schlüssel eingegeben habt (keiner hat ihn in der App erzeugt). Tu es nur, wenn {0} bestätigt, ihn ebenfalls auf dem eigenen Telefon eingegeben zu haben, und nur auf einem der beiden Telefone: Eine alte Nachricht von dir, die jemand zurückschickt, kann gleich aussehen. Bis eine entschlüsselte Nachricht ankommt, kannst du es im Schlüsselmenü rückgängig machen.
+434	Rolle wiederhergestellt. Entschlüsselte Nachrichten: {0}
+435	In diesem Chat gibt es {0} verworfene verschlüsselte Nachrichten. Erneut entschlüsseln? Nur wenn es neue Nachrichten von {1} waren.
+436	Entschlüsselte Nachrichten: {0}
+437	Nein
