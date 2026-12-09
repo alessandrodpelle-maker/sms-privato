@@ -443,11 +443,8 @@ class ConversationActivity : BaseActivity() {
         return true
     }
 
-    /** Orario proposto: i prossimi 5 minuti tondi, con almeno 2 minuti di anticipo (22:51 → 22:55). */
-    private fun defaultScheduleTime(now: Long): Long {
-        val step = 5 * 60_000L
-        return ((now + 2 * 60_000L) / step + 1) * step
-    }
+    /** Orario proposto: il minuto successivo (22:51:40 → 22:52); l'utente lo regola. */
+    private fun defaultScheduleTime(now: Long): Long = (now / 60_000L + 1) * 60_000L
 
     private fun hideKeyboard() {
         (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
