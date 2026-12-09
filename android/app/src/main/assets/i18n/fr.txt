@@ -328,13 +328,6 @@
 339	Envoi de MMS (expérimental) à {0}
 340	Programmé : {0}
 341	Écrivez d'abord le message
-342	Dans 1 heure
-343	Plus tard aujourd'hui
-344	Ce soir
-345	Demain matin
-346	Demain après-midi
-347	Lundi matin
-348	Choisir la date et l'heure…
 349	Programmer l'envoi
 350	Choisissez une heure future
 351	Pour envoyer à l'heure exacte, autorisez SMS Privato « Alarmes et rappels ». Sinon, Android peut retarder l'envoi de quelques minutes.
@@ -428,3 +421,8 @@
 441	Aucune app d'appareil photo
 442	Aucune app pour choisir les contacts
 443	Contact illisible
+444	Programmer
+445	Mois précédent
+446	Mois suivant
+447	Heures
+448	Minutes

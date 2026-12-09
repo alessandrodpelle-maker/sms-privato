@@ -328,13 +328,6 @@
 339	Sending MMS (experimental) to {0}
 340	Scheduled: {0}
 341	Write the message first
-342	In 1 hour
-343	Later today
-344	Tonight
-345	Tomorrow morning
-346	Tomorrow afternoon
-347	Monday morning
-348	Pick date and time…
 349	Schedule send
 350	Pick a future time
 351	To send at the exact time, allow SMS Privato "Alarms & reminders". Without it, Android may delay sending by a few minutes.
@@ -428,3 +421,8 @@
 441	No camera app
 442	No app to pick contacts
 443	Contact not readable
+444	Schedule
+445	Previous month
+446	Next month
+447	Hours
+448	Minutes

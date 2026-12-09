@@ -408,49 +408,17 @@ class ConversationActivity : BaseActivity() {
         DateUtils.FORMAT_SHOW_TIME or (if (DateUtils.isToday(t)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL),
     )
 
-    /** Orario di oggi/domani/lunedì alle h:00. */
-    private fun at(daysAhead: Int, hour: Int): Long = java.util.Calendar.getInstance().apply {
-        add(java.util.Calendar.DAY_OF_YEAR, daysAhead)
-        set(java.util.Calendar.HOUR_OF_DAY, hour); set(java.util.Calendar.MINUTE, 0)
-        set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
-    /** Tenendo premuto Invia: intervalli pronti e data/ora a scelta. */
+    /** Tenendo premuto Invia o dal menu +: si sceglie subito data e ora. */
     private fun scheduleMenu(): Boolean {
         if (input.text.isBlank() && picked == null) { toast(tr("Scrivi prima il messaggio")); return true }
-        val now = System.currentTimeMillis()
-        val cal = java.util.Calendar.getInstance()
-        val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
-        val dow = cal.get(java.util.Calendar.DAY_OF_WEEK)
-        val toMonday = ((java.util.Calendar.MONDAY - dow + 7) % 7).let { if (it == 0) 7 else it }
-        val options = mutableListOf<Pair<String, Long>>()
-        options += tr("Tra 1 ora") to now + 3_600_000L
-        if (hour < 17) options += tr("Più tardi oggi") to at(0, 18)
-        if (hour < 20) options += tr("Stasera") to at(0, 21)
-        options += tr("Domani mattina") to at(1, 8)
-        options += tr("Domani pomeriggio") to at(1, 13)
-        if (toMonday > 1) options += tr("Lunedì mattina") to at(toMonday, 8)
-        val labels = options.map { (l, t) -> "$l · ${whenLabel(t)}" } + tr("Scegli data e ora…")
-        AlertDialog.Builder(this)
-            .setTitle(tr("Pianifica l'invio"))
-            .setItems(labels.toTypedArray()) { _, i ->
-                if (i < options.size) send(options[i].second) else pickDateTime(now + 3_600_000L) { send(it) }
-            }
-            .setNegativeButton(tr("Annulla"), null)
-            .showSafe()
+        hideKeyboard()
+        pickDateTime(tr("Pianifica l'invio"), System.currentTimeMillis() + 3_600_000L, tr("Pianifica")) { send(it) }
         return true
     }
 
-    private fun pickDateTime(initial: Long, done: (Long) -> Unit) {
-        val c = java.util.Calendar.getInstance().apply { timeInMillis = initial }
-        android.app.DatePickerDialog(this, { _, y, mo, d ->
-            android.app.TimePickerDialog(this, { _, h, mi ->
-                val t = java.util.Calendar.getInstance().apply { set(y, mo, d, h, mi, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
-                if (t <= System.currentTimeMillis()) toast(tr("Scegli un orario futuro")) else done(t)
-            }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(this)).showSafe()
-        }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)).apply {
-            datePicker.minDate = System.currentTimeMillis() - 1000
-        }.showSafe()
+    private fun hideKeyboard() {
+        (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .hideSoftInputFromWindow(input.windowToken, 0)
     }
 
     /** Senza "Sveglie e promemoria" Android può ritardare l'invio di qualche minuto: lo si propone una volta. */
@@ -473,7 +441,7 @@ class ConversationActivity : BaseActivity() {
         iconMenu(tr("Pianificato: {0}", whenLabel(m.date)), listOf(
             MenuEntry(R.drawable.ic_send, tr("Invia ora")) { Thread { Scheduler.sendNow(app, m); Scheduler.rearm(app) }.start() },
             MenuEntry(R.drawable.ic_edit, tr("Cambia orario")) {
-                pickDateTime(m.date) { t -> Thread { Scheduler.reschedule(app, m.id, t); runOnUiThread { MsgStore.changed() } }.start() }
+                pickDateTime(tr("Cambia orario"), m.date, tr("Salva")) { t -> Thread { Scheduler.reschedule(app, m.id, t); runOnUiThread { MsgStore.changed() } }.start() }
             },
             MenuEntry(R.drawable.ic_delete, tr("Annulla l'invio")) {
                 MsgStore.write(this, { NativeCore.storeDelete(m.id) }) { Thread { Scheduler.rearm(app) }.start() }

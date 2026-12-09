@@ -38,6 +38,8 @@ class Palette(val dark: Boolean, accent: Int = if (dark) 0xFF5B9BFF.toInt() else
     /** Fumetti inviati e pulsante "Avvia chat": l'accento schiarito (o scurito) sulla superficie. */
     val primaryContainer = blend(accent, screen, if (dark) 0.32f else 0.16f)
     val onPrimaryContainer = text
+    /** Finestre di dialogo e menu: superficie appena tinta dall'accento, come in Material 3. */
+    val dialog = if (dark) blend(accent, 0xFF222326.toInt(), 0.06f) else blend(accent, 0xFFF7F7FA.toInt(), 0.06f)
 
     private fun blend(fg: Int, bg: Int, a: Float): Int {
         fun ch(shift: Int) = (((fg shr shift) and 0xFF) * a + ((bg shr shift) and 0xFF) * (1 - a)).toInt().coerceIn(0, 255)
@@ -215,7 +217,27 @@ fun <D : android.app.Dialog> D.showSafe(always: Boolean = false): D {
     if (a != null) a.protect(this, always)
     else if (always) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
     show()
+    if (a != null && this is android.app.AlertDialog) styleDialog(a, this)
     return this
+}
+
+/** Aspetto Material 3: angoli molto arrotondati, superficie del tema, pulsanti nel colore d'accento. */
+private fun styleDialog(a: BaseActivity, d: android.app.AlertDialog) {
+    val pal = a.pal
+    d.window?.setBackgroundDrawable(
+        android.graphics.drawable.InsetDrawable(roundRect(pal.dialog, a.dpf(28f)), a.dp(16), a.dp(24), a.dp(16), a.dp(24))
+    )
+    for (which in intArrayOf(android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEGATIVE, android.app.AlertDialog.BUTTON_NEUTRAL)) {
+        d.getButton(which)?.apply {
+            setTextColor(pal.primary)
+            isAllCaps = false
+            textSize = 15f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            background = ripple(pal.ripple, null, roundRect(Color.WHITE, a.dpf(20f)))
+        }
+    }
+    d.findViewById<android.widget.TextView>(android.R.id.message)
+        ?.setTextColor(if (pal.dark) 0xFFD0D3DA.toInt() else 0xFF44474E.toInt())
 }
 
 fun android.app.AlertDialog.Builder.showSafe(always: Boolean = false): android.app.AlertDialog = create().showSafe(always)

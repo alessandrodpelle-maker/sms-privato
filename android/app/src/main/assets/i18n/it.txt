@@ -328,13 +328,6 @@
 339	Invio di MMS (sperimentale) a {0}
 340	Invio pianificato: {0}
 341	Scrivi prima il messaggio
-342	Tra 1 ora
-343	Più tardi oggi
-344	Stasera
-345	Domani mattina
-346	Domani pomeriggio
-347	Lunedì mattina
-348	Scegli data e ora…
 349	Pianifica l'invio
 350	Scegli un orario futuro
 351	Per inviare all'orario esatto, consenti a SMS Privato "Sveglie e promemoria". Senza, Android può ritardare l'invio di qualche minuto.
@@ -428,3 +421,8 @@
 441	Nessuna app fotocamera
 442	Nessuna app per scegliere i contatti
 443	Contatto non leggibile
+444	Pianifica
+445	Mese precedente
+446	Mese successivo
+447	Ore
+448	Minuti

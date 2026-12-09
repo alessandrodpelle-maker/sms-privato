@@ -328,13 +328,6 @@
 339	MMS (experimentell) an {0} senden
 340	Geplant: {0}
 341	Schreibe zuerst die Nachricht
-342	In 1 Stunde
-343	Später heute
-344	Heute Abend
-345	Morgen früh
-346	Morgen Nachmittag
-347	Montag früh
-348	Datum und Uhrzeit wählen…
 349	Senden planen
 350	Wähle eine Uhrzeit in der Zukunft
 351	Um pünktlich zu senden, erlaube SMS Privato „Wecker und Erinnerungen“. Ohne kann Android das Senden um einige Minuten verzögern.
@@ -428,3 +421,8 @@
 441	Keine Kamera-App
 442	Keine App zur Kontaktauswahl
 443	Kontakt nicht lesbar
+444	Planen
+445	Vorheriger Monat
+446	Nächster Monat
+447	Stunden
+448	Minuten
