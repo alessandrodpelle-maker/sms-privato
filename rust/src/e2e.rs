@@ -71,6 +71,8 @@ pub struct Entry {
     sent: VecDeque<[u8; 8]>,
     /// È già arrivato almeno un messaggio decifrato dall'altra persona.
     received: bool,
+    /// Ruolo cambiato a mano: si può annullare finché non arriva un messaggio decifrato.
+    swapped: bool,
 }
 
 impl Entry {
@@ -85,6 +87,7 @@ impl Entry {
             last_ts: 0,
             sent: VecDeque::new(),
             received: false,
+            swapped: false,
         }
     }
 
@@ -128,6 +131,12 @@ impl Entry {
     /// nulla: altrimenti un messaggio con il nostro ruolo è un nostro messaggio rimandato indietro.
     pub fn can_swap_role(&self) -> bool {
         self.role == 1 && !self.received
+    }
+
+    /// Il cambio di ruolo si può annullare finché non arriva un messaggio decifrato (che conferma
+    /// che il ruolo nuovo è quello giusto).
+    pub fn can_undo_swap(&self) -> bool {
+        self.swapped && !self.received
     }
 
     /// Decifra un SMS ricevuto; restituisce testo e ora di scrittura (secondi, 32 bit).
@@ -350,6 +359,7 @@ impl KeyRing {
             return false;
         }
         e.role = 0;
+        e.swapped = true;
         let sent = std::mem::take(&mut e.sent);
         e.seen.extend(sent);
         while e.seen.len() > SEEN_MAX * 2 {
@@ -369,13 +379,33 @@ impl KeyRing {
         self.get(thread).is_some_and(Entry::can_swap_role)
     }
 
+    /// Torna al ruolo di chi ha inserito la chiave. I nonce inviati nel frattempo restano "visti".
+    pub fn undo_swap(&mut self, thread: &str) -> bool {
+        let Some(e) = self.get_mut(thread) else { return false };
+        if !e.can_undo_swap() {
+            return false;
+        }
+        e.role = 1;
+        e.swapped = false;
+        let sent = std::mem::take(&mut e.sent);
+        e.seen.extend(sent);
+        while e.seen.len() > SEEN_MAX * 2 {
+            e.seen.pop_front();
+        }
+        true
+    }
+
+    pub fn can_undo_swap(&self, thread: &str) -> bool {
+        self.get(thread).is_some_and(Entry::can_undo_swap)
+    }
+
     pub fn remove(&mut self, thread: &str) {
         self.entries.retain(|x| x.thread != thread);
     }
 
     pub fn encode(&self) -> Zeroizing<Vec<u8>> {
         let mut w = W(Vec::new());
-        w.u8(4).u32(self.entries.len() as u32);
+        w.u8(5).u32(self.entries.len() as u32);
         for e in &self.entries {
             w.str(&e.thread);
             w.0.extend_from_slice(e.key.as_ref());
@@ -387,7 +417,7 @@ impl KeyRing {
             for s in &e.sent {
                 w.0.extend_from_slice(s);
             }
-            w.u8(e.received as u8);
+            w.u8(e.received as u8).u8(e.swapped as u8);
         }
         Zeroizing::new(w.0)
     }
@@ -395,7 +425,7 @@ impl KeyRing {
     pub fn decode(b: &[u8]) -> Option<KeyRing> {
         let mut r = R(b);
         let version = r.u8()?;
-        if !(1..=4).contains(&version) {
+        if !(1..=5).contains(&version) {
             return None;
         }
         let n = r.u32()? as usize;
@@ -426,7 +456,8 @@ impl KeyRing {
             }
             // chiavi delle versioni precedenti: "ricevuto" se c'è almeno un messaggio visto
             let received = if version >= 4 { r.u8()? != 0 } else { !seen.is_empty() || last_ts > 0 };
-            entries.push(Entry { thread, key, role, created_s, send_encrypted, seen, last_ts, sent, received });
+            let swapped = version >= 5 && r.u8()? != 0;
+            entries.push(Entry { thread, key, role, created_s, send_encrypted, seen, last_ts, sent, received, swapped });
         }
         Some(KeyRing { entries })
     }
@@ -678,6 +709,31 @@ mod tests {
         // "ricevuto" sopravvive al salvataggio, anche dalle versioni senza il campo
         let back = KeyRing::decode(&ring_b.encode()).unwrap();
         assert!(!back.can_swap_role("+392"));
+    }
+
+    #[test]
+    fn cambio_di_ruolo_annullabile() {
+        // Bob ha inserito la chiave, ha inviato ma non ricevuto; un suo vecchio SMS gli torna indietro
+        let k = new_key().unwrap();
+        let mut alice = Entry::new("b", k, 0, 0);
+        let mut ring = KeyRing::default();
+        ring.set(Entry::new("a", k, 1, 0));
+        let mine = ring.get_mut("a").unwrap().encrypt("mio", 1).unwrap();
+        ring.get_mut("a").unwrap().sent.clear(); // chiavi salvate da una versione vecchia
+        assert_eq!(ring.get_mut("a").unwrap().decrypt(&mine).unwrap_err(), E2eError::SameRole);
+        assert!(ring.swap_role("a"));
+        assert!(ring.can_undo_swap("a"));
+        // i messaggi veri di Alice ora non passano: Bob annulla
+        let vero = alice.encrypt("ciao Bob", 2).unwrap();
+        assert!(ring.get_mut("a").unwrap().decrypt(&vero).is_err());
+        let back = KeyRing::decode(&ring.encode()).unwrap();
+        assert!(back.can_undo_swap("a"));
+        assert!(ring.undo_swap("a"));
+        assert_eq!(ring.get_mut("a").unwrap().decrypt(&alice.encrypt("di nuovo", 3).unwrap()).unwrap().0.as_str(), "di nuovo");
+        // ricevuto un messaggio vero: niente più cambi né annullamenti
+        assert!(!ring.can_undo_swap("a"));
+        assert!(!ring.swap_role("a"));
+        assert!(!ring.undo_swap("a"));
     }
 
     #[test]

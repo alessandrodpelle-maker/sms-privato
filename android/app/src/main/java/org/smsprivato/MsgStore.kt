@@ -141,7 +141,8 @@ object MsgStore {
         val notify = LinkedHashSet<String>()
         // stesso lock dei metodi della coda: un SMS messo in coda proprio ora non va perso
         synchronized(EmergencyQueue) {
-            val items = EmergencyQueue.take(ctx)
+            val taken = EmergencyQueue.take(ctx)
+            val items = taken.items
             // nulla di leggibile (es. Keystore non disponibile ora): la coda resta per il prossimo tentativo
             if (items.isEmpty()) return@synchronized
             var saved = 0
@@ -152,7 +153,7 @@ object MsgStore {
                 if (r.second) notify += r.first
             }
             // in coda resta solo ciò che non è entrato nell'archivio (riscritta in modo atomico)
-            EmergencyQueue.replace(ctx, items.drop(saved))
+            EmergencyQueue.replace(ctx, items.drop(saved), taken.unreadable)
         }
         main.post { changed() }
         // le notifiche leggono l'archivio: fuori da questo thread

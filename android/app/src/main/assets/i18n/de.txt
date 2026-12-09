@@ -404,7 +404,6 @@
 414	Die PIN muss mindestens {0} Ziffern haben
 415	Ihr habt beide denselben Schlüssel eingegeben: tippen zum Beheben
 416	Rolle des Schlüssels ändern
-417	Nur nötig, wenn du und {0} beide denselben Schlüssel eingegeben habt (keiner hat ihn in der App erzeugt): Dann lassen sich die Nachrichten nicht entschlüsseln. Ändere die Rolle nur auf einem der beiden Telefone.
 418	Rolle ändern
 420	Rolle geändert. Entschlüsselte Nachrichten: {0}
 421	Rolle geändert
@@ -417,3 +416,6 @@
 428	Zurücksetzen
 429	Zeitprüfung zurückgesetzt
 430	Vorgang fehlgeschlagen
+431	Rollenwechsel rückgängig machen
+432	Rolle wiederhergestellt
+433	Nur nötig, wenn du und {0} beide denselben Schlüssel eingegeben habt (keiner hat ihn in der App erzeugt). Tu es nur, wenn {0} bestätigt, ihn ebenfalls auf dem eigenen Telefon eingegeben zu haben, und nur auf einem der beiden Telefone: Eine alte Nachricht von dir, die jemand zurückschickt, kann gleich aussehen. Bis eine entschlüsselte Nachricht ankommt, kannst du es im Schlüsselmenü rückgängig machen.

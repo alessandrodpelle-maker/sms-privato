@@ -404,7 +404,6 @@
 414	O PIN deve ter pelo menos {0} dígitos
 415	Ambos inseriram a mesma chave: toque para resolver
 416	Mudar o papel da chave
-417	Só é necessário se você e {0} inseriram a mesma chave (nenhum a gerou no app): nesse caso as mensagens não são decifradas. Mude o papel em apenas um dos dois telefones.
 418	Mudar papel
 420	Papel alterado. Mensagens decifradas: {0}
 421	Papel alterado
@@ -417,3 +416,6 @@
 428	Redefinir
 429	Verificação da hora redefinida
 430	Operação não concluída
+431	Desfazer a mudança de papel
+432	Papel restaurado
+433	Só é necessário se você e {0} inseriram a mesma chave (nenhum a gerou no app). Faça isso só se {0} confirmar que também a inseriu no telefone dele, e em apenas um dos dois telefones: uma mensagem sua antiga reenviada por outra pessoa pode parecer o mesmo caso. Até chegar uma mensagem decifrada, você pode desfazer no menu da chave.
