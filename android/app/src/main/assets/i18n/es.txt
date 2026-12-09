@@ -406,6 +406,14 @@
 416	Cambiar el rol de la clave
 417	Solo hace falta si tú y {0} habéis introducido la misma clave (ninguno la generó en la app): en ese caso los mensajes no se descifran. Cambia el rol en uno solo de los dos teléfonos.
 418	Cambiar rol
-419	No hay clave para este chat
 420	Rol cambiado. Mensajes descifrados: {0}
 421	Rol cambiado
+422	PIN demasiado corto
+423	El PIN de la app tiene menos de {0} cifras y es más fácil de adivinar. Elige uno nuevo.
+424	Más tarde
+425	Restablecer el control de la hora
+426	El rol no se puede cambiar: generaste tú esta clave o ya has recibido mensajes cifrados
+427	Úsalo si los mensajes de {0} se descartan como «demasiado antiguos» después de que su teléfono tuviera la fecha equivocada. Los mensajes ya recibidos siguen rechazándose si se repiten.
+428	Restablecer
+429	Control de la hora restablecido
+430	Operación no realizada

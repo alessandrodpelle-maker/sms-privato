@@ -406,6 +406,14 @@
 416	Mudar o papel da chave
 417	Só é necessário se você e {0} inseriram a mesma chave (nenhum a gerou no app): nesse caso as mensagens não são decifradas. Mude o papel em apenas um dos dois telefones.
 418	Mudar papel
-419	Nenhuma chave para este chat
 420	Papel alterado. Mensagens decifradas: {0}
 421	Papel alterado
+422	PIN curto demais
+423	O PIN do app tem menos de {0} dígitos e é mais fácil de adivinhar. Escolha um novo.
+424	Mais tarde
+425	Redefinir a verificação da hora
+426	O papel não pode ser mudado: você gerou esta chave ou já recebeu mensagens cifradas
+427	Use se as mensagens de {0} forem descartadas como «antigas demais» depois que o telefone dele teve a data errada. Mensagens já recebidas continuam rejeitadas se repetidas.
+428	Redefinir
+429	Verificação da hora redefinida
+430	Operação não concluída

@@ -406,6 +406,14 @@
 416	Rolle des Schlüssels ändern
 417	Nur nötig, wenn du und {0} beide denselben Schlüssel eingegeben habt (keiner hat ihn in der App erzeugt): Dann lassen sich die Nachrichten nicht entschlüsseln. Ändere die Rolle nur auf einem der beiden Telefone.
 418	Rolle ändern
-419	Kein Schlüssel für diesen Chat
 420	Rolle geändert. Entschlüsselte Nachrichten: {0}
 421	Rolle geändert
+422	PIN zu kurz
+423	Die App-PIN hat weniger als {0} Ziffern und ist leichter zu erraten. Wähle eine neue.
+424	Später
+425	Zeitprüfung zurücksetzen
+426	Die Rolle kann nicht geändert werden: Du hast diesen Schlüssel erzeugt oder bereits verschlüsselte Nachrichten erhalten
+427	Verwende dies, wenn Nachrichten von {0} als „zu alt“ verworfen werden, nachdem das Telefon ein falsches Datum hatte. Bereits erhaltene Nachrichten werden bei Wiederholung weiterhin abgelehnt.
+428	Zurücksetzen
+429	Zeitprüfung zurückgesetzt
+430	Vorgang fehlgeschlagen

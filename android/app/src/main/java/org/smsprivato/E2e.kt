@@ -174,7 +174,7 @@ object E2e {
 
     /** Gestione della chiave di una conversazione (dai dettagli della chat). */
     fun manage(a: BaseActivity, thread: String, name: String, changed: () -> Unit) {
-        MsgStore.run(a, { NativeCore.e2eStatus(thread) }) { status ->
+        MsgStore.run(a, { NativeCore.e2eStatus(thread) to NativeCore.e2eCanSwapRole(thread) }) { (status, canSwap) ->
             if (status == 0) {
                 a.iconMenu(tr("Crittografia end-to-end"), listOf(
                     MenuEntry(R.drawable.ic_key, tr("Genera una chiave nuova")) { showGenerator(a, thread, name, changed) },
@@ -193,7 +193,11 @@ object E2e {
                     // riprendere l'invio cifrato non indebolisce nulla
                     if (status == 1) Security.requireUnlock(a, tr("Sospendi l'invio cifrato")) { act() } else act()
                 },
-                MenuEntry(R.drawable.ic_refresh, tr("Cambia ruolo della chiave")) { askSwapRole(a, thread, name, changed) },
+            ) + listOfNotNull(
+                // solo per chi ha inserito la chiave e non ha ancora ricevuto messaggi decifrati
+                if (canSwap) MenuEntry(R.drawable.ic_refresh, tr("Cambia ruolo della chiave")) { askSwapRole(a, thread, name, changed) } else null,
+                MenuEntry(R.drawable.ic_lock_clock, tr("Azzera il controllo dell'ora")) { askResetTime(a, thread, name, changed) },
+            ) + listOf(
                 MenuEntry(R.drawable.ic_delete, tr("Rimuovi la chiave")) {
                     Security.requireUnlock(a, tr("Rimuovi la chiave")) {
                         AlertDialog.Builder(a)
@@ -219,12 +223,30 @@ object E2e {
             .setPositiveButton(tr("Cambia ruolo")) { _, _ ->
                 MsgStore.run(a, { if (NativeCore.e2eSwapRole(thread)) unlockThread(thread) else -1 }) { n ->
                     when {
-                        n < 0 -> a.toast(tr("Nessuna chiave per questa chat"))
+                        n < 0 -> a.toast(tr("Il ruolo non si può cambiare: questa chiave l'hai generata tu o hai già ricevuto messaggi cifrati"))
                         n > 0 -> a.toast(tr("Ruolo cambiato. Messaggi decifrati: {0}", n))
                         else -> a.toast(tr("Ruolo cambiato"))
                     }
                     MsgStore.changed()
                     done?.invoke()
+                }
+            }
+            .setNegativeButton(tr("Annulla"), null)
+            .showSafe(true)
+    }
+
+    /**
+     * Se il telefono dell'altra persona aveva la data molto avanti, i suoi messaggi successivi
+     * potrebbero risultare "troppo vecchi": questo azzera il riferimento (i messaggi già visti restano rifiutati).
+     */
+    private fun askResetTime(a: BaseActivity, thread: String, name: String, done: () -> Unit) {
+        AlertDialog.Builder(a)
+            .setTitle(tr("Azzera il controllo dell'ora"))
+            .setMessage(tr("Usalo se i messaggi di {0} vengono scartati come «troppo vecchi» dopo che il suo telefono ha avuto la data sbagliata. I messaggi già ricevuti restano comunque rifiutati se ripetuti.", name))
+            .setPositiveButton(tr("Azzera")) { _, _ ->
+                MsgStore.run(a, { NativeCore.e2eResetTime(thread) }) { ok ->
+                    a.toast(if (ok) tr("Controllo dell'ora azzerato") else tr("Operazione non riuscita"))
+                    done()
                 }
             }
             .setNegativeButton(tr("Annulla"), null)

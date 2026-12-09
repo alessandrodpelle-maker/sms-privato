@@ -413,72 +413,95 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeImport<'l>(
     off: jint,
     len: jint,
 ) -> jint {
-    // solo la parte dei messaggi (il backup decifrato contiene anche impostazioni e bloccati)
-    let total = env.get_array_length(&data).unwrap_or(0);
-    if off < 0 || len < 0 || off.checked_add(len).is_none_or(|e| e > total) {
+    // una sola copia in Rust; si usa solo la parte dei messaggi (il backup decifrato contiene
+    // anche impostazioni e bloccati, pochi byte)
+    let all = Zeroizing::new(env.convert_byte_array(&data).unwrap_or_default());
+    if off < 0 || len < 0 || (off as usize).checked_add(len as usize).is_none_or(|e| e > all.len()) {
         return -1;
     }
-    let mut buf = Zeroizing::new(vec![0i8; len as usize]);
-    if env.get_byte_array_region(&data, off, &mut buf).is_err() {
-        return -1;
-    }
-    let data = Zeroizing::new(buf.iter().map(|&b| b as u8).collect::<Vec<u8>>());
-    drop(buf);
+    let data = &all[off as usize..off as usize + len as usize];
     with_store(-1, |s| {
-        let mut r = R(&data);
-        let mut n = r.u32()?;
-        let v2 = n == u32::MAX;
-        let mut with_flags = false;
-        if v2 {
-            match r.u8()? {
-                2 => {}
-                3 => with_flags = true,
-                _ => return None,
-            }
-            n = r.u32()?;
-        }
-        let mut incoming = Vec::with_capacity(n.min(1 << 20) as usize);
-        for _ in 0..n {
-            if !v2 {
-                incoming.push((r.msg()?, Vec::new()));
-                continue;
-            }
-            let mut m = r.msg_atts()?;
-            if with_flags {
-                m.flags = r.u8()?;
-            }
-            let mut datas = Vec::with_capacity(m.attachments.len());
-            for _ in 0..m.attachments.len() {
-                let len = r.u32()? as usize;
-                datas.push(Zeroizing::new(r.bytes(len)?.to_vec()));
-            }
-            incoming.push((m, datas));
-        }
-        let mut seen: std::collections::HashSet<(String, i64, u8, String)> = s
-            .all()
-            .map(|m| (m.thread.clone(), m.date_ms, m.folder as u8, m.body.clone()))
-            .collect();
+        // prima passata: solo controllo della struttura (niente copie), così un file rovinato
+        // non lascia un'importazione a metà
+        let mut count = 0usize;
+        read_export(data, |_, _| {
+            count += 1;
+            Some(())
+        })?;
+        // doppioni: impronta di conversazione, data, cartella e testo (non una copia dei testi)
+        let mut seen: std::collections::HashSet<[u8; 16]> = s.all().map(dedup_key).collect();
         // a blocchi: una sola scrittura su disco per blocco invece che per messaggio
         let mut added = 0;
-        let mut batch = Vec::with_capacity(IMPORT_BATCH);
-        for (mut m, datas) in incoming {
-            if seen.insert((m.thread.clone(), m.date_ms, m.folder as u8, m.body.clone())) {
-                for (a, d) in m.attachments.iter_mut().zip(datas.iter()) {
-                    if a.mime != MIME_MMS_PENDING {
-                        a.file = s.save_attachment(d).ok()?;
-                    }
-                }
-                batch.push(m);
-                if batch.len() == IMPORT_BATCH {
-                    added += batch.len() as jint;
-                    s.insert_many(std::mem::take(&mut batch)).ok()?;
+        let mut batch = Vec::with_capacity(IMPORT_BATCH.min(count));
+        read_export(data, |mut m, datas| {
+            if !seen.insert(dedup_key(&m)) {
+                return Some(());
+            }
+            for (a, d) in m.attachments.iter_mut().zip(datas.iter()) {
+                if a.mime != MIME_MMS_PENDING {
+                    a.file = s.save_attachment(d).ok()?;
                 }
             }
-        }
+            batch.push(m);
+            if batch.len() == IMPORT_BATCH {
+                added += batch.len() as jint;
+                s.insert_many(std::mem::take(&mut batch)).ok()?;
+            }
+            Some(())
+        })?;
         added += batch.len() as jint;
         s.insert_many(batch).ok()?;
         Some(added)
     })
+}
+
+/// Impronta per riconoscere i doppioni in importazione.
+fn dedup_key(m: &Message) -> [u8; 16] {
+    use blake2::{Blake2s256, Digest};
+    let mut h = Blake2s256::new();
+    h.update(m.thread.as_bytes());
+    h.update([0]);
+    h.update(m.date_ms.to_le_bytes());
+    h.update([m.folder as u8, 0]);
+    h.update(m.body.as_bytes());
+    let d = h.finalize();
+    let mut k = [0u8; 16];
+    k.copy_from_slice(&d[..16]);
+    k
+}
+
+/// Legge un'esportazione di `storeExport` (formati 1, 2 e 3) messaggio per messaggio; il
+/// contenuto degli allegati resta nel buffer (nessuna copia).
+fn read_export<'a>(data: &'a [u8], mut f: impl FnMut(Message, Vec<&'a [u8]>) -> Option<()>) -> Option<()> {
+    let mut r = R(data);
+    let mut n = r.u32()?;
+    let v2 = n == u32::MAX;
+    let mut with_flags = false;
+    if v2 {
+        match r.u8()? {
+            2 => {}
+            3 => with_flags = true,
+            _ => return None,
+        }
+        n = r.u32()?;
+    }
+    for _ in 0..n {
+        if !v2 {
+            f(r.msg()?, Vec::new())?;
+            continue;
+        }
+        let mut m = r.msg_atts()?;
+        if with_flags {
+            m.flags = r.u8()?;
+        }
+        let mut datas = Vec::with_capacity(m.attachments.len());
+        for _ in 0..m.attachments.len() {
+            let len = r.u32()? as usize;
+            datas.push(r.bytes(len)?);
+        }
+        f(m, datas)?;
+    }
+    Some(())
 }
 
 #[no_mangle]
@@ -810,7 +833,18 @@ fn now_s() -> u64 {
 }
 
 /// Esegue `f` sul portachiavi (caricato dall'archivio la prima volta); con `save` lo riscrive cifrato.
-fn with_keys<T>(default: T, save: bool, f: impl FnOnce(&mut e2e::KeyRing) -> Option<T>) -> T {
+/// Salvataggio delle chiavi dopo un'operazione.
+#[derive(PartialEq, Eq, Clone, Copy)]
+enum Save {
+    No,
+    /// Se il salvataggio fallisce l'operazione è fallita (assegnare o togliere una chiave).
+    Must,
+    /// Si salva se si può, ma il risultato vale comunque (es. testo già decifrato: perderlo per
+    /// la memoria piena lo farebbe poi scartare come "ripetuto").
+    Try,
+}
+
+fn with_keys<T>(default: T, save: Save, f: impl FnOnce(&mut e2e::KeyRing) -> Option<T>) -> T {
     guard(None, || {
         let g = STORE.lock().unwrap_or_else(|e| e.into_inner());
         let store = g.as_ref()?;
@@ -824,8 +858,14 @@ fn with_keys<T>(default: T, save: bool, f: impl FnOnce(&mut e2e::KeyRing) -> Opt
         }
         let ring = k.as_mut()?;
         let out = f(ring)?;
-        if save {
-            store.save_blob(KEYRING_BLOB, &ring.encode()).ok()?;
+        match save {
+            Save::No => {}
+            Save::Must => store.save_blob(KEYRING_BLOB, &ring.encode()).ok()?,
+            Save::Try => {
+                if store.save_blob(KEYRING_BLOB, &ring.encode()).is_err() {
+                    log("chiavi E2E non salvate");
+                }
+            }
         }
         Some(out)
     })
@@ -836,7 +876,7 @@ fn with_keys<T>(default: T, save: bool, f: impl FnOnce(&mut e2e::KeyRing) -> Opt
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_e2eStatus<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jint {
     let t = jstr(&mut env, &thread);
-    with_keys(0, false, |k| Some(k.get(&t).map(|e| if e.send_encrypted { 1 } else { 2 }).unwrap_or(0)))
+    with_keys(0, Save::No, |k| Some(k.get(&t).map(|e| if e.send_encrypted { 1 } else { 2 }).unwrap_or(0)))
 }
 
 /// Genera una chiave nuova (casuale, 256 bit) e ne restituisce il codice. Non la salva.
@@ -860,7 +900,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eAssign<'l>(
 ) -> jboolean {
     let t = jstr(&mut env, &thread);
     let code = Zeroizing::new(jstr(&mut env, &code));
-    jbool(with_keys(false, true, |k| {
+    jbool(with_keys(false, Save::Must, |k| {
         let key = e2e::parse_code(&code)?;
         k.set(e2e::Entry::new(&t, key, if created == JNI_TRUE { 0 } else { 1 }, now_s()));
         Some(true)
@@ -870,7 +910,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eAssign<'l>(
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_e2eRemove<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jboolean {
     let t = jstr(&mut env, &thread);
-    jbool(with_keys(false, true, |k| {
+    jbool(with_keys(false, Save::Must, |k| {
         k.remove(&t);
         Some(true)
     }))
@@ -884,7 +924,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eSetSendEncrypted<'l>(
     on: jboolean,
 ) -> jboolean {
     let t = jstr(&mut env, &thread);
-    jbool(with_keys(false, true, |k| {
+    jbool(with_keys(false, Save::Must, |k| {
         k.get_mut(&t)?.send_encrypted = on == JNI_TRUE;
         Some(true)
     }))
@@ -894,7 +934,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eSetSendEncrypted<'l>(
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_e2eCode<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jstring {
     let t = jstr(&mut env, &thread);
-    match with_keys(None, false, |k| Some(k.get(&t).map(|e| e.code()))) {
+    match with_keys(None, Save::No, |k| Some(k.get(&t).map(|e| e.code()))) {
         Some(c) => out_str(&mut env, &c),
         None => std::ptr::null_mut(),
     }
@@ -904,7 +944,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eCode<'l>(mut env: JNIEn
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_e2eFingerprint<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jstring {
     let t = jstr(&mut env, &thread);
-    match with_keys(None, false, |k| Some(k.get(&t).map(|e| e.fingerprint()))) {
+    match with_keys(None, Save::No, |k| Some(k.get(&t).map(|e| e.fingerprint()))) {
         Some(c) => out_str(&mut env, &c),
         None => std::ptr::null_mut(),
     }
@@ -921,7 +961,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eEncrypt<'l>(
     let t = jstr(&mut env, &thread);
     let text = Zeroizing::new(jstr(&mut env, &text));
     // si salva: il nonce inviato serve a riconoscere i nostri messaggi rimandati indietro
-    match with_keys(None, true, |k| Some(k.get_mut(&t).and_then(|e| e.encrypt(&text, now_s())))) {
+    match with_keys(None, Save::Try, |k| Some(k.get_mut(&t).and_then(|e| e.encrypt(&text, now_s())))) {
         Some(c) => out_str(&mut env, &c),
         None => std::ptr::null_mut(),
     }
@@ -931,7 +971,21 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eEncrypt<'l>(
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_e2eSwapRole<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jboolean {
     let t = jstr(&mut env, &thread);
-    jbool(with_keys(false, true, |k| Some(k.swap_role(&t))))
+    jbool(with_keys(false, Save::Must, |k| Some(k.swap_role(&t))))
+}
+
+/// Azzera il controllo dell'ora di una chat (dopo SMS con la data sbagliata).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_e2eResetTime<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jboolean {
+    let t = jstr(&mut env, &thread);
+    jbool(with_keys(false, Save::Must, |k| Some(k.reset_time(&t))))
+}
+
+/// Si può proporre il cambio di ruolo? (solo chi ha inserito la chiave e non ha ancora ricevuto nulla)
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_e2eCanSwapRole<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jboolean {
+    let t = jstr(&mut env, &thread);
+    jbool(with_keys(false, Save::No, |k| Some(k.can_swap_role(&t))))
 }
 
 fn status_text(r: Result<Zeroizing<String>, e2e::E2eError>) -> Zeroizing<String> {
@@ -957,9 +1011,9 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eDecrypt<'l>(
 ) -> jstring {
     let t = jstr(&mut env, &thread);
     let sms = jstr(&mut env, &sms);
-    let r = with_keys(Zeroizing::new("1".to_string()), true, |k| {
+    let r = with_keys(Zeroizing::new("1".to_string()), Save::Try, |k| {
         Some(match k.get_mut(&t) {
-            Some(e) => status_text(e.decrypt(&sms).map(|(p, _)| p)),
+            Some(e) => status_text(e.decrypt_at(&sms, now_s()).map(|(p, _)| p)),
             None => Zeroizing::new("1".to_string()),
         })
     });
@@ -980,7 +1034,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eDecryptManual<'l>(
     let t = jstr(&mut env, &thread);
     let code = Zeroizing::new(jstr(&mut env, &code));
     let sms = jstr(&mut env, &sms);
-    let r = with_keys(Zeroizing::new("3".to_string()), true, |k| {
+    let r = with_keys(Zeroizing::new("3".to_string()), Save::Try, |k| {
         let key = Zeroizing::new(match e2e::parse_code(&code) {
             Some(k) => k,
             None => return Some(Zeroizing::new("3".to_string())),

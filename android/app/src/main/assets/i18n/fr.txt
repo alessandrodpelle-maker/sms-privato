@@ -406,6 +406,14 @@
 416	Changer le rôle de la clé
 417	Utile seulement si {0} et vous avez tous deux saisi la même clé (aucun ne l'a générée dans l'app) : dans ce cas les messages ne se déchiffrent pas. Changez le rôle sur un seul des deux téléphones.
 418	Changer de rôle
-419	Aucune clé pour cette conversation
 420	Rôle changé. Messages déchiffrés : {0}
 421	Rôle changé
+422	PIN trop court
+423	Le PIN de l'app a moins de {0} chiffres et se devine plus facilement. Choisissez-en un nouveau.
+424	Plus tard
+425	Réinitialiser le contrôle de l'heure
+426	Le rôle ne peut pas être changé : vous avez généré cette clé ou avez déjà reçu des messages chiffrés
+427	À utiliser si les messages de {0} sont écartés comme « trop anciens » après que son téléphone a eu une mauvaise date. Les messages déjà reçus restent refusés s'ils sont répétés.
+428	Réinitialiser
+429	Contrôle de l'heure réinitialisé
+430	Opération échouée

@@ -93,18 +93,24 @@ object AppLock {
         else -> 3_600_000L
     }
 
-    /** Millisecondi da attendere prima del prossimo tentativo (0 = si può provare). */
+    /** Numero di avvii del telefono (per capire se c'è stato un riavvio dall'ultimo errore). */
+    private fun bootCount(ctx: Context): Int =
+        android.provider.Settings.Global.getInt(ctx.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+
+    /**
+     * Millisecondi da attendere prima del prossimo tentativo (0 = si può provare).
+     * Si misura con il tempo dall'accensione, che non si può spostare dalle Impostazioni come
+     * l'orologio; dopo un riavvio l'attesa riparte (al massimo intera) dall'accensione.
+     */
     fun lockoutLeft(ctx: Context): Long {
         val s = state(ctx)
-        val until = s.getLong("until", 0L)
-        val now = System.currentTimeMillis()
-        val max = waitAfter(s.getInt("fails", 0))
-        // orologio spostato indietro: l'attesa non supera mai quella prevista
-        if (until - now > max) {
-            s.edit().putLong("until", now + max).commit()
-            return max
-        }
-        return (until - now).coerceAtLeast(0L)
+        val wait = s.getLong("wait", 0L)
+        if (wait <= 0) return 0L
+        val now = SystemClock.elapsedRealtime()
+        val at = s.getLong("at_elapsed", 0L)
+        val sameBoot = s.getInt("boot", -2) == bootCount(ctx) && now >= at
+        val passed = if (sameBoot) now - at else now
+        return (wait - passed).coerceIn(0L, wait)
     }
 
     /** Registra un errore e restituisce l'attesa che ne segue. */
@@ -112,7 +118,9 @@ object AppLock {
         val s = state(ctx)
         val fails = s.getInt("fails", 0) + 1
         val wait = waitAfter(fails)
-        s.edit().putInt("fails", fails).putLong("until", System.currentTimeMillis() + wait).commit()
+        s.edit().putInt("fails", fails).putLong("wait", wait)
+            .putLong("at_elapsed", SystemClock.elapsedRealtime()).putInt("boot", bootCount(ctx))
+            .remove("until").commit()
         return wait
     }
 
@@ -181,7 +189,13 @@ object AppLock {
                     setPadding(a.dp(24), a.dp(12), a.dp(24), a.dp(12))
                     setOnClickListener {
                         if (lockoutLeft(a) > 0) return@setOnClickListener
-                        if (checkPin(a, input.text.toString())) { resetFails(a); done() }
+                        val pin = input.text.toString()
+                        if (checkPin(a, pin)) {
+                            resetFails(a)
+                            done()
+                            // PIN impostato con una versione precedente: si invita a passare a 6 cifre
+                            if (pin.length < MIN_PIN) askLongerPin(a)
+                        }
                         else {
                             input.setText("")
                             val wait = recordFail(a)
@@ -234,6 +248,17 @@ object AppLock {
             addView(sos, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = a.dp(48) })
         }
         decor.addView(overlay, ViewGroup.LayoutParams(MATCH, MATCH))
+    }
+
+    private fun askLongerPin(a: BaseActivity) {
+        android.app.AlertDialog.Builder(a)
+            .setTitle(tr("PIN troppo corto"))
+            .setMessage(tr("Il PIN dell'app ha meno di {0} cifre e si indovina più facilmente. Scegline uno nuovo.", MIN_PIN))
+            .setPositiveButton(tr("Cambia PIN")) { _, _ ->
+                a.startActivity(android.content.Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, "security"))
+            }
+            .setNegativeButton(tr("Più tardi"), null)
+            .showSafe()
     }
 
     fun hideOverlay(a: Activity) {
