@@ -473,3 +473,13 @@
 500	Mots bloqués (un par ligne)
 501	ex. cryptomonnaies
 502	{0} entrées · numéros, modèles comme +39899* ou noms d'expéditeur (ex. PromoShop)
+503	Date
+504	Aujourd'hui
+505	7 derniers jours
+506	30 derniers jours
+507	3 derniers mois
+508	Dernière année
+509	Plus d'un an
+510	Contact
+511	Rechercher dans la conversation avec
+512	Messages de quand ?

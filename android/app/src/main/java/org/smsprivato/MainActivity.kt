@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -20,6 +21,7 @@ import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -36,6 +38,15 @@ class MainActivity : BaseActivity() {
 
     private lateinit var search: EditText
     private lateinit var filterChip: TextView
+    private lateinit var searchFilters: View
+    private lateinit var contactChip: TextView
+    private lateinit var dateChip: TextView
+    /** Filtri della ricerca: conversazione ("" = tutte) e intervallo di date (0..MAX = sempre). */
+    private var filterThread = ""
+    private var filterLabel = ""
+    private var dateChoice = 0
+    private var fromMs = 0L
+    private var toMs = Long.MAX_VALUE
     private lateinit var startChat: LinearLayout
     private lateinit var startChatLabel: TextView
     private lateinit var adapter: ThreadAdapter
@@ -56,6 +67,8 @@ class MainActivity : BaseActivity() {
         val root = FrameLayout(this)
         val column = vbox()
         column.addView(searchBar(), lp(MATCH, WRAP).apply { setMargins(dp(16), dp(8), dp(16), dp(8)) })
+        searchFilters = filterRow()
+        column.addView(searchFilters, lp(MATCH, WRAP).apply { setMargins(dp(16), 0, dp(16), dp(6)) })
         filterChip = text("", 14f, pal.onPrimaryContainer, medium = true).apply {
             background = ripple(pal.ripple, roundRect(pal.primaryContainer, dpf(16f)))
             setPadding(dp(14), dp(6), dp(14), dp(6))
@@ -152,6 +165,7 @@ class MainActivity : BaseActivity() {
     override fun onBackPressed() {
         when {
             search.text.isNotEmpty() -> search.setText("")
+            filtersActive() -> clearFilters()
             currentTab != 0 -> setFilter(0)
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
@@ -165,8 +179,9 @@ class MainActivity : BaseActivity() {
         val seq = ++loadSeq
         val q = search.text.toString().trim()
         val tab = currentTab
+        val searching = q.isNotEmpty() || filtersActive()
         MsgStore.run(this, {
-            if (q.isNotEmpty()) searchItems(q) else {
+            if (searching) searchItems(q) else {
                 val list = MsgStore.threads(spam = tab == 2).let { t ->
                     when (tab) {
                         // le archiviate si vedono solo nel loro filtro
@@ -178,17 +193,17 @@ class MainActivity : BaseActivity() {
                 }
                 list.map { t -> Contacts.lookup(this, t.address).let { c -> ThreadItem(t, c?.first, c?.second) } }
             }
-        }, failed = { if (seq == loadSeq && !isDestroyed) show(emptyList(), q, tab) }) { result ->
-            if (seq == loadSeq && !isDestroyed) show(result, q, tab)
+        }, failed = { if (seq == loadSeq && !isDestroyed) show(emptyList(), searching, tab) }) { result ->
+            if (seq == loadSeq && !isDestroyed) show(result, searching, tab)
         }
     }
 
-    private fun show(result: List<ThreadItem>, q: String, tab: Int) {
+    private fun show(result: List<ThreadItem>, searching: Boolean, tab: Int) {
         items = result
         adapter.notifyDataSetChanged()
         empty.text = when {
             MsgStore.lastError != null -> tr("L'archivio cifrato non si è aperto: {0}", MsgStore.lastError)
-            q.isNotEmpty() -> tr("Nessun risultato")
+            searching -> tr("Nessun risultato")
             tab == 1 -> tr("Nessun messaggio da leggere")
             tab == 3 -> tr("Nessuna conversazione archiviata")
             tab == 2 -> tr("Nessun messaggio nello spam.\nQui finiscono i messaggi fermati dal filtro.")
@@ -197,21 +212,125 @@ class MainActivity : BaseActivity() {
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    /** Ricerca: conversazioni il cui contatto corrisponde, poi i messaggi che contengono il testo (in Rust). */
+    /**
+     * Ricerca: conversazioni il cui contatto corrisponde, poi i messaggi che contengono il testo (in Rust).
+     * Con un filtro attivo (contatto o data) si cercano solo i messaggi, anche a testo vuoto.
+     */
     private fun searchItems(q: String): List<ThreadItem> {
         val low = foldText(q)
         val threads = (MsgStore.threads(false) + MsgStore.threads(true)).associateBy { it.thread }
-        val byName = threads.values.mapNotNull { t ->
+        val filtered = filtersActive()
+        val byName = if (filtered || q.isEmpty()) emptyList() else threads.values.mapNotNull { t ->
             val c = Contacts.lookup(this, t.address)
             val name = c?.first
             if ((name != null && foldText(name).contains(low)) || t.address.contains(q)) ThreadItem(t, name, c?.second) else null
         }
-        val byText = MsgStore.search(q).mapNotNull { m ->
+        val found = if (filtered) MsgStore.searchFiltered(q, filterThread, fromMs, toMs) else MsgStore.search(q)
+        val byText = found.mapNotNull { m ->
             val t = threads[m.thread] ?: return@mapNotNull null
             val c = Contacts.lookup(this, m.address)
             ThreadItem(t, c?.first, c?.second, match = m)
         }
         return byName + byText
+    }
+
+    // ---------- filtri della ricerca ----------
+
+    private fun filtersActive() = filterThread.isNotEmpty() || dateChoice != 0
+
+    private fun searchChip(onClick: () -> Unit) = text("", 14f, pal.text, medium = true).apply {
+        setPadding(dp(14), dp(7), dp(12), dp(7))
+        compoundDrawablePadding = dp(6)
+        setOnClickListener { onClick() }
+    }
+
+    private fun styleChip(chip: TextView, label: String, active: Boolean, icon: Int) {
+        chip.text = label
+        val fg = if (active) pal.onPrimaryContainer else pal.text
+        chip.setTextColor(fg)
+        chip.background = ripple(pal.ripple, if (active) roundRect(pal.primaryContainer, dpf(8f))
+            else GradientDrawable().apply { cornerRadius = dpf(8f); setStroke(dp(1), pal.textSecondary) })
+        chip.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, if (active) R.drawable.ic_close else 0, 0)
+        chip.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(fg)
+    }
+
+    private fun filterRow(): View {
+        contactChip = searchChip { if (filterThread.isNotEmpty()) { filterThread = ""; refreshFilters() } else pickContact() }
+        dateChip = searchChip { if (dateChoice != 0) { setDate(0) } else pickDate() }
+        val row = hbox(contactChip, dateChip).apply {
+            (dateChip.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
+        }
+        refreshChips()
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+            visibility = View.GONE
+        }
+    }
+
+    private fun dateLabels() = listOf(
+        tr("Data"), tr("Oggi"), tr("Ultimi 7 giorni"), tr("Ultimi 30 giorni"),
+        tr("Ultimi 3 mesi"), tr("Ultimo anno"), tr("Più vecchi di un anno"),
+    )
+
+    private fun refreshChips() {
+        styleChip(contactChip, if (filterThread.isEmpty()) tr("Contatto") else filterLabel, filterThread.isNotEmpty(), R.drawable.ic_person)
+        styleChip(dateChip, dateLabels()[dateChoice], dateChoice != 0, R.drawable.ic_schedule_send)
+    }
+
+    private fun updateFilterRow() {
+        if (!::searchFilters.isInitialized) return
+        val show = search.hasFocus() || search.text.isNotEmpty() || filtersActive()
+        searchFilters.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    private fun refreshFilters() {
+        refreshChips()
+        updateFilterRow()
+        reload()
+    }
+
+    private fun clearFilters() {
+        filterThread = ""
+        setDate(0)
+    }
+
+    private fun pickContact() {
+        hideKeyboard()
+        MsgStore.run(this, {
+            (MsgStore.threads(false) + MsgStore.threads(true)).map { t -> t to (Contacts.lookup(this, t.address)?.first ?: t.address) }
+        }) { list ->
+            if (isDestroyed || list.isEmpty()) return@run
+            iconMenu(tr("Cerca nella conversazione con"), list.map { (t, name) ->
+                MenuEntry(R.drawable.ic_person, name) { filterThread = t.thread; filterLabel = name; refreshFilters() }
+            })
+        }
+    }
+
+    private fun pickDate() {
+        hideKeyboard()
+        val labels = dateLabels()
+        iconMenu(tr("Messaggi di quando?"), (1 until labels.size).map { i -> MenuEntry(R.drawable.ic_schedule_send, labels[i]) { setDate(i) } })
+    }
+
+    private fun setDate(choice: Int) {
+        dateChoice = choice
+        val day = 86_400_000L
+        val midnight = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val now = System.currentTimeMillis()
+        fromMs = when (choice) {
+            1 -> midnight
+            2 -> midnight - 6 * day
+            3 -> midnight - 29 * day
+            4 -> now - 91 * day
+            5 -> now - 365 * day
+            else -> 0L
+        }
+        toMs = if (choice == 6) now - 365 * day else Long.MAX_VALUE
+        refreshFilters()
     }
 
     private fun open(item: ThreadItem) {
@@ -261,8 +380,9 @@ class MainActivity : BaseActivity() {
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: Editable?) = reload()
+                override fun afterTextChanged(s: Editable?) { updateFilterRow(); reload() }
             })
+            setOnFocusChangeListener { _, _ -> updateFilterRow() }
         }
         val more = icon(R.drawable.ic_more_vert, pal.textSecondary).apply {
             contentDescription = tr("Altre opzioni")

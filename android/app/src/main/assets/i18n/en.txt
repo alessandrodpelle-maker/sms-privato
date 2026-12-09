@@ -473,3 +473,13 @@
 500	Blocked words (one per line)
 501	e.g. crypto
 502	{0} entries · numbers, patterns like +39899* or sender names (e.g. PromoShop)
+503	Date
+504	Today
+505	Last 7 days
+506	Last 30 days
+507	Last 3 months
+508	Last year
+509	Older than a year
+510	Contact
+511	Search the conversation with
+512	Messages from when?

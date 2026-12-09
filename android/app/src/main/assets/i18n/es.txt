@@ -473,3 +473,13 @@
 500	Palabras bloqueadas (una por línea)
 501	p. ej. criptomonedas
 502	{0} entradas · números, patrones como +39899* o nombres de remitente (p. ej. PromoShop)
+503	Fecha
+504	Hoy
+505	Últimos 7 días
+506	Últimos 30 días
+507	Últimos 3 meses
+508	Último año
+509	De hace más de un año
+510	Contacto
+511	Buscar en la conversación con
+512	¿Mensajes de cuándo?

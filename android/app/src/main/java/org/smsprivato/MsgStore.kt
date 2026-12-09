@@ -211,6 +211,9 @@ object MsgStore {
     fun threads(spam: Boolean = false) = decodeThreads(NativeCore.storeThreads(spam))
     fun messages(thread: String) = decodeMessages(NativeCore.storeMessages(thread))
     fun search(q: String, limit: Int = 200) = decodeMessages(NativeCore.storeSearch(q, limit))
+    /** Ricerca con filtri: [thread] vuoto = tutte le conversazioni; date in millisecondi, estremi inclusi. */
+    fun searchFiltered(q: String, thread: String, fromMs: Long, toMs: Long, limit: Int = 300) =
+        decodeMessages(NativeCore.storeSearchFiltered(q, thread, fromMs, toMs, limit))
 
     /** Contenuto in chiaro di un allegato (solo in memoria). Dentro run/write. */
     fun attachment(file: String): ByteArray? = NativeCore.storeAttachment(file)

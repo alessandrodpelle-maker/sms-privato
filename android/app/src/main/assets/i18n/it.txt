@@ -473,3 +473,13 @@
 500	Parole bloccate (una per riga)
 501	es. criptovalute
 502	{0} voci · numeri, schemi come +39899* o nomi del mittente (es. PromoShop)
+503	Data
+504	Oggi
+505	Ultimi 7 giorni
+506	Ultimi 30 giorni
+507	Ultimi 3 mesi
+508	Ultimo anno
+509	Più vecchi di un anno
+510	Contatto
+511	Cerca nella conversazione con
+512	Messaggi di quando?

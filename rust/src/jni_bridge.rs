@@ -387,6 +387,26 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeSearch<'l>(
     out_bytes(&mut env, &b)
 }
 
+/// Ricerca con filtri: conversazione (vuota = tutte) e intervallo di date in millisecondi.
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeSearchFiltered<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    query: JString<'l>,
+    thread: JString<'l>,
+    from_ms: jlong,
+    to_ms: jlong,
+    limit: jint,
+) -> jbyteArray {
+    let q = jstr(&mut env, &query);
+    let t = jstr(&mut env, &thread);
+    let b = with_store(Zeroizing::new(Vec::new()), |s| {
+        let thread = (!t.is_empty()).then_some(t.as_str());
+        Some(encode_messages(s.search_in(&q, thread, from_ms, to_ms, limit.max(0) as usize)))
+    });
+    out_bytes(&mut env, &b)
+}
+
 /// Tutti i messaggi, per il backup cifrato (che Kotlin protegge con la password dell'utente).
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_storeExport(mut env: JNIEnv, _c: JClass) -> jbyteArray {

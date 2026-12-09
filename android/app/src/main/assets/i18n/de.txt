@@ -473,3 +473,13 @@
 500	Blockierte Wörter (eins pro Zeile)
 501	z. B. Krypto
 502	{0} Einträge · Nummern, Muster wie +39899* oder Absendernamen (z. B. PromoShop)
+503	Datum
+504	Heute
+505	Letzte 7 Tage
+506	Letzte 30 Tage
+507	Letzte 3 Monate
+508	Letztes Jahr
+509	Älter als ein Jahr
+510	Kontakt
+511	In der Unterhaltung suchen mit
+512	Nachrichten von wann?

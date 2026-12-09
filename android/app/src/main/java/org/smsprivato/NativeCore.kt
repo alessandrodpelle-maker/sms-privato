@@ -24,6 +24,7 @@ object NativeCore {
     @JvmStatic external fun storeThreads(spam: Boolean): ByteArray?
     @JvmStatic external fun storeMessages(thread: String): ByteArray?
     @JvmStatic external fun storeSearch(query: String, limit: Int): ByteArray?
+    @JvmStatic external fun storeSearchFiltered(query: String, thread: String, fromMs: Long, toMs: Long, limit: Int): ByteArray?
     @JvmStatic external fun storeExport(): ByteArray?
     /** Importa un'esportazione; restituisce i messaggi nuovi o -1. */
     /** Importa i messaggi di un backup: solo [len] byte da [off] (il resto del buffer non passa a Rust). */

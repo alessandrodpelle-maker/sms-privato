@@ -572,18 +572,36 @@ impl Store {
 
     /// Ricerca nel testo, senza distinguere maiuscole e accenti. Risultati dal più recente.
     pub fn search(&self, query: &str, limit: usize) -> Vec<&Message> {
-        let q = fold(query.trim());
-        if q.is_empty() {
+        if query.trim().is_empty() {
             return Vec::new();
         }
+        self.search_in(query, None, i64::MIN, i64::MAX, limit)
+    }
+
+    /// Ricerca con filtri: solo una conversazione (`thread`) e solo i messaggi con data in
+    /// `[from_ms, to_ms]`. Con il testo vuoto restituisce tutti i messaggi che passano i filtri.
+    pub fn search_in(&self, query: &str, thread: Option<&str>, from_ms: i64, to_ms: i64, limit: usize) -> Vec<&Message> {
+        let q = fold(query.trim());
         // un solo buffer riusato: nessuna allocazione per messaggio
         let mut buf = String::new();
-        let mut hit = |text: &str| {
-            buf.clear();
-            fold_into(text, &mut buf);
-            buf.contains(q.as_str())
+        let mut hit = |m: &Message| {
+            if m.date_ms < from_ms || m.date_ms > to_ms {
+                return false;
+            }
+            if q.is_empty() {
+                return true;
+            }
+            let mut found = |text: &str| {
+                buf.clear();
+                fold_into(text, &mut buf);
+                buf.contains(q.as_str())
+            };
+            found(&m.body) || found(&m.address)
         };
-        let mut v: Vec<&Message> = self.msgs.values().filter(|m| hit(&m.body) || hit(&m.address)).collect();
+        let mut v: Vec<&Message> = match thread {
+            Some(t) => self.in_thread(t).filter(|m| hit(m)).collect(),
+            None => self.msgs.values().filter(|m| hit(m)).collect(),
+        };
         v.sort_by(|a, b| b.date_ms.cmp(&a.date_ms).then(b.id.cmp(&a.id)));
         v.truncate(limit);
         v
@@ -1040,6 +1058,20 @@ mod tests {
         assert!(s.messages("b").is_empty() && s.threads(false).is_empty());
         s.compact().unwrap();
         assert!(Store::open(&p, &key).unwrap().is_empty());
+    }
+
+    #[test]
+    fn ricerca_con_filtri() {
+        let p = tmp("filtri");
+        let mut s = Store::open(&p, &[5u8; 32]).unwrap();
+        s.insert(msg("a", "pizza stasera", 1_000, Folder::Inbox)).unwrap();
+        s.insert(msg("a", "pizza domani", 5_000, Folder::Sent)).unwrap();
+        s.insert(msg("b", "pizza?", 3_000, Folder::Inbox)).unwrap();
+        assert_eq!(s.search_in("pizza", Some("a"), i64::MIN, i64::MAX, 10).len(), 2);
+        assert_eq!(s.search_in("pizza", None, 2_000, 6_000, 10).len(), 2);
+        assert_eq!(s.search_in("", Some("a"), 0, 2_000, 10)[0].body, "pizza stasera");
+        assert_eq!(s.search_in("", None, i64::MIN, i64::MAX, 2).len(), 2);
+        assert!(s.search("  ", 10).is_empty());
     }
 
     #[test]
