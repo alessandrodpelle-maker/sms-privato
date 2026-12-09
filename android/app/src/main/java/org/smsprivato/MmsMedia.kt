@@ -59,19 +59,6 @@ object Media {
         }
     }
 
-    /** Durata in millisecondi di un audio o video, 0 se non leggibile. */
-    fun durationMs(bytes: ByteArray): Long {
-        val r = MediaMetadataRetriever()
-        return try {
-            r.setDataSource(Bytes(bytes))
-            r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-        } catch (e: Exception) {
-            0L
-        } finally {
-            runCatching { r.release() }
-        }
-    }
-
     fun clock(ms: Long): String {
         val s = (ms / 1000).coerceAtLeast(0)
         return "%d:%02d".format(s / 60, s % 60)

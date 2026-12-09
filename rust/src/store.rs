@@ -17,7 +17,7 @@
 
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -148,6 +148,8 @@ pub struct Store {
     file_id: [u8; 16],
     seq: u64,
     msgs: BTreeMap<u64, Message>,
+    /// Indice conversazione → id dei suoi messaggi: aprire una chat non scorre tutto l'archivio.
+    by_thread: HashMap<String, BTreeSet<u64>>,
     next_id: u64,
     /// Record che non descrivono più nulla di vivo (sovrascritti o eliminati).
     dead: u64,
@@ -196,6 +198,7 @@ impl Store {
             file_id,
             seq: 0,
             msgs: BTreeMap::new(),
+            by_thread: HashMap::new(),
             next_id: 1,
             dead: 0,
         };
@@ -279,7 +282,10 @@ impl Store {
         let rec = &b[4..4 + len];
         let plain = Zeroizing::new(
             self.cipher
-                .decrypt(XNonce::from_slice(&rec[..NONCE]), Payload { msg: &rec[NONCE..], aad: &record_aad(&self.file_id, seq) })
+                .decrypt(
+                    XNonce::from_slice(&rec[..NONCE]),
+                    Payload { msg: &rec[NONCE..], aad: &record_aad(&self.file_id, seq) },
+                )
                 .ok()?,
         );
         decode_op(&plain).map(|op| (op, 4 + len))
@@ -305,9 +311,14 @@ impl Store {
         match op {
             Op::Put(m) => {
                 self.next_id = self.next_id.max(m.id + 1);
-                if self.msgs.insert(m.id, m).is_some() {
+                let (id, thread) = (m.id, m.thread.clone());
+                if let Some(old) = self.msgs.insert(id, m) {
                     self.dead += 1;
+                    if old.thread != thread {
+                        self.unindex(&old.thread, id);
+                    }
                 }
+                self.by_thread.entry(thread).or_default().insert(id);
             }
             Op::SetRead { id, read } => {
                 self.dead += 1;
@@ -317,8 +328,12 @@ impl Store {
             }
             Op::ReadThread(t) => {
                 self.dead += 1;
-                for m in self.msgs.values_mut().filter(|m| m.thread == t) {
-                    m.read = true;
+                if let Some(ids) = self.by_thread.get(&t) {
+                    for id in ids {
+                        if let Some(m) = self.msgs.get_mut(id) {
+                            m.read = true;
+                        }
+                    }
                 }
             }
             Op::SetStatus { id, folder, status } => {
@@ -330,17 +345,34 @@ impl Store {
             }
             Op::Delete(id) => {
                 self.dead += 1;
-                if self.msgs.remove(&id).is_some() {
+                if let Some(old) = self.msgs.remove(&id) {
                     self.dead += 1;
+                    self.unindex(&old.thread, id);
                 }
             }
             Op::DeleteThread(t) => {
                 self.dead += 1;
-                let before = self.msgs.len();
-                self.msgs.retain(|_, m| m.thread != t);
-                self.dead += (before - self.msgs.len()) as u64;
+                for id in self.by_thread.remove(&t).unwrap_or_default() {
+                    if self.msgs.remove(&id).is_some() {
+                        self.dead += 1;
+                    }
+                }
             }
         }
+    }
+
+    fn unindex(&mut self, thread: &str, id: u64) {
+        if let Some(ids) = self.by_thread.get_mut(thread) {
+            ids.remove(&id);
+            if ids.is_empty() {
+                self.by_thread.remove(thread);
+            }
+        }
+    }
+
+    /// I messaggi di una conversazione, in ordine di id.
+    fn in_thread<'a>(&'a self, thread: &str) -> impl Iterator<Item = &'a Message> + 'a {
+        self.by_thread.get(thread).into_iter().flatten().filter_map(|id| self.msgs.get(id))
     }
 
     fn append(&mut self, op: Op) -> Result<(), StoreError> {
@@ -419,7 +451,7 @@ impl Store {
     }
 
     pub fn mark_thread_read(&mut self, thread: &str) -> Result<(), StoreError> {
-        if !self.msgs.values().any(|m| m.thread == thread && !m.read) {
+        if !self.in_thread(thread).any(|m| !m.read) {
             return Ok(());
         }
         self.append(Op::ReadThread(thread.to_string()))
@@ -433,7 +465,11 @@ impl Store {
     }
 
     pub fn delete(&mut self, id: u64) -> Result<(), StoreError> {
-        let files: Vec<String> = self.msgs.get(&id).map(|m| m.attachments.iter().map(|a| a.file.clone()).collect()).unwrap_or_default();
+        let files: Vec<String> = self
+            .msgs
+            .get(&id)
+            .map(|m| m.attachments.iter().map(|a| a.file.clone()).collect())
+            .unwrap_or_default();
         self.remove_files(&files);
         if !self.msgs.contains_key(&id) {
             return Ok(());
@@ -444,7 +480,7 @@ impl Store {
     /// Sposta i messaggi di una conversazione fuori dallo spam (o dentro, solo quelli ricevuti).
     pub fn set_thread_spam(&mut self, thread: &str, spam: bool) -> Result<(), StoreError> {
         let (from, to) = if spam { (Folder::Inbox, Folder::Spam) } else { (Folder::Spam, Folder::Inbox) };
-        let ids: Vec<u64> = self.msgs.values().filter(|m| m.thread == thread && m.folder == from).map(|m| m.id).collect();
+        let ids: Vec<u64> = self.in_thread(thread).filter(|m| m.folder == from).map(|m| m.id).collect();
         for id in ids {
             let status = self.msgs[&id].status;
             self.append(Op::SetStatus { id, folder: to, status })?;
@@ -453,14 +489,10 @@ impl Store {
     }
 
     pub fn delete_thread(&mut self, thread: &str) -> Result<(), StoreError> {
-        let files: Vec<String> = self
-            .msgs
-            .values()
-            .filter(|m| m.thread == thread)
-            .flat_map(|m| m.attachments.iter().map(|a| a.file.clone()))
-            .collect();
+        let files: Vec<String> =
+            self.in_thread(thread).flat_map(|m| m.attachments.iter().map(|a| a.file.clone())).collect();
         self.remove_files(&files);
-        if !self.msgs.values().any(|m| m.thread == thread) {
+        if !self.by_thread.contains_key(thread) {
             return Ok(());
         }
         self.append(Op::DeleteThread(thread.to_string()))
@@ -496,7 +528,7 @@ impl Store {
 
     /// Messaggi di una conversazione, dal più vecchio al più recente.
     pub fn messages(&self, thread: &str) -> Vec<&Message> {
-        let mut v: Vec<&Message> = self.msgs.values().filter(|m| m.thread == thread).collect();
+        let mut v: Vec<&Message> = self.in_thread(thread).collect();
         v.sort_by_key(|m| (m.date_ms, m.id));
         v
     }
@@ -504,29 +536,36 @@ impl Store {
     /// Elenco delle conversazioni, la più recente per prima. Con `spam` solo i messaggi
     /// fermati dal filtro, altrimenti tutti gli altri.
     pub fn threads(&self, spam: bool) -> Vec<ThreadSummary> {
-        let mut map: HashMap<&str, ThreadSummary> = HashMap::new();
+        // prima si trovano l'ultimo messaggio e i contatori, poi si costruisce una riga per
+        // conversazione (anteprima e indirizzo una volta sola, non a ogni messaggio)
+        struct Acc<'a> {
+            last: &'a Message,
+            unread: u32,
+            count: u32,
+        }
+        let mut map: HashMap<&str, Acc> = HashMap::with_capacity(self.by_thread.len());
         for m in self.msgs.values().filter(|m| (m.folder == Folder::Spam) == spam) {
-            let e = map.entry(m.thread.as_str()).or_insert_with(|| ThreadSummary {
-                thread: m.thread.clone(),
-                address: m.address.clone(),
-                snippet: String::new(),
-                date_ms: i64::MIN,
-                folder: m.folder,
-                unread: 0,
-                count: 0,
-            });
+            let e = map.entry(m.thread.as_str()).or_insert(Acc { last: m, unread: 0, count: 0 });
             e.count += 1;
             if !m.read && m.folder == Folder::Inbox {
                 e.unread += 1;
             }
-            if m.date_ms >= e.date_ms {
-                e.date_ms = m.date_ms;
-                e.snippet = snippet(&m.body);
-                e.folder = m.folder;
-                e.address = m.address.clone();
+            if m.date_ms >= e.last.date_ms {
+                e.last = m;
             }
         }
-        let mut v: Vec<ThreadSummary> = map.into_values().collect();
+        let mut v: Vec<ThreadSummary> = map
+            .into_values()
+            .map(|a| ThreadSummary {
+                thread: a.last.thread.clone(),
+                address: a.last.address.clone(),
+                snippet: snippet(&a.last.body),
+                date_ms: a.last.date_ms,
+                folder: a.last.folder,
+                unread: a.unread,
+                count: a.count,
+            })
+            .collect();
         v.sort_by(|a, b| b.date_ms.cmp(&a.date_ms).then_with(|| a.thread.cmp(&b.thread)));
         v
     }
@@ -537,11 +576,14 @@ impl Store {
         if q.is_empty() {
             return Vec::new();
         }
-        let mut v: Vec<&Message> = self
-            .msgs
-            .values()
-            .filter(|m| fold(&m.body).contains(&q) || fold(&m.address).contains(&q))
-            .collect();
+        // un solo buffer riusato: nessuna allocazione per messaggio
+        let mut buf = String::new();
+        let mut hit = |text: &str| {
+            buf.clear();
+            fold_into(text, &mut buf);
+            buf.contains(q.as_str())
+        };
+        let mut v: Vec<&Message> = self.msgs.values().filter(|m| hit(&m.body) || hit(&m.address)).collect();
         v.sort_by(|a, b| b.date_ms.cmp(&a.date_ms).then(b.id.cmp(&a.id)));
         v.truncate(limit);
         v
@@ -589,7 +631,9 @@ impl Store {
     pub fn clean_attachments(&self) -> usize {
         let used: std::collections::HashSet<&str> =
             self.msgs.values().flat_map(|m| m.attachments.iter().map(|a| a.file.as_str())).collect();
-        let Ok(dir) = fs::read_dir(&self.att_dir) else { return 0 };
+        let Ok(dir) = fs::read_dir(&self.att_dir) else {
+            return 0;
+        };
         let mut n = 0;
         for e in dir.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
@@ -678,9 +722,7 @@ fn write_new(
     file_id: &[u8; 16],
     ops: impl Iterator<Item = Op>,
 ) -> Result<(), StoreError> {
-    let mut out = io::BufWriter::new(
-        OpenOptions::new().write(true).create(true).truncate(true).open(path)?,
-    );
+    let mut out = io::BufWriter::new(OpenOptions::new().write(true).create(true).truncate(true).open(path)?);
     out.write_all(MAGIC)?;
     out.write_all(file_id)?;
     out.write_all(&seal(cipher, &[0u8; 16], &check_aad(file_id))?)?;
@@ -754,19 +796,31 @@ fn snippet(body: &str) -> String {
 
 /// Minuscolo e senza accenti, per la ricerca.
 pub fn fold(s: &str) -> String {
-    s.chars()
-        .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a',
-            'è' | 'é' | 'ê' | 'ë' => 'e',
-            'ì' | 'í' | 'î' | 'ï' => 'i',
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => 'o',
-            'ù' | 'ú' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            'ñ' => 'n',
-            c => c,
-        })
-        .collect()
+    let mut out = String::with_capacity(s.len());
+    fold_into(s, &mut out);
+    out
+}
+
+fn fold_into(s: &str, out: &mut String) {
+    for c in s.chars() {
+        // ASCII (quasi tutto il testo): solo minuscole, senza tabelle Unicode
+        if c.is_ascii() {
+            out.push(c.to_ascii_lowercase());
+            continue;
+        }
+        for l in c.to_lowercase() {
+            out.push(match l {
+                'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a',
+                'è' | 'é' | 'ê' | 'ë' => 'e',
+                'ì' | 'í' | 'î' | 'ï' => 'i',
+                'ò' | 'ó' | 'ô' | 'õ' | 'ö' => 'o',
+                'ù' | 'ú' | 'û' | 'ü' => 'u',
+                'ç' => 'c',
+                'ñ' => 'n',
+                l => l,
+            });
+        }
+    }
 }
 
 // --- codifica binaria dei record (niente serde: zero dipendenze in più) ---
@@ -960,6 +1014,46 @@ mod tests {
     }
 
     #[test]
+    fn indice_delle_conversazioni() {
+        let p = tmp("indice");
+        let key = [3u8; 32];
+        let mut s = Store::open(&p, &key).unwrap();
+        let a = s.insert(msg("a", "uno", 1, Folder::Inbox)).unwrap();
+        let b = s.insert(msg("a", "due", 2, Folder::Inbox)).unwrap();
+        s.insert(msg("b", "tre", 3, Folder::Sent)).unwrap();
+        // un messaggio che cambia conversazione lascia la vecchia
+        let mut m = s.get(b).unwrap().clone();
+        m.thread = "b".into();
+        s.replace(m).unwrap();
+        assert_eq!(s.messages("a").len(), 1);
+        assert_eq!(s.messages("b").len(), 2);
+        s.delete(a).unwrap();
+        assert!(s.messages("a").is_empty());
+        assert_eq!(s.threads(false).len(), 1);
+        s.mark_thread_read("b").unwrap();
+        assert!(s.messages("b").iter().all(|m| m.read));
+        drop(s);
+        // l'indice si ricostruisce uguale alla riapertura
+        let mut s = Store::open(&p, &key).unwrap();
+        assert_eq!(s.messages("b").iter().map(|m| m.body.as_str()).collect::<Vec<_>>(), ["due", "tre"]);
+        s.delete_thread("b").unwrap();
+        assert!(s.messages("b").is_empty() && s.threads(false).is_empty());
+        s.compact().unwrap();
+        assert!(Store::open(&p, &key).unwrap().is_empty());
+    }
+
+    #[test]
+    fn ricerca_senza_maiuscole_ne_accenti() {
+        let p = tmp("ricerca");
+        let mut s = Store::open(&p, &[4u8; 32]).unwrap();
+        s.insert(msg("a", "Ci vediamo al CAFFÈ 😀", 1, Folder::Inbox)).unwrap();
+        s.insert(msg("a", "niente", 2, Folder::Inbox)).unwrap();
+        assert_eq!(s.search("caffe", 10).len(), 1);
+        assert_eq!(s.search("Caffè 😀", 10).len(), 1);
+        assert!(s.search("zzz", 10).is_empty());
+    }
+
+    #[test]
     fn flag_e_file_cifrati() {
         let dir = std::env::temp_dir().join(format!("sms_flag_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -994,7 +1088,12 @@ mod tests {
             let mut s = Store::open(&p, &K).unwrap();
             let file = s.save_attachment(&foto).unwrap();
             let mut m = msg("+391", "guarda", 10, Folder::Inbox);
-            m.attachments.push(Attachment { mime: "image/jpeg".into(), name: "foto.jpg".into(), file: file.clone(), size: foto.len() as u64 });
+            m.attachments.push(Attachment {
+                mime: "image/jpeg".into(),
+                name: "foto.jpg".into(),
+                file: file.clone(),
+                size: foto.len() as u64,
+            });
             (s.insert(m).unwrap(), file)
         };
         let raw = fs::read(dir.join("allegati").join(&file)).unwrap();
@@ -1075,7 +1174,8 @@ mod tests {
         let ids = {
             let mut s = Store::open(&p, &K).unwrap();
             s.insert(msg("a", "prima", 1, Folder::Inbox)).unwrap();
-            let list: Vec<Message> = (0..700).map(|i| msg("b", &format!("m{i}"), 10 + i, Folder::Inbox)).collect();
+            let list: Vec<Message> =
+                (0..700).map(|i| msg("b", &format!("m{i}"), 10 + i, Folder::Inbox)).collect();
             s.insert_many(list).unwrap()
         };
         assert_eq!(ids.len(), 700);
@@ -1103,7 +1203,9 @@ mod tests {
         }
         // rovina il secondo record
         let mut raw = fs::read(&p).unwrap();
-        let first_len = u32::from_le_bytes(raw[HEADER_LEN as usize..HEADER_LEN as usize + 4].try_into().unwrap()) as usize;
+        let first_len =
+            u32::from_le_bytes(raw[HEADER_LEN as usize..HEADER_LEN as usize + 4].try_into().unwrap())
+                as usize;
         let i = HEADER_LEN as usize + 4 + first_len + 40;
         raw[i] ^= 0xFF;
         fs::write(&p, &raw).unwrap();
@@ -1125,7 +1227,10 @@ mod tests {
         let s = Store::open(&p, &K).unwrap();
         assert_eq!(s.len(), 3);
         drop(s);
-        let damaged = fs::read_dir(&dir).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with("danneggiato")).count();
+        let damaged = fs::read_dir(&dir)
+            .unwrap()
+            .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with("danneggiato"))
+            .count();
         assert_eq!(damaged, 1);
         fs::remove_dir_all(dir).unwrap();
     }

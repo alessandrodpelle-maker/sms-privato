@@ -10,8 +10,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
-import android.widget.TextView
-import android.widget.Toast
 
 /**
  * Impostazioni con lo stesso stile di Dialer Privato. Una sola activity: ogni pagina

@@ -129,17 +129,6 @@ object SmsSender {
         transmit(ctx, m.id, m.address, m.body, m.subId, m.thread, m.e2e)
     }
 
-    @Suppress("DEPRECATION")
-    private fun manager(ctx: Context, subId: Int): SmsManager {
-        val sub = if (subId >= 0) subId else SubscriptionManager.getDefaultSmsSubscriptionId()
-        return if (android.os.Build.VERSION.SDK_INT >= 31) {
-            val base = ctx.getSystemService(SmsManager::class.java)
-            if (sub >= 0) base.createForSubscriptionId(sub) else base
-        } else {
-            if (sub >= 0) SmsManager.getSmsManagerForSubscriptionId(sub) else SmsManager.getDefault()
-        }
-    }
-
     /**
      * La cifratura si decide qui, al momento dell'invio vero (anche per i nuovi tentativi e gli invii
      * pianificati): un messaggio nato cifrato ([wasE2e]) parte solo cifrato; uno nato in chiaro parte
@@ -161,7 +150,7 @@ object SmsSender {
             // chiave rimossa nel frattempo: meglio non inviare che inviare in chiaro
             if (encrypt && enc == null) throw IllegalStateException("chiave end-to-end non disponibile")
             val body = enc ?: plain
-            val sm = manager(ctx, subId)
+            val sm = Mms.manager(ctx, subId)
             val parts = sm.divideMessage(body)
             val reports = Prefs(ctx).deliveryReports
             val sent = ArrayList<PendingIntent>(parts.size)

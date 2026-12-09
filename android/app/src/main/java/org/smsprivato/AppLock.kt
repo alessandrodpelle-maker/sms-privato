@@ -71,8 +71,6 @@ object AppLock {
         Prefs(ctx).lockPinHash = b64(salt) + ":" + b64(hash(pin, salt))
     }
 
-    fun hasPin(ctx: Context) = Prefs(ctx).lockPinHash.contains(':')
-
     fun checkPin(ctx: Context, pin: String): Boolean {
         val parts = Prefs(ctx).lockPinHash.split(':')
         if (parts.size != 2) return false
