@@ -6,7 +6,8 @@ use sms_core::e2e;
 fuzz_target!(|data: &[u8]| {
     let s = String::from_utf8_lossy(data);
     let mut a = e2e::Entry::new("+391", [7u8; 32], 1, 0);
-    let _ = a.decrypt(&s);
+    let now = 1_765_000_000u64 + u64::from(data.first().copied().unwrap_or(0)) * 86_400;
+    let _ = a.decrypt_at(&s, now);
     let _ = e2e::decrypt_with_key(&[7u8; 32], &s);
     let _ = e2e::parse_code(&s);
     let _ = e2e::looks_encrypted(&s);
@@ -14,7 +15,9 @@ fuzz_target!(|data: &[u8]| {
         let _ = ring.encode();
         let threads: Vec<String> = ring.entries.iter().map(|e| e.thread.clone()).collect();
         for t in threads {
+            let _ = ring.can_swap_role(&t);
             let _ = ring.swap_role(&t);
+            let _ = ring.reset_time(&t);
             let _ = ring.decrypt_manual(&t, [7u8; 32], &s, true, 0);
         }
     }
@@ -24,5 +27,5 @@ fuzz_target!(|data: &[u8]| {
     let mut b = e2e::Entry::new("+392", [7u8; 32], 0, 0);
     let ct = b.encrypt(&s, 1).unwrap();
     let mut c = e2e::Entry::new("+391", [7u8; 32], 1, 0);
-    assert_eq!(c.decrypt(&ct).unwrap().0.as_str(), s.trim_end_matches('\0'));
+    assert_eq!(c.decrypt_at(&ct, 1).unwrap().0.as_str(), s.trim_end_matches('\0'));
 });
