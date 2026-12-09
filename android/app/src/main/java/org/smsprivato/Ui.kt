@@ -203,7 +203,7 @@ fun BaseActivity.iconMenu(title: String?, entries: List<MenuEntry>) {
 
 /**
  * Pulsanti in fondo a una finestra: "Annulla" con la ✕ tutto a sinistra, l'azione principale
- * con la sua icona a destra in un pulsante pieno (stile Material 3).
+ * con la sua icona tutto a destra: solo testo e icona, senza fondo colorato.
  */
 fun BaseActivity.dialogActions(confirm: String, confirmIcon: Int, onCancel: () -> Unit, onConfirm: () -> Unit): LinearLayout {
     val cancel = hbox(icon(R.drawable.ic_close, pal.primary, 20), text(tr("Annulla"), 15f, pal.primary, medium = true)).apply {
@@ -213,11 +213,11 @@ fun BaseActivity.dialogActions(confirm: String, confirmIcon: Int, onCancel: () -
         background = ripple(pal.ripple, null, roundRect(android.graphics.Color.WHITE, dpf(22f)))
         setOnClickListener { onCancel() }
     }
-    val ok = hbox(icon(confirmIcon, pal.onPrimary, 20), text(confirm, 15f, pal.onPrimary, medium = true)).apply {
+    val ok = hbox(icon(confirmIcon, pal.primary, 20), text(confirm, 15f, pal.primary, medium = true)).apply {
         (getChildAt(1).layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
-        setPadding(dp(18), dp(10), dp(22), dp(10))
+        setPadding(dp(16), dp(10), dp(12), dp(10))
         minimumHeight = dp(44)
-        background = ripple(pal.ripple, roundRect(pal.primary, dpf(22f)))
+        background = ripple(pal.ripple, null, roundRect(android.graphics.Color.WHITE, dpf(22f)))
         setOnClickListener { onConfirm() }
     }
     return hbox(cancel, View(this).apply { layoutParams = lp(0, 1, 1f) }, ok).apply { setPadding(0, dp(16), 0, 0) }

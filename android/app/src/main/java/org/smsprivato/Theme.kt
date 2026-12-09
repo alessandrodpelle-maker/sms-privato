@@ -258,7 +258,8 @@ private fun styleDialog(a: BaseActivity, d: android.app.AlertDialog) {
             label == tr("Invia") -> R.drawable.ic_send
             else -> R.drawable.ic_check
         }
-        if (destructive) p.look(Color.WHITE, pal.red, icon) else p.look(pal.onPrimary, pal.primary, icon)
+        // scelta dell'utente: solo testo e icona, nessun fondo colorato (anche per Elimina)
+        p.look(pal.primary, null, icon)
     }
     if (neg != null) (neg.parent as? android.view.ViewGroup)?.let { bar ->
         bar.removeView(neg)
