@@ -23,6 +23,8 @@ object E2e {
     const val FLAG_REPLAY = 4
     /** SMS in chiaro arrivato in una chat con chiave: potrebbe non venire davvero dal contatto. */
     const val FLAG_PLAIN = 8
+    /** Cifrato con il nostro stesso ruolo: entrambi hanno inserito la chiave (si risolve cambiando ruolo). */
+    const val FLAG_SAME_ROLE = 16
     const val PREFIX = "SPE1:"
 
     fun looksEncrypted(body: String) = body.trimStart().startsWith(PREFIX)
@@ -31,6 +33,7 @@ object E2e {
     private fun parse(r: String?): Pair<String?, Int> = when (r?.firstOrNull()) {
         '0' -> r!!.substring(1) to FLAG_OK
         '2' -> null to FLAG_REPLAY
+        '4' -> null to FLAG_SAME_ROLE
         else -> null to FLAG_FAILED
     }
 
@@ -57,7 +60,9 @@ object E2e {
 
     /** Lunghezza del testo cifrato che partirà davvero (per il contatore degli SMS). */
     fun cipherLength(text: String): Int {
-        val bytes = 1 + 24 + 16 + 4 + text.toByteArray(Charsets.UTF_8).size
+        // ora + testo riempiti fino a multipli di 16 byte (vedi rust/src/e2e.rs)
+        val plain = (4 + text.toByteArray(Charsets.UTF_8).size + 15) / 16 * 16
+        val bytes = 1 + 24 + 16 + plain
         return PREFIX.length + (bytes * 4 + 2) / 3
     }
 
@@ -179,18 +184,51 @@ object E2e {
             }
             a.iconMenu(tr("Crittografia end-to-end"), listOf(
                 MenuEntry(R.drawable.ic_verified_user, tr("Codice di verifica")) { showFingerprint(a, thread, name) },
-                MenuEntry(R.drawable.ic_key, tr("Mostra la chiave")) { showCode(a, thread) },
-                MenuEntry(R.drawable.ic_lock, if (status == 1) tr("Sospendi l'invio cifrato") else tr("Riprendi l'invio cifrato")) {
-                    MsgStore.write(a, { NativeCore.e2eSetSendEncrypted(thread, status != 1) }) { changed() }
+                // azioni che espongono o indeboliscono la chiave: prima lo sblocco del telefono
+                MenuEntry(R.drawable.ic_key, tr("Mostra la chiave")) {
+                    Security.requireUnlock(a, tr("Mostra la chiave")) { showCode(a, thread) }
                 },
+                MenuEntry(R.drawable.ic_lock, if (status == 1) tr("Sospendi l'invio cifrato") else tr("Riprendi l'invio cifrato")) {
+                    val act = { MsgStore.write(a, { NativeCore.e2eSetSendEncrypted(thread, status != 1) }) { changed() } }
+                    // riprendere l'invio cifrato non indebolisce nulla
+                    if (status == 1) Security.requireUnlock(a, tr("Sospendi l'invio cifrato")) { act() } else act()
+                },
+                MenuEntry(R.drawable.ic_refresh, tr("Cambia ruolo della chiave")) { askSwapRole(a, thread, name, changed) },
                 MenuEntry(R.drawable.ic_delete, tr("Rimuovi la chiave")) {
-                    AlertDialog.Builder(a)
-                        .setMessage(tr("Rimuovere la chiave? I messaggi già decifrati restano leggibili, i prossimi messaggi cifrati no."))
-                        .setPositiveButton(tr("Rimuovi")) { _, _ -> MsgStore.write(a, { NativeCore.e2eRemove(thread) }) { changed() } }
-                        .setNegativeButton(tr("Annulla"), null).showSafe(true)
+                    Security.requireUnlock(a, tr("Rimuovi la chiave")) {
+                        AlertDialog.Builder(a)
+                            .setMessage(tr("Rimuovere la chiave? I messaggi già decifrati restano leggibili, i prossimi messaggi cifrati no."))
+                            .setPositiveButton(tr("Rimuovi")) { _, _ -> MsgStore.write(a, { NativeCore.e2eRemove(thread) }) { changed() } }
+                            .setNegativeButton(tr("Annulla"), null).showSafe(true)
+                    }
                 },
             ))
         }
+    }
+
+    /**
+     * Se entrambi hanno inserito la stessa chiave (nessuno l'ha "creata"), i messaggi dell'altro
+     * hanno il nostro stesso ruolo e non si leggono: uno dei due deve cambiare ruolo.
+     */
+    fun askSwapRole(a: BaseActivity, thread: String, name: String, done: (() -> Unit)? = null) {
+        AlertDialog.Builder(a)
+            .setTitle(tr("Cambia ruolo della chiave"))
+            .setMessage(
+                tr("Serve solo se tu e {0} avete inserito entrambi la stessa chiave (nessuno dei due l'ha generata nell'app): in quel caso i messaggi non si decifrano. Cambia ruolo su uno solo dei due telefoni.", name),
+            )
+            .setPositiveButton(tr("Cambia ruolo")) { _, _ ->
+                MsgStore.run(a, { if (NativeCore.e2eSwapRole(thread)) unlockThread(thread) else -1 }) { n ->
+                    when {
+                        n < 0 -> a.toast(tr("Nessuna chiave per questa chat"))
+                        n > 0 -> a.toast(tr("Ruolo cambiato. Messaggi decifrati: {0}", n))
+                        else -> a.toast(tr("Ruolo cambiato"))
+                    }
+                    MsgStore.changed()
+                    done?.invoke()
+                }
+            }
+            .setNegativeButton(tr("Annulla"), null)
+            .showSafe(true)
     }
 
     private fun showFingerprint(a: BaseActivity, thread: String, name: String) {

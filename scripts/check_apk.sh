@@ -26,6 +26,7 @@ tree=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$APK")
 python3 - "$tree" <<'PY' || fail=1
 import re, sys
 tree = sys.argv[1]
+PROTECTED = {"android.intent.action.BOOT_COMPLETED", "android.intent.action.MY_PACKAGE_REPLACED", "android.intent.action.LOCKED_BOOT_COMPLETED"}
 blocks = re.split(r"\n(?=\s*E: (?:activity|service|receiver|provider|activity-alias) )", tree)
 bad = []
 for b in blocks:
@@ -35,9 +36,13 @@ for b in blocks:
     name = re.search(r'android:name\([^)]*\)="([^"]+)"', b)
     name = name.group(1) if name else "?"
     exported = re.search(r'android:exported\([^)]*\)=(true|\(type 0x12\)0xffffffff)', b) is not None
-    perm = re.search(r'android:permission\([^)]*\)="android\.permission\.(BIND_[A-Z_]+|BROADCAST_SMS|BROADCAST_WAP_PUSH|SEND_RESPOND_VIA_MESSAGE|RECEIVE_BOOT_COMPLETED)"', b) is not None
+    perm = re.search(r'android:permission\([^)]*\)="android\.permission\.(BIND_[A-Z_]+|BROADCAST_SMS|BROADCAST_WAP_PUSH|SEND_RESPOND_VIA_MESSAGE)"', b) is not None
+    # RECEIVE_BOOT_COMPLETED non protegge (lo può avere qualsiasi app). Un ricevitore senza permesso è
+    # ammesso solo se ascolta esclusivamente azioni protette, che solo il sistema può inviare.
+    actions = re.findall(r'E: action[^\n]*\n\s*A: [^\n]*?android:name\([^)]*\)="([^"]+)"', b)
+    system_only = m.group(1) == "receiver" and actions and set(actions) <= PROTECTED
     public_ui = m.group(1) == "activity" and name.endswith((".MainActivity", ".ConversationActivity", ".NewMessageActivity"))
-    if exported and not perm and not public_ui:
+    if exported and not perm and not public_ui and not system_only:
         bad.append(f"{m.group(1)} {name}")
 for x in bad:
     print(f"::error::componente esportato senza protezione: {x}")

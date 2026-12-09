@@ -402,3 +402,10 @@
 412	Mostra nella notifica anche il testo decifrato degli SMS cifrati end-to-end
 413	Nuovo PIN (almeno {0} cifre)
 414	Il PIN deve avere almeno {0} cifre
+415	Avete inserito entrambi la stessa chiave: tocca per risolvere
+416	Cambia ruolo della chiave
+417	Serve solo se tu e {0} avete inserito entrambi la stessa chiave (nessuno dei due l'ha generata nell'app): in quel caso i messaggi non si decifrano. Cambia ruolo su uno solo dei due telefoni.
+418	Cambia ruolo
+419	Nessuna chiave per questa chat
+420	Ruolo cambiato. Messaggi decifrati: {0}
+421	Ruolo cambiato

@@ -565,6 +565,7 @@ class ConversationActivity : BaseActivity() {
     private fun onMessageTap(m: Msg) {
         val pending = m.pendingMms
         when {
+            m.e2eSameRole -> E2e.askSwapRole(this, m.thread, contactName.ifBlank { address }) { refreshE2e() }
             m.e2eLocked -> E2e.askDecrypt(this, m, contactName.ifBlank { address })
             m.folder == Folder.FAILED -> retry(m)
             m.folder == Folder.QUEUED -> queuedMenu(m)
@@ -771,6 +772,7 @@ class ConversationActivity : BaseActivity() {
                 showRaw && m.e2e -> m.raw.ifEmpty { tr("(testo cifrato non salvato per questo messaggio)") }
                 (m.e2eLocked || m.e2eReplay) && showRaw -> m.body
                 m.e2eReplay -> "⚠ " + tr("Messaggio ripetuto o troppo vecchio: scartato per sicurezza")
+                m.e2eSameRole -> "🔒 " + tr("Avete inserito entrambi la stessa chiave: tocca per risolvere")
                 m.e2eLocked -> "🔒 " + tr("Messaggio cifrato: tocca per decifrarlo con la chiave")
                 pending != null -> tr("MMS da scaricare ({0} KB): tocca per scaricare", (pending.size + 1023) / 1024)
                 others.isNotEmpty() -> (listOf(m.body).filter { it.isNotBlank() } + others.map { "📎 " + it.name.ifBlank { it.mime } }).joinToString("\n")

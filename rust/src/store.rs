@@ -145,7 +145,6 @@ pub struct Store {
     att_dir: PathBuf,
     file: File,
     cipher: XChaCha20Poly1305,
-    key: Zeroizing<[u8; 32]>,
     file_id: [u8; 16],
     seq: u64,
     msgs: BTreeMap<u64, Message>,
@@ -194,7 +193,6 @@ impl Store {
             path,
             file,
             cipher,
-            key: k,
             file_id,
             seq: 0,
             msgs: BTreeMap::new(),
@@ -651,40 +649,8 @@ impl Store {
         self.dead = 0;
         Ok(())
     }
-
-    /// Cambia la chiave dell'archivio (riscrive tutto).
-    pub fn rekey(&mut self, new_key: &[u8]) -> Result<(), StoreError> {
-        if new_key.len() != 32 {
-            return Err(StoreError::BadKey);
-        }
-        let new_cipher = XChaCha20Poly1305::new_from_slice(new_key).map_err(|_| StoreError::BadKey)?;
-        // prima gli allegati: se qualcosa va storto l'archivio resta con la chiave vecchia
-        let files: Vec<String> = self
-            .msgs
-            .values()
-            .flat_map(|m| m.attachments.iter().map(|a| a.file.clone()))
-            .filter(|f| valid_att_name(f) && self.att_dir.join(f).exists())
-            .collect();
-        for f in &files {
-            let plain = self.load_attachment(f)?;
-            let mut out = Vec::with_capacity(plain.len() + 64);
-            out.extend_from_slice(ATT_MAGIC);
-            out.extend_from_slice(&seal(&new_cipher, &plain, &att_aad(f))?);
-            let tmp = self.att_dir.join(f).with_extension("tmp");
-            fs::write(&tmp, &out)?;
-            fs::rename(&tmp, self.att_dir.join(f))?;
-        }
-        let blobs: Vec<(String, Zeroizing<Vec<u8>>)> = ["chiavi_e2e"]
-            .iter()
-            .filter_map(|n| self.load_blob(n).ok().flatten().map(|b| (n.to_string(), b)))
-            .collect();
-        self.key.copy_from_slice(new_key);
-        self.cipher = new_cipher;
-        for (n, b) in &blobs {
-            self.save_blob(n, b)?;
-        }
-        self.compact()
-    }
+    // Niente cambio della chiave dell'archivio: non serve all'app e, fatto su più file
+    // (archivio, allegati, chiavi E2E), non si può rendere atomico senza un registro di ripristino.
 }
 
 fn write_new(
@@ -991,10 +957,9 @@ mod tests {
         };
         let raw = fs::read(dir.join("chiavi_e2e.bin")).unwrap();
         assert!(!raw.windows(6).any(|w| w == b"chiave"));
-        let mut s = Store::open(&p, &K).unwrap();
+        let s = Store::open(&p, &K).unwrap();
         assert_eq!(s.get(id).unwrap().flags, FLAG_E2E);
         assert_eq!(s.get(id).unwrap().raw, "SPE1:abc");
-        s.rekey(&[5; 32]).unwrap();
         assert_eq!(&s.load_blob("chiavi_e2e").unwrap().unwrap()[..], b"chiave segreta");
         fs::remove_dir_all(dir).unwrap();
     }
@@ -1015,15 +980,12 @@ mod tests {
         };
         let raw = fs::read(dir.join("allegati").join(&file)).unwrap();
         assert!(!raw.windows(4).any(|w| w == b"JPEG"));
-        let mut s = Store::open(&p, &K).unwrap();
+        let s = Store::open(&p, &K).unwrap();
         assert_eq!(s.get(id).unwrap().attachments[0].name, "foto.jpg");
         assert_eq!(&s.load_attachment(&file).unwrap()[..], &foto[..]);
         assert!(s.load_attachment("../messaggi.store").is_err());
-        // cambio chiave: l'allegato resta leggibile
-        s.rekey(&[9; 32]).unwrap();
-        assert_eq!(&s.load_attachment(&file).unwrap()[..], &foto[..]);
         drop(s);
-        let mut s = Store::open(&p, &[9; 32]).unwrap();
+        let mut s = Store::open(&p, &K).unwrap();
         assert_eq!(s.get(id).unwrap().attachments.len(), 1);
         // file orfano eliminato dalla pulizia, quello in uso no
         let orfano = s.save_attachment(b"x").unwrap();
@@ -1249,18 +1211,6 @@ mod tests {
         s.insert(msg("b", "niente", 2, Folder::Inbox)).unwrap();
         assert_eq!(s.search("perche", 10).len(), 1);
         assert_eq!(s.search("  ", 10).len(), 0);
-        fs::remove_file(p).unwrap();
-    }
-
-    #[test]
-    fn rekey() {
-        let p = tmp("rekey");
-        let mut s = Store::open(&p, &K).unwrap();
-        s.insert(msg("a", "x", 1, Folder::Inbox)).unwrap();
-        s.rekey(&[9; 32]).unwrap();
-        drop(s);
-        assert!(Store::open(&p, &K).is_err());
-        assert_eq!(Store::open(&p, &[9; 32]).unwrap().len(), 1);
         fs::remove_file(p).unwrap();
     }
 }

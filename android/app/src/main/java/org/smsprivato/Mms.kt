@@ -76,12 +76,16 @@ object Mms {
         val tid = bb.str()
         val location = bb.str()
         val from = bb.str()
-        if (Incoming.isSpam(ctx, from)) {
+        val spam = Incoming.isSpam(ctx, from)
+        if (spam) {
             MsgStore.submit(ctx) { NativeCore.storeSetStatus(id, Folder.SPAM, Status.PENDING) }
         }
-        // MMS disattivati: resta "MMS da scaricare", si scarica solo toccandolo
-        if (Prefs(ctx).mmsEnabled) download(ctx, id, tid, location, subId)
-        else Notifier.showThread(ctx, NativeCore.threadKey(from, Country.code(ctx)))
+        // si scarica da solo solo da un contatto in rubrica; spam, sconosciuti e MMS disattivati
+        // restano "MMS da scaricare" e si scaricano toccandoli (nessun contenuto aperto senza volerlo)
+        when {
+            Prefs(ctx).mmsEnabled && !spam && Contacts.inContacts(ctx, from) -> download(ctx, id, tid, location, subId)
+            !spam -> Notifier.showThread(ctx, NativeCore.threadKey(from, Country.code(ctx)))
+        }
     }
 
     /** Scarica (o riscarica) un MMS. */

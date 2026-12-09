@@ -402,3 +402,10 @@
 412	Mostrar também na notificação o texto decifrado dos SMS cifrados de ponta a ponta
 413	Novo PIN (pelo menos {0} dígitos)
 414	O PIN deve ter pelo menos {0} dígitos
+415	Ambos inseriram a mesma chave: toque para resolver
+416	Mudar o papel da chave
+417	Só é necessário se você e {0} inseriram a mesma chave (nenhum a gerou no app): nesse caso as mensagens não são decifradas. Mude o papel em apenas um dos dois telefones.
+418	Mudar papel
+419	Nenhuma chave para este chat
+420	Papel alterado. Mensagens decifradas: {0}
+421	Papel alterado

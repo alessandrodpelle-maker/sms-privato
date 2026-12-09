@@ -14,7 +14,8 @@ object Security {
         val b = BiometricPrompt.Builder(a).setTitle(title)
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             b.setAllowedAuthenticators(
-                android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                // solo biometria "forte" (niente riconoscimento del volto 2D), altrimenti PIN/sequenza del telefono
+                android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
                     android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
             )
         } else {

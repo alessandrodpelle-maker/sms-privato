@@ -83,6 +83,8 @@ object NativeCore {
     @JvmStatic external fun e2eDecrypt(thread: String, sms: String): String?
     /** Come [e2eDecrypt] con una chiave scritta a mano; con [remember] la chiave resta assegnata alla chat. */
     @JvmStatic external fun e2eDecryptManual(thread: String, code: String, sms: String, remember: Boolean): String?
+    /** Inverte il ruolo della chiave (quando entrambi l'hanno inserita). */
+    @JvmStatic external fun e2eSwapRole(thread: String): Boolean
     @JvmStatic external fun storeSetBody(id: Long, body: String, flags: Int): Boolean
     @JvmStatic external fun storeSetRaw(id: Long, raw: String): Boolean
 

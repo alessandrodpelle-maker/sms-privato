@@ -402,3 +402,10 @@
 412	Auch den entschlüsselten Text von Ende-zu-Ende-verschlüsselten SMS in der Benachrichtigung zeigen
 413	Neue PIN (mindestens {0} Ziffern)
 414	Die PIN muss mindestens {0} Ziffern haben
+415	Ihr habt beide denselben Schlüssel eingegeben: tippen zum Beheben
+416	Rolle des Schlüssels ändern
+417	Nur nötig, wenn du und {0} beide denselben Schlüssel eingegeben habt (keiner hat ihn in der App erzeugt): Dann lassen sich die Nachrichten nicht entschlüsseln. Ändere die Rolle nur auf einem der beiden Telefone.
+418	Rolle ändern
+419	Kein Schlüssel für diesen Chat
+420	Rolle geändert. Entschlüsselte Nachrichten: {0}
+421	Rolle geändert

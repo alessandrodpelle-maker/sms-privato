@@ -402,3 +402,10 @@
 412	Also show the decrypted text of end-to-end encrypted SMS in the notification
 413	New PIN (at least {0} digits)
 414	The PIN must have at least {0} digits
+415	You both entered the same key: tap to fix
+416	Change key role
+417	Only needed if you and {0} both entered the same key (neither of you generated it in the app): in that case messages can't be decrypted. Change the role on only one of the two phones.
+418	Change role
+419	No key for this chat
+420	Role changed. Messages decrypted: {0}
+421	Role changed

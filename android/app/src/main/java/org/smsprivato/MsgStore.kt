@@ -47,7 +47,9 @@ data class Msg(
     /** Arrivato o partito con cifratura end-to-end. */
     val e2e get() = flags and E2e.FLAG_OK != 0
     /** SMS cifrato che non si è potuto leggere (manca la chiave giusta). */
-    val e2eLocked get() = flags and E2e.FLAG_FAILED != 0
+    val e2eLocked get() = flags and (E2e.FLAG_FAILED or E2e.FLAG_SAME_ROLE) != 0
+    /** Cifrato con il nostro stesso ruolo: entrambi hanno inserito la chiave. */
+    val e2eSameRole get() = flags and E2e.FLAG_SAME_ROLE != 0
     /** SMS cifrato ripetuto o troppo vecchio: scartato. */
     val e2eReplay get() = flags and E2e.FLAG_REPLAY != 0
     /** In chiaro in una chat con chiave end-to-end. */

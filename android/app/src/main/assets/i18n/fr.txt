@@ -402,3 +402,10 @@
 412	Afficher aussi dans la notification le texte déchiffré des SMS chiffrés de bout en bout
 413	Nouveau PIN (au moins {0} chiffres)
 414	Le PIN doit comporter au moins {0} chiffres
+415	Vous avez tous deux saisi la même clé : touchez pour corriger
+416	Changer le rôle de la clé
+417	Utile seulement si {0} et vous avez tous deux saisi la même clé (aucun ne l'a générée dans l'app) : dans ce cas les messages ne se déchiffrent pas. Changez le rôle sur un seul des deux téléphones.
+418	Changer de rôle
+419	Aucune clé pour cette conversation
+420	Rôle changé. Messages déchiffrés : {0}
+421	Rôle changé

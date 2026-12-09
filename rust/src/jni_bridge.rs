@@ -920,19 +920,29 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eEncrypt<'l>(
 ) -> jstring {
     let t = jstr(&mut env, &thread);
     let text = Zeroizing::new(jstr(&mut env, &text));
-    match with_keys(None, false, |k| Some(k.get(&t).and_then(|e| e.encrypt(&text, now_s())))) {
+    // si salva: il nonce inviato serve a riconoscere i nostri messaggi rimandati indietro
+    match with_keys(None, true, |k| Some(k.get_mut(&t).and_then(|e| e.encrypt(&text, now_s())))) {
         Some(c) => out_str(&mut env, &c),
         None => std::ptr::null_mut(),
     }
 }
 
+/// Inverte il ruolo della chiave della chat (quando entrambi l'hanno inserita).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_e2eSwapRole<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jboolean {
+    let t = jstr(&mut env, &thread);
+    jbool(with_keys(false, true, |k| Some(k.swap_role(&t))))
+}
+
 fn status_text(r: Result<Zeroizing<String>, e2e::E2eError>) -> Zeroizing<String> {
-    // primo carattere = esito: 0 decifrato, 1 chiave mancante o diversa, 2 ripetuto, 3 non valido
+    // primo carattere = esito: 0 decifrato, 1 chiave mancante o diversa, 2 ripetuto, 3 non valido,
+    // 4 stesso ruolo (entrambi hanno inserito la chiave)
     Zeroizing::new(match r {
         Ok(t) => format!("0{}", t.as_str()),
         Err(e2e::E2eError::Replay) => "2".into(),
         Err(e2e::E2eError::Malformed | e2e::E2eError::NotEncrypted) => "3".into(),
         Err(e2e::E2eError::BadKey) => "1".into(),
+        Err(e2e::E2eError::SameRole) => "4".into(),
     })
 }
 
