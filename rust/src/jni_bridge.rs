@@ -209,6 +209,54 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeInsert<'l>(
     })
 }
 
+const IMPORT_BATCH: usize = 500;
+
+/// Inserisce un blocco di SMS (importazione dal telefono) con una sola scrittura su disco.
+/// Formato: u32 n, poi per ognuno indirizzo, testo, i64 data, u8 cartella, u8 letto, i32 SIM, i32 stato.
+/// Restituisce quanti ne ha salvati, -1 se errore (in quel caso nessuno).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeInsertBatch<'l>(
+    env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    data: JByteArray<'l>,
+    home_cc: JString<'l>,
+) -> jint {
+    let mut env = env;
+    let data = Zeroizing::new(env.convert_byte_array(&data).unwrap_or_default());
+    let cc = jstr(&mut env, &home_cc);
+    with_store(-1, |s| {
+        let mut r = R(&data);
+        let n = r.u32()? as usize;
+        let mut list = Vec::with_capacity(n.min(IMPORT_BATCH * 4));
+        for _ in 0..n {
+            let address = r.str()?;
+            let body = r.str()?;
+            let date_ms = r.i64()?;
+            let folder = Folder::from_u8(r.u8()?);
+            let read = r.u8()? != 0;
+            let sub_id = r.i32()?;
+            let status = r.i32()?;
+            list.push(Message {
+                id: 0,
+                thread: key_for(&address, &cc),
+                address,
+                body,
+                date_ms,
+                folder,
+                read,
+                sub_id,
+                status,
+                attachments: Vec::new(),
+                flags: 0,
+                raw: String::new(),
+            });
+        }
+        let count = list.len() as jint;
+        s.insert_many(list).ok()?;
+        Some(count)
+    })
+}
+
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_storeSetStatus(
     _env: JNIEnv,
@@ -362,8 +410,20 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeImport<'l>(
     env: JNIEnv<'l>,
     _c: JClass<'l>,
     data: JByteArray<'l>,
+    off: jint,
+    len: jint,
 ) -> jint {
-    let data = Zeroizing::new(env.convert_byte_array(&data).unwrap_or_default());
+    // solo la parte dei messaggi (il backup decifrato contiene anche impostazioni e bloccati)
+    let total = env.get_array_length(&data).unwrap_or(0);
+    if off < 0 || len < 0 || off.checked_add(len).is_none_or(|e| e > total) {
+        return -1;
+    }
+    let mut buf = Zeroizing::new(vec![0i8; len as usize]);
+    if env.get_byte_array_region(&data, off, &mut buf).is_err() {
+        return -1;
+    }
+    let data = Zeroizing::new(buf.iter().map(|&b| b as u8).collect::<Vec<u8>>());
+    drop(buf);
     with_store(-1, |s| {
         let mut r = R(&data);
         let mut n = r.u32()?;
@@ -398,7 +458,9 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeImport<'l>(
             .all()
             .map(|m| (m.thread.clone(), m.date_ms, m.folder as u8, m.body.clone()))
             .collect();
+        // a blocchi: una sola scrittura su disco per blocco invece che per messaggio
         let mut added = 0;
+        let mut batch = Vec::with_capacity(IMPORT_BATCH);
         for (mut m, datas) in incoming {
             if seen.insert((m.thread.clone(), m.date_ms, m.folder as u8, m.body.clone())) {
                 for (a, d) in m.attachments.iter_mut().zip(datas.iter()) {
@@ -406,10 +468,15 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeImport<'l>(
                         a.file = s.save_attachment(d).ok()?;
                     }
                 }
-                s.insert(m).ok()?;
-                added += 1;
+                batch.push(m);
+                if batch.len() == IMPORT_BATCH {
+                    added += batch.len() as jint;
+                    s.insert_many(std::mem::take(&mut batch)).ok()?;
+                }
             }
         }
+        added += batch.len() as jint;
+        s.insert_many(batch).ok()?;
         Some(added)
     })
 }
@@ -853,13 +920,34 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eEncrypt<'l>(
 ) -> jstring {
     let t = jstr(&mut env, &thread);
     let text = Zeroizing::new(jstr(&mut env, &text));
-    match with_keys(None, false, |k| Some(k.get(&t).and_then(|e| e.encrypt(&text, now_s())))) {
+    // si salva: il nonce inviato serve a riconoscere i nostri messaggi rimandati indietro
+    match with_keys(None, true, |k| Some(k.get_mut(&t).and_then(|e| e.encrypt(&text, now_s())))) {
         Some(c) => out_str(&mut env, &c),
         None => std::ptr::null_mut(),
     }
 }
 
-/// Decifra un SMS con la chiave della conversazione (e ne ricorda il nonce). Null se non riesce.
+/// Inverte il ruolo della chiave della chat (quando entrambi l'hanno inserita).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_e2eSwapRole<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jboolean {
+    let t = jstr(&mut env, &thread);
+    jbool(with_keys(false, true, |k| Some(k.swap_role(&t))))
+}
+
+fn status_text(r: Result<Zeroizing<String>, e2e::E2eError>) -> Zeroizing<String> {
+    // primo carattere = esito: 0 decifrato, 1 chiave mancante o diversa, 2 ripetuto, 3 non valido,
+    // 4 stesso ruolo (entrambi hanno inserito la chiave)
+    Zeroizing::new(match r {
+        Ok(t) => format!("0{}", t.as_str()),
+        Err(e2e::E2eError::Replay) => "2".into(),
+        Err(e2e::E2eError::Malformed | e2e::E2eError::NotEncrypted) => "3".into(),
+        Err(e2e::E2eError::BadKey) => "1".into(),
+        Err(e2e::E2eError::SameRole) => "4".into(),
+    })
+}
+
+/// Decifra un SMS con la chiave della conversazione (e ne ricorda il nonce).
+/// Esito nel primo carattere (vedi `status_text`).
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_e2eDecrypt<'l>(
     mut env: JNIEnv<'l>,
@@ -869,30 +957,37 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eDecrypt<'l>(
 ) -> jstring {
     let t = jstr(&mut env, &thread);
     let sms = jstr(&mut env, &sms);
-    match with_keys(None, true, |k| Some(k.get_mut(&t).and_then(|e| e.decrypt(&sms).ok()).map(|(p, _)| p))) {
-        Some(p) => out_str(&mut env, &p),
-        None => std::ptr::null_mut(),
-    }
+    let r = with_keys(Zeroizing::new("1".to_string()), true, |k| {
+        Some(match k.get_mut(&t) {
+            Some(e) => status_text(e.decrypt(&sms).map(|(p, _)| p)),
+            None => Zeroizing::new("1".to_string()),
+        })
+    });
+    out_str(&mut env, &r)
 }
 
-/// Decifratura una tantum con un codice inserito a mano. Null se il codice non è valido o non è la chiave giusta.
+/// Decifratura a mano con un codice (controlla le ripetizioni; con `remember` assegna la chiave).
+/// Esito nel primo carattere (vedi `status_text`).
 #[no_mangle]
-pub extern "system" fn Java_org_smsprivato_NativeCore_e2eDecryptWithCode<'l>(
+pub extern "system" fn Java_org_smsprivato_NativeCore_e2eDecryptManual<'l>(
     mut env: JNIEnv<'l>,
     _c: JClass<'l>,
+    thread: JString<'l>,
     code: JString<'l>,
     sms: JString<'l>,
+    remember: jboolean,
 ) -> jstring {
+    let t = jstr(&mut env, &thread);
     let code = Zeroizing::new(jstr(&mut env, &code));
     let sms = jstr(&mut env, &sms);
-    let r = guard(None, || {
-        let key = Zeroizing::new(e2e::parse_code(&code)?);
-        e2e::decrypt_with_key(&key, &sms).ok()
+    let r = with_keys(Zeroizing::new("3".to_string()), true, |k| {
+        let key = Zeroizing::new(match e2e::parse_code(&code) {
+            Some(k) => k,
+            None => return Some(Zeroizing::new("3".to_string())),
+        });
+        Some(status_text(k.decrypt_manual(&t, *key, &sms, remember == JNI_TRUE, now_s())))
     });
-    match r {
-        Some(p) => out_str(&mut env, &p),
-        None => std::ptr::null_mut(),
-    }
+    out_str(&mut env, &r)
 }
 
 /// Sostituisce testo e flag di un messaggio (SMS cifrato decifrato dopo l'arrivo).

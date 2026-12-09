@@ -28,6 +28,8 @@ object AppLock {
     const val SYSTEM = 1 // impronta/volto o PIN/sequenza del telefono
     const val PIN = 2 // PIN dell'app
     const val SWIPE = 3 // solo scorrimento (contro le aperture accidentali)
+    /** Lunghezza minima dei PIN nuovi (quelli già impostati restano validi). */
+    const val MIN_PIN = 6
 
     @Volatile private var unlocked = false
     private var started = 0
@@ -78,6 +80,51 @@ object AppLock {
         return MessageDigest.isEqual(hash(pin, salt), android.util.Base64.decode(parts[1], android.util.Base64.NO_WRAP))
     }
 
+    // ---------- tentativi sbagliati (salvati: chiudere l'app non azzera l'attesa) ----------
+
+    private fun state(ctx: Context) = ctx.getSharedPreferences("lock_state", Context.MODE_PRIVATE)
+
+    /** Attesa dopo l'n-esimo errore: libere le prime 4, poi 30 s, 1 min, 5 min e 1 ora. */
+    private fun waitAfter(fails: Int): Long = when {
+        fails < 5 -> 0L
+        fails == 5 -> 30_000L
+        fails == 6 -> 60_000L
+        fails == 7 -> 300_000L
+        else -> 3_600_000L
+    }
+
+    /** Millisecondi da attendere prima del prossimo tentativo (0 = si può provare). */
+    fun lockoutLeft(ctx: Context): Long {
+        val s = state(ctx)
+        val until = s.getLong("until", 0L)
+        val now = System.currentTimeMillis()
+        val max = waitAfter(s.getInt("fails", 0))
+        // orologio spostato indietro: l'attesa non supera mai quella prevista
+        if (until - now > max) {
+            s.edit().putLong("until", now + max).commit()
+            return max
+        }
+        return (until - now).coerceAtLeast(0L)
+    }
+
+    /** Registra un errore e restituisce l'attesa che ne segue. */
+    private fun recordFail(ctx: Context): Long {
+        val s = state(ctx)
+        val fails = s.getInt("fails", 0) + 1
+        val wait = waitAfter(fails)
+        s.edit().putInt("fails", fails).putLong("until", System.currentTimeMillis() + wait).commit()
+        return wait
+    }
+
+    private fun resetFails(ctx: Context) {
+        state(ctx).edit().clear().commit()
+    }
+
+    private fun waitText(ms: Long): String {
+        val s = (ms + 999) / 1000
+        return if (s < 60) tr("PIN errato. Attendi {0} secondi", s) else tr("PIN errato. Attendi {0} minuti", (s + 59) / 60)
+    }
+
     private fun b64(b: ByteArray) = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
 
     // ---------- schermata di blocco (sovrapposta all'activity) ----------
@@ -116,20 +163,33 @@ object AppLock {
                     setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12))
                     contentDescription = "PIN"
                 }
-                var fails = 0
-                val ok = a.text(tr("Sblocca"), 16f, pal.onPrimary, medium = true, gravity = Gravity.CENTER).apply {
+                lateinit var ok: View
+                fun hold(ms: Long) {
+                    if (ms <= 0) return
+                    ok.isEnabled = false
+                    input.isEnabled = false
+                    ok.alpha = 0.5f
+                    hint.text = waitText(ms)
+                    ok.postDelayed({
+                        val left = lockoutLeft(a)
+                        if (left > 0) hold(left)
+                        else { ok.isEnabled = true; input.isEnabled = true; ok.alpha = 1f; hint.text = tr("Inserisci il PIN") }
+                    }, ms.coerceAtMost(30_000L))
+                }
+                ok = a.text(tr("Sblocca"), 16f, pal.onPrimary, medium = true, gravity = Gravity.CENTER).apply {
                     background = ripple(pal.ripple, roundRect(pal.primary, a.dpf(24f)))
                     setPadding(a.dp(24), a.dp(12), a.dp(24), a.dp(12))
                     setOnClickListener {
-                        if (checkPin(a, input.text.toString())) done()
+                        if (lockoutLeft(a) > 0) return@setOnClickListener
+                        if (checkPin(a, input.text.toString())) { resetFails(a); done() }
                         else {
-                            fails++
                             input.setText("")
-                            Toast.makeText(a, if (fails >= 5) tr("PIN errato. Attendi 30 secondi") else tr("PIN errato"), Toast.LENGTH_SHORT).show()
-                            if (fails >= 5) { isEnabled = false; postDelayed({ isEnabled = true; fails = 0 }, 30_000) }
+                            val wait = recordFail(a)
+                            if (wait > 0) hold(wait) else Toast.makeText(a, tr("PIN errato"), Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
+                ok.post { hold(lockoutLeft(a)) }
                 box.addView(input, lp(a.dp(220), WRAP).apply { topMargin = a.dp(32); gravity = Gravity.CENTER_HORIZONTAL })
                 box.addView(ok, lp(WRAP, WRAP).apply { topMargin = a.dp(20); gravity = Gravity.CENTER_HORIZONTAL })
             }

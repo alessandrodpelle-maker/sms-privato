@@ -450,5 +450,5 @@ fun confirmDeleteThread(a: BaseActivity, thread: String, done: () -> Unit) {
         .setPositiveButton(tr("Elimina")) { _, _ ->
             MsgStore.write(a, { NativeCore.storeDeleteThread(thread) }) { Notifier.cancel(a, thread); done() }
         }
-        .setNegativeButton(tr("Annulla"), null).show()
+        .setNegativeButton(tr("Annulla"), null).showSafe()
 }

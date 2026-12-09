@@ -9,12 +9,16 @@
 //!   dati autenticati: un messaggio rimandato indietro al suo autore non viene accettato.
 //! - Nonce casuale di 24 byte per ogni messaggio; il destinatario ricorda gli ultimi nonce visti
 //!   e rifiuta un SMS ripetuto (replay).
-//! - Formato nel SMS: `SPE1:` + base64 di [ruolo | nonce 24 | cifrato(ora u32 | testo) + tag 16].
+//! - Formato nel SMS: `SPE1:` + base64 di [ruolo | nonce 24 | cifrato(ora u32 | testo | zeri) + tag 16].
+//!   Gli zeri finali portano il testo cifrato a multipli di 16 byte, così la lunghezza dell'SMS
+//!   non rivela quella esatta del messaggio.
 //!   Solo caratteri dell'alfabeto GSM base, quindi 160 caratteri per SMS (non 70).
 //!
 //! Il gestore vede ancora chi scrive a chi e quando, non il contenuto.
 
 use crate::store::{R, W};
+use blake2::digest::Mac;
+use blake2::Blake2sMac256;
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use std::collections::VecDeque;
@@ -24,8 +28,13 @@ pub const PREFIX: &str = "SPE1:";
 const AAD: &[u8] = b"SMS Privato E2E v1";
 /// Nonce ricordati per conversazione (contro i messaggi ripetuti).
 const SEEN_MAX: usize = 2000;
+/// Un messaggio scritto più di 7 giorni prima dell'ultimo accettato è considerato ripetuto:
+/// copre il caso in cui il nonce è uscito dalla memoria dei nonce visti.
+const MAX_AGE_S: u32 = 7 * 24 * 3600;
 /// Lunghezza del codice della chiave: 32 byte di chiave + 3 di controllo, in base32.
 const CODE_BYTES: usize = 35;
+/// Il testo in chiaro (ora + messaggio) si riempie fino a un multiplo di questi byte.
+const PAD: usize = 16;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum E2eError {
@@ -37,6 +46,9 @@ pub enum E2eError {
     BadKey,
     /// Lo stesso messaggio è già arrivato (o è un nostro messaggio rimandato indietro).
     Replay,
+    /// Messaggio valido ma con il nostro stesso ruolo, e non scritto da noi: succede quando
+    /// entrambi hanno inserito la chiave (nessuno dei due risulta "creatore").
+    SameRole,
 }
 
 /// Chiave di una conversazione.
@@ -50,6 +62,10 @@ pub struct Entry {
     /// Invio cifrato attivo (si può sospendere senza perdere la chiave).
     pub send_encrypted: bool,
     seen: VecDeque<[u8; 8]>,
+    /// Ora di scrittura (secondi, 32 bit) del messaggio più recente accettato.
+    last_ts: u32,
+    /// Nonce dei messaggi inviati da noi: un nostro messaggio rimandato indietro si riconosce.
+    sent: VecDeque<[u8; 8]>,
 }
 
 impl Entry {
@@ -61,6 +77,8 @@ impl Entry {
             created_s: now_s,
             send_encrypted: true,
             seen: VecDeque::new(),
+            last_ts: 0,
+            sent: VecDeque::new(),
         }
     }
 
@@ -69,12 +87,14 @@ impl Entry {
     }
 
     /// Cifra un testo per l'invio.
-    pub fn encrypt(&self, text: &str, now_s: u64) -> Option<String> {
+    pub fn encrypt(&mut self, text: &str, now_s: u64) -> Option<String> {
         let mut nonce = [0u8; 24];
         getrandom::getrandom(&mut nonce).ok()?;
-        let mut plain = Zeroizing::new(Vec::with_capacity(4 + text.len()));
+        let len = (4 + text.len()).div_ceil(PAD) * PAD;
+        let mut plain = Zeroizing::new(Vec::with_capacity(len));
         plain.extend_from_slice(&(now_s as u32).to_be_bytes());
         plain.extend_from_slice(text.as_bytes());
+        plain.resize(len, 0);
         let ct = self
             .cipher()
             .encrypt(XNonce::from_slice(&nonce), Payload { msg: &plain, aad: &aad(self.role) })
@@ -83,6 +103,12 @@ impl Entry {
         out.push(self.role);
         out.extend_from_slice(&nonce);
         out.extend_from_slice(&ct);
+        let mut tag8 = [0u8; 8];
+        tag8.copy_from_slice(&nonce[..8]);
+        self.sent.push_back(tag8);
+        while self.sent.len() > SEEN_MAX {
+            self.sent.pop_front();
+        }
         Some(format!("{PREFIX}{}", base64(&out)))
     }
 
@@ -93,13 +119,14 @@ impl Entry {
         if sender > 1 {
             return Err(E2eError::Malformed);
         }
-        // il mittente ha il ruolo opposto al nostro
-        if sender == self.role {
-            return Err(E2eError::Replay);
-        }
         let nonce = &raw[1..25];
         let mut tag8 = [0u8; 8];
         tag8.copy_from_slice(&nonce[..8]);
+        // il mittente ha il ruolo opposto al nostro: con lo stesso ruolo è un nostro messaggio
+        // rimandato indietro, oppure entrambi hanno inserito la chiave
+        if sender == self.role && self.sent.contains(&tag8) {
+            return Err(E2eError::Replay);
+        }
         if self.seen.contains(&tag8) {
             return Err(E2eError::Replay);
         }
@@ -108,11 +135,18 @@ impl Entry {
                 .decrypt(XNonce::from_slice(nonce), Payload { msg: &raw[25..], aad: &aad(sender) })
                 .map_err(|_| E2eError::BadKey)?,
         );
+        if sender == self.role {
+            return Err(E2eError::SameRole);
+        }
         if plain.len() < 4 {
             return Err(E2eError::Malformed);
         }
         let ts = u32::from_be_bytes(plain[..4].try_into().unwrap());
-        let text = String::from_utf8(plain[4..].to_vec()).map_err(|_| E2eError::Malformed)?;
+        if ts.saturating_add(MAX_AGE_S) < self.last_ts {
+            return Err(E2eError::Replay);
+        }
+        let text = String::from_utf8(unpad(&plain[4..]).to_vec()).map_err(|_| E2eError::Malformed)?;
+        self.last_ts = self.last_ts.max(ts);
         self.seen.push_back(tag8);
         while self.seen.len() > SEEN_MAX {
             self.seen.pop_front();
@@ -127,7 +161,7 @@ impl Entry {
 
     /// Codice di verifica breve (uguale sui due telefoni se la chiave è la stessa).
     pub fn fingerprint(&self) -> String {
-        let t = mac(&self.key, b"fingerprint");
+        let t = derive(&self.key, b"fingerprint");
         let n = u64::from_be_bytes(t[..8].try_into().unwrap());
         // 4 gruppi da 5 cifre, facili da leggere a voce
         let d = format!("{n:020}");
@@ -139,9 +173,24 @@ fn aad(role: u8) -> Vec<u8> {
     [AAD, &[role]].concat()
 }
 
-/// MAC Poly1305 (tramite l'AEAD) di un'etichetta: serve per controllo e impronta,
-/// senza mai esporre la chiave.
-fn mac(key: &[u8; 32], label: &[u8]) -> [u8; 16] {
+/// Toglie gli zeri di riempimento (i messaggi delle versioni precedenti non ne hanno).
+fn unpad(b: &[u8]) -> &[u8] {
+    let end = b.iter().rposition(|&c| c != 0).map_or(0, |i| i + 1);
+    &b[..end]
+}
+
+/// Derivazione standard (BLAKE2s con chiave) per controllo del codice e codice di verifica:
+/// non espone la chiave e non riusa il cifrario.
+fn derive(key: &[u8; 32], label: &[u8]) -> [u8; 32] {
+    let mut m = <Blake2sMac256 as Mac>::new_from_slice(key).expect("chiave da 32 byte");
+    Mac::update(&mut m, b"SMS Privato E2E v2 ");
+    Mac::update(&mut m, label);
+    m.finalize().into_bytes().into()
+}
+
+/// Controllo dei codici creati dalle versioni fino alla 0.3.1 (solo per leggerli).
+/// MAC Poly1305 tramite l'AEAD con nonce fisso: lo si accetta ancora ma non si genera più.
+fn legacy_mac(key: &[u8; 32], label: &[u8]) -> [u8; 16] {
     let c = XChaCha20Poly1305::new(key.into());
     let ct = c
         .encrypt(XNonce::from_slice(&[0u8; 24]), Payload { msg: &[], aad: &[b"SMS Privato ", label].concat() })
@@ -166,7 +215,7 @@ pub fn decrypt_with_key(key: &[u8; 32], sms: &str) -> Result<Zeroizing<String>, 
     if plain.len() < 4 {
         return Err(E2eError::Malformed);
     }
-    String::from_utf8(plain[4..].to_vec()).map(Zeroizing::new).map_err(|_| E2eError::Malformed)
+    String::from_utf8(unpad(&plain[4..]).to_vec()).map(Zeroizing::new).map_err(|_| E2eError::Malformed)
 }
 
 pub fn looks_encrypted(sms: &str) -> bool {
@@ -178,6 +227,10 @@ fn parse(sms: &str) -> Result<Vec<u8>, E2eError> {
     let body = s.strip_prefix(PREFIX).ok_or(E2eError::NotEncrypted)?;
     let raw = unbase64(body).ok_or(E2eError::Malformed)?;
     if raw.len() < 1 + 24 + 16 + 4 {
+        return Err(E2eError::Malformed);
+    }
+    // un nonce tutto a zero non lo genera mai l'app: SMS costruito ad arte
+    if raw[1..25].iter().all(|&b| b == 0) {
         return Err(E2eError::Malformed);
     }
     Ok(raw)
@@ -192,7 +245,7 @@ pub fn new_key() -> Option<[u8; 32]> {
 fn code_for(key: &[u8; 32]) -> Zeroizing<String> {
     let mut b = Zeroizing::new(Vec::with_capacity(CODE_BYTES));
     b.extend_from_slice(key);
-    b.extend_from_slice(&mac(key, b"code")[..3]);
+    b.extend_from_slice(&derive(key, b"code")[..3]);
     let s = base32(&b);
     let groups: Vec<&str> = (0..s.len()).step_by(4).map(|i| &s[i..(i + 4).min(s.len())]).collect();
     Zeroizing::new(groups.join("-"))
@@ -217,7 +270,8 @@ pub fn parse_code(code: &str) -> Option<[u8; 32]> {
     }
     let mut key = [0u8; 32];
     key.copy_from_slice(&b[..32]);
-    (mac(&key, b"code")[..3] == b[32..]).then_some(key)
+    // controllo nuovo, oppure quello dei codici creati dalle versioni precedenti
+    (derive(&key, b"code")[..3] == b[32..] || legacy_mac(&key, b"code")[..3] == b[32..]).then_some(key)
 }
 
 // ---------------------------------------------------------------- portachiavi
@@ -239,18 +293,56 @@ impl KeyRing {
         self.entries.retain(|x| x.thread != e.thread);
         self.entries.push(e);
     }
+    /// Decifratura a mano con un codice. Se la chat ha già quella chiave passa dai suoi
+    /// controlli (ripetizioni comprese); altrimenti si usa una chiave temporanea con il ruolo
+    /// opposto al mittente, salvata nella chat solo con `remember`.
+    pub fn decrypt_manual(&mut self, thread: &str, key: [u8; 32], sms: &str, remember: bool, now_s: u64) -> Result<Zeroizing<String>, E2eError> {
+        if let Some(e) = self.get_mut(thread) {
+            if *e.key == key {
+                return e.decrypt(sms).map(|(t, _)| t);
+            }
+        }
+        let sender = *parse(sms)?.first().ok_or(E2eError::Malformed)?;
+        if sender > 1 {
+            return Err(E2eError::Malformed);
+        }
+        let mut tmp = Entry::new(thread, key, 1 - sender, now_s);
+        let (text, _) = tmp.decrypt(sms)?;
+        if remember {
+            self.set(tmp);
+        }
+        Ok(text)
+    }
+
+    /// Inverte il ruolo della chiave di una chat (quando entrambi l'hanno inserita). I nonce dei
+    /// messaggi già inviati diventano "visti": rimandati indietro non passano per messaggi dell'altro.
+    pub fn swap_role(&mut self, thread: &str) -> bool {
+        let Some(e) = self.get_mut(thread) else { return false };
+        e.role = 1 - e.role.min(1);
+        let sent = std::mem::take(&mut e.sent);
+        e.seen.extend(sent);
+        while e.seen.len() > SEEN_MAX * 2 {
+            e.seen.pop_front();
+        }
+        true
+    }
+
     pub fn remove(&mut self, thread: &str) {
         self.entries.retain(|x| x.thread != thread);
     }
 
     pub fn encode(&self) -> Zeroizing<Vec<u8>> {
         let mut w = W(Vec::new());
-        w.u8(1).u32(self.entries.len() as u32);
+        w.u8(3).u32(self.entries.len() as u32);
         for e in &self.entries {
             w.str(&e.thread);
             w.0.extend_from_slice(e.key.as_ref());
             w.u8(e.role).u64(e.created_s).u8(e.send_encrypted as u8).u32(e.seen.len() as u32);
             for s in &e.seen {
+                w.0.extend_from_slice(s);
+            }
+            w.u32(e.last_ts).u32(e.sent.len() as u32);
+            for s in &e.sent {
                 w.0.extend_from_slice(s);
             }
         }
@@ -259,7 +351,8 @@ impl KeyRing {
 
     pub fn decode(b: &[u8]) -> Option<KeyRing> {
         let mut r = R(b);
-        if r.u8()? != 1 {
+        let version = r.u8()?;
+        if !(1..=3).contains(&version) {
             return None;
         }
         let n = r.u32()? as usize;
@@ -278,7 +371,17 @@ impl KeyRing {
                 s.copy_from_slice(r.bytes(8)?);
                 seen.push_back(s);
             }
-            entries.push(Entry { thread, key, role, created_s, send_encrypted, seen });
+            let last_ts = if version >= 2 { r.u32()? } else { 0 };
+            let mut sent = VecDeque::new();
+            if version >= 3 {
+                let k = r.u32()? as usize;
+                for _ in 0..k {
+                    let mut s = [0u8; 8];
+                    s.copy_from_slice(r.bytes(8)?);
+                    sent.push_back(s);
+                }
+            }
+            entries.push(Entry { thread, key, role, created_s, send_encrypted, seen, last_ts, sent });
         }
         Some(KeyRing { entries })
     }
@@ -370,7 +473,7 @@ mod tests {
 
     #[test]
     fn andata_e_ritorno() {
-        let (a, mut b) = pair();
+        let (mut a, mut b) = pair();
         let sms = a.encrypt("Ciao è così 🎉", 1_700_000_000).unwrap();
         assert!(looks_encrypted(&sms));
         assert!(!sms.contains("Ciao"));
@@ -380,7 +483,6 @@ mod tests {
         assert_eq!(t.as_str(), "Ciao è così 🎉");
         assert_eq!(ts, 1_700_000_000);
         // risposta
-        let mut a = a;
         let r = b.encrypt("ricevuto", 1).unwrap();
         assert_eq!(a.decrypt(&r).unwrap().0.as_str(), "ricevuto");
         assert_eq!(a.fingerprint(), b.fingerprint());
@@ -388,7 +490,7 @@ mod tests {
 
     #[test]
     fn ripetuto_rimandato_e_alterato() {
-        let (a, mut b) = pair();
+        let (mut a, mut b) = pair();
         let sms = a.encrypt("uno", 1).unwrap();
         b.decrypt(&sms).unwrap();
         assert_eq!(b.decrypt(&sms).unwrap_err(), E2eError::Replay);
@@ -411,6 +513,35 @@ mod tests {
     }
 
     #[test]
+    fn replay_dopo_molti_messaggi_e_vecchi() {
+        let (mut a, mut b) = pair();
+        let old = a.encrypt("vecchio", 1_700_000_000).unwrap();
+        b.decrypt(&old).unwrap();
+        for i in 0..(SEEN_MAX as u64 + 5) {
+            b.decrypt(&a.encrypt("x", 1_700_000_000 + 10 * 86400 + i).unwrap()).unwrap();
+        }
+        // il nonce del vecchio non è più ricordato, ma l'ora di scrittura lo tradisce
+        assert_eq!(b.decrypt(&old).unwrap_err(), E2eError::Replay);
+    }
+
+    #[test]
+    fn decifratura_manuale_controlla_le_ripetizioni() {
+        let (mut a, b) = pair();
+        let mut ring = KeyRing::default();
+        ring.set(b);
+        let sms = a.encrypt("Paga 500 euro", 1).unwrap();
+        let key = parse_code(&a.code()).unwrap();
+        assert!(ring.get_mut("+392").unwrap().decrypt(&sms).is_ok());
+        // ripetuto: anche a mano viene rifiutato
+        assert_eq!(ring.decrypt_manual("+392", key, &sms, true, 0).unwrap_err(), E2eError::Replay);
+        // chat senza chiave: a mano funziona e, se richiesto, la chiave resta con il ruolo giusto
+        let mut ring2 = KeyRing::default();
+        assert_eq!(ring2.decrypt_manual("+391", key, &sms, true, 0).unwrap().as_str(), "Paga 500 euro");
+        assert_eq!(ring2.get("+391").unwrap().role, 1);
+        assert_eq!(ring2.decrypt_manual("+391", key, &sms, true, 0).unwrap_err(), E2eError::Replay);
+    }
+
+    #[test]
     fn codice_della_chiave() {
         let k = [7u8; 32];
         let c = code_for(&k);
@@ -427,7 +558,7 @@ mod tests {
 
     #[test]
     fn portachiavi_salvato() {
-        let (a, mut b) = pair();
+        let (mut a, mut b) = pair();
         b.decrypt(&a.encrypt("x", 1).unwrap()).unwrap();
         let mut ring = KeyRing::default();
         ring.set(a.clone());
@@ -438,6 +569,62 @@ mod tests {
         assert_eq!(b2.role, 1);
         // il nonce visto sopravvive al salvataggio
         assert!(b2.decrypt(&a.encrypt("y", 1).unwrap()).is_ok());
+    }
+
+    #[test]
+    fn lunghezza_nascosta() {
+        let (mut a, mut b) = pair();
+        let si = a.encrypt("sì", 1).unwrap();
+        let no = a.encrypt("no", 1).unwrap();
+        assert_eq!(si.len(), no.len());
+        assert_eq!(b.decrypt(&si).unwrap().0.as_str(), "sì");
+        assert_eq!(b.decrypt(&no).unwrap().0.as_str(), "no");
+        // 12 byte di testo + 4 di ora = 16: nessun riempimento in più
+        assert_eq!(b.decrypt(&a.encrypt("dodici byte!", 1).unwrap()).unwrap().0.as_str(), "dodici byte!");
+    }
+
+    #[test]
+    fn stessa_chiave_inserita_da_entrambi() {
+        let k = new_key().unwrap();
+        let mut ring_a = KeyRing::default();
+        let mut ring_b = KeyRing::default();
+        ring_a.set(Entry::new("b", k, 1, 0));
+        ring_b.set(Entry::new("a", k, 1, 0));
+        let m = ring_a.get_mut("b").unwrap().encrypt("ciao", 1).unwrap();
+        assert_eq!(ring_b.get_mut("a").unwrap().decrypt(&m).unwrap_err(), E2eError::SameRole);
+        // un mio messaggio rimandato a me resta "ripetuto", non "stesso ruolo"
+        assert_eq!(ring_a.get_mut("b").unwrap().decrypt(&m).unwrap_err(), E2eError::Replay);
+        // B cambia ruolo: ora si leggono a vicenda
+        assert!(ring_b.swap_role("a"));
+        assert_eq!(ring_b.get_mut("a").unwrap().decrypt(&m).unwrap().0.as_str(), "ciao");
+        let r = ring_b.get_mut("a").unwrap().encrypt("risposta", 2).unwrap();
+        assert_eq!(ring_a.get_mut("b").unwrap().decrypt(&r).unwrap().0.as_str(), "risposta");
+        // dopo il cambio, un vecchio messaggio di B rimandato a B non passa per uno di A
+        let mut ring_c = KeyRing::default();
+        ring_c.set(Entry::new("x", k, 1, 0));
+        let mine = ring_c.get_mut("x").unwrap().encrypt("mio", 1).unwrap();
+        ring_c.swap_role("x");
+        assert_eq!(ring_c.get_mut("x").unwrap().decrypt(&mine).unwrap_err(), E2eError::Replay);
+        // il cambio si salva
+        let back = KeyRing::decode(&ring_c.encode()).unwrap();
+        assert_eq!(back.get("x").unwrap().role, 0);
+    }
+
+    #[test]
+    fn nonce_a_zero_rifiutato_e_codici_vecchi_accettati() {
+        let mut raw = vec![0u8; 1 + 24 + 16 + 16];
+        raw[0] = 0;
+        let sms = format!("{PREFIX}{}", base64(&raw));
+        let (_, mut b) = pair();
+        assert_eq!(b.decrypt(&sms).unwrap_err(), E2eError::Malformed);
+        // codice nel formato delle versioni precedenti (controllo con il vecchio MAC)
+        let k = [9u8; 32];
+        let mut old = k.to_vec();
+        old.extend_from_slice(&legacy_mac(&k, b"code")[..3]);
+        assert_eq!(parse_code(&base32(&old)), Some(k));
+        // il codice nuovo è diverso ma porta alla stessa chiave
+        assert_ne!(code_for(&k).replace('-', ""), base32(&old));
+        assert_eq!(parse_code(&code_for(&k)), Some(k));
     }
 
     #[test]

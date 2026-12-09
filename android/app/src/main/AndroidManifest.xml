@@ -104,11 +104,16 @@
         <receiver android:name=".SentReceiver" android:exported="false" />
         <receiver android:name=".MmsResultReceiver" android:exported="false" />
 
-        <!-- Invio pianificato: sveglia (nostra) e riavvio/aggiornamento (solo dal sistema). -->
+        <!-- Invio pianificato: la sveglia arriva solo dall'app (non esportato). -->
         <receiver
             android:name=".ScheduledReceiver"
-            android:exported="true"
-            android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
+            android:exported="false" />
+
+        <!-- Riavvio e aggiornamento: azioni "protette" che solo il sistema può inviare.
+             Riarma soltanto la sveglia, non invia nulla da sé. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

@@ -46,7 +46,7 @@ object CrashReporter {
                 a.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("errore", report))
             }
             .setNegativeButton(tr("Chiudi"), null)
-            .show()
+            .showSafe()
             .findViewById<TextView>(android.R.id.message)?.apply { setTextIsSelectable(true); textSize = 11f }
     }
 }

@@ -45,6 +45,8 @@ class Prefs(private val ctx: Context) {
     var notify get() = bool("notify", true); set(v) = setBool("notify", v)
     /** Mostra il testo del messaggio nella notifica (con lo schermo sbloccato). */
     var notifyPreview get() = bool("notify_preview", true); set(v) = setBool("notify_preview", v)
+    /** Anteprima anche per gli SMS cifrati end-to-end (spenta di default: la notifica dice solo "Messaggio cifrato"). */
+    var notifyPreviewE2e get() = bool("notify_preview_e2e", false); set(v) = setBool("notify_preview_e2e", v)
     /** Sulla schermata di blocco le notifiche non mostrano mittente e testo (attivo di default). */
     var discreetLock get() = bool("discreet_lock", true); set(v) = setBool("discreet_lock", v)
 

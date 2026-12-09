@@ -86,20 +86,39 @@ object Scheduler {
     }
 }
 
-/** Sveglia dell'invio pianificato e riavvio del telefono (le sveglie non sopravvivono al riavvio). */
+/** Sveglia dell'invio pianificato. Non esportato: la manda solo AlarmManager per conto dell'app. */
 class ScheduledReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        // solo la nostra sveglia, il riavvio e l'aggiornamento dell'app
-        if (intent.action !in setOf(Scheduler.ACTION_FIRE, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) return
+        if (intent.action != Scheduler.ACTION_FIRE) return
         val app = ctx.applicationContext
         val pending = goAsync()
         Thread({
             try {
-                // sveglia, riavvio o aggiornamento: si invia ciò che è scaduto e si riarma
                 Scheduler.sendDue(app)
             } finally {
                 pending.finish()
             }
         }, "sms-scheduled").start()
+    }
+}
+
+/**
+ * Riavvio del telefono o aggiornamento dell'app: le sveglie non sopravvivono, si riarma quella del
+ * prossimo invio (se è già passata scatta subito e l'invio lo fa [ScheduledReceiver]).
+ * Esportato solo per ricevere azioni protette, che le altre app non possono inviare.
+ */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val action = intent.action
+        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val app = ctx.applicationContext
+        val pending = goAsync()
+        Thread({
+            try {
+                Scheduler.rearm(app)
+            } finally {
+                pending.finish()
+            }
+        }, "sms-boot").start()
     }
 }

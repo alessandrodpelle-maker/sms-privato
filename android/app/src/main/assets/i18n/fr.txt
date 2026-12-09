@@ -13,7 +13,6 @@
 12	Saisissez le code PIN
 13	Déverrouiller avec l'empreinte, le visage ou le code du téléphone
 14	Déverrouiller
-15	Code PIN erroné. Attendez 30 secondes
 16	Code PIN erroné
 17	Balayez vers la droite pour ouvrir
 18	Balayez pour ouvrir
@@ -242,9 +241,7 @@
 246	1 minute
 247	5 minutes
 248	Reverrouiller après
-249	Nouveau code PIN (au moins 4 chiffres)
 250	Répétez le code PIN
-251	Le code PIN doit comporter au moins 4 chiffres
 252	Les deux codes PIN ne correspondent pas
 253	Le fichier est protégé par un mot de passe de votre choix : sans lui, personne ne peut le lire. L'appli ne l'envoie nulle part, vous choisissez où l'enregistrer. Il sert aussi à passer à un nouveau téléphone.
 254	Exporter la sauvegarde
@@ -393,3 +390,22 @@
 400	Afficher comme le voit l'opérateur
 401	Afficher le texte déchiffré
 402	(texte chiffré non enregistré pour ce message)
+403	PIN incorrect. Patientez {0} secondes
+404	PIN incorrect. Patientez {0} minutes
+405	Message répété ou trop ancien : écarté par sécurité
+406	Non chiffré : peut ne pas venir de {0}
+407	Message répété : écarté
+408	Message répété, écarté
+409	Nouveau message en attente
+410	L'archive chiffrée ne s'est pas ouverte : le message est en sécurité et apparaîtra dès que l'archive sera disponible.
+411	Aperçu des messages chiffrés
+412	Afficher aussi dans la notification le texte déchiffré des SMS chiffrés de bout en bout
+413	Nouveau PIN (au moins {0} chiffres)
+414	Le PIN doit comporter au moins {0} chiffres
+415	Vous avez tous deux saisi la même clé : touchez pour corriger
+416	Changer le rôle de la clé
+417	Utile seulement si {0} et vous avez tous deux saisi la même clé (aucun ne l'a générée dans l'app) : dans ce cas les messages ne se déchiffrent pas. Changez le rôle sur un seul des deux téléphones.
+418	Changer de rôle
+419	Aucune clé pour cette conversation
+420	Rôle changé. Messages déchiffrés : {0}
+421	Rôle changé

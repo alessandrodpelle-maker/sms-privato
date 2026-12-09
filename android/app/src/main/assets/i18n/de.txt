@@ -13,7 +13,6 @@
 12	PIN eingeben
 13	Mit Fingerabdruck, Gesicht oder Telefon-PIN entsperren
 14	Entsperren
-15	Falsche PIN. 30 Sekunden warten
 16	Falsche PIN
 17	Nach rechts wischen zum Öffnen
 18	Wischen zum Öffnen
@@ -242,9 +241,7 @@
 246	1 Minute
 247	5 Minuten
 248	Erneut sperren nach
-249	Neue PIN (mindestens 4 Ziffern)
 250	PIN wiederholen
-251	Die PIN muss mindestens 4 Ziffern haben
 252	Die beiden PINs stimmen nicht überein
 253	Die Datei ist durch ein Passwort deiner Wahl geschützt: Ohne kann niemand sie lesen. Die App sendet sie nirgendwohin, du entscheidest, wo sie gespeichert wird. Sie dient auch zum Wechsel auf ein neues Telefon.
 254	Backup exportieren
@@ -393,3 +390,22 @@
 400	So anzeigen, wie der Anbieter es sieht
 401	Entschlüsselten Text anzeigen
 402	(verschlüsselter Text für diese Nachricht nicht gespeichert)
+403	Falsche PIN. Warte {0} Sekunden
+404	Falsche PIN. Warte {0} Minuten
+405	Wiederholte oder zu alte Nachricht: aus Sicherheitsgründen verworfen
+406	Nicht verschlüsselt: stammt möglicherweise nicht von {0}
+407	Wiederholte Nachricht: verworfen
+408	Wiederholte Nachricht, verworfen
+409	Neue Nachricht wartet
+410	Das verschlüsselte Archiv konnte nicht geöffnet werden: Die Nachricht ist sicher und erscheint, sobald das Archiv verfügbar ist.
+411	Vorschau verschlüsselter Nachrichten
+412	Auch den entschlüsselten Text von Ende-zu-Ende-verschlüsselten SMS in der Benachrichtigung zeigen
+413	Neue PIN (mindestens {0} Ziffern)
+414	Die PIN muss mindestens {0} Ziffern haben
+415	Ihr habt beide denselben Schlüssel eingegeben: tippen zum Beheben
+416	Rolle des Schlüssels ändern
+417	Nur nötig, wenn du und {0} beide denselben Schlüssel eingegeben habt (keiner hat ihn in der App erzeugt): Dann lassen sich die Nachrichten nicht entschlüsseln. Ändere die Rolle nur auf einem der beiden Telefone.
+418	Rolle ändern
+419	Kein Schlüssel für diesen Chat
+420	Rolle geändert. Entschlüsselte Nachrichten: {0}
+421	Rolle geändert
