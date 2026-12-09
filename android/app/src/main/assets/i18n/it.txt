@@ -404,7 +404,6 @@
 414	Il PIN deve avere almeno {0} cifre
 415	Avete inserito entrambi la stessa chiave: tocca per risolvere
 416	Cambia ruolo della chiave
-417	Serve solo se tu e {0} avete inserito entrambi la stessa chiave (nessuno dei due l'ha generata nell'app): in quel caso i messaggi non si decifrano. Cambia ruolo su uno solo dei due telefoni.
 418	Cambia ruolo
 420	Ruolo cambiato. Messaggi decifrati: {0}
 421	Ruolo cambiato
@@ -417,3 +416,6 @@
 428	Azzera
 429	Controllo dell'ora azzerato
 430	Operazione non riuscita
+431	Annulla il cambio di ruolo
+432	Ruolo ripristinato
+433	Serve solo se tu e {0} avete inserito entrambi la stessa chiave (nessuno dei due l'ha generata nell'app). Fallo solo se {0} ti conferma di averla inserita anche sul suo telefono, e su uno solo dei due telefoni: un tuo vecchio messaggio rimandato indietro da altri può sembrare lo stesso caso. Finché non arriva un messaggio decifrato puoi annullare dal menu della chiave.

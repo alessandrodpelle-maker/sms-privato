@@ -404,7 +404,6 @@
 414	El PIN debe tener al menos {0} cifras
 415	Ambos habéis introducido la misma clave: toca para resolverlo
 416	Cambiar el rol de la clave
-417	Solo hace falta si tú y {0} habéis introducido la misma clave (ninguno la generó en la app): en ese caso los mensajes no se descifran. Cambia el rol en uno solo de los dos teléfonos.
 418	Cambiar rol
 420	Rol cambiado. Mensajes descifrados: {0}
 421	Rol cambiado
@@ -417,3 +416,6 @@
 428	Restablecer
 429	Control de la hora restablecido
 430	Operación no realizada
+431	Deshacer el cambio de rol
+432	Rol restablecido
+433	Solo hace falta si tú y {0} habéis introducido la misma clave (ninguno la generó en la app). Hazlo solo si {0} te confirma que también la introdujo en su teléfono, y en uno solo de los dos teléfonos: un mensaje tuyo antiguo reenviado por otra persona puede parecer el mismo caso. Hasta que llegue un mensaje descifrado puedes deshacerlo desde el menú de la clave.

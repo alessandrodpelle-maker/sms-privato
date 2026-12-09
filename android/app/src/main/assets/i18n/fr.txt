@@ -404,7 +404,6 @@
 414	Le PIN doit comporter au moins {0} chiffres
 415	Vous avez tous deux saisi la même clé : touchez pour corriger
 416	Changer le rôle de la clé
-417	Utile seulement si {0} et vous avez tous deux saisi la même clé (aucun ne l'a générée dans l'app) : dans ce cas les messages ne se déchiffrent pas. Changez le rôle sur un seul des deux téléphones.
 418	Changer de rôle
 420	Rôle changé. Messages déchiffrés : {0}
 421	Rôle changé
@@ -417,3 +416,6 @@
 428	Réinitialiser
 429	Contrôle de l'heure réinitialisé
 430	Opération échouée
+431	Annuler le changement de rôle
+432	Rôle rétabli
+433	Utile seulement si {0} et vous avez tous deux saisi la même clé (aucun ne l'a générée dans l'app). Faites-le uniquement si {0} vous confirme l'avoir saisie aussi sur son téléphone, et sur un seul des deux téléphones : un de vos anciens messages renvoyé par quelqu'un d'autre peut ressembler au même cas. Tant qu'aucun message déchiffré n'est arrivé, vous pouvez annuler depuis le menu de la clé.

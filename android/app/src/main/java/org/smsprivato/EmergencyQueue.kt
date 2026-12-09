@@ -85,12 +85,20 @@ object EmergencyQueue {
      * lunghezza alterata) si salta cercando il marcatore del successivo.
      * Da chiamare solo quando l'archivio è aperto e i messaggi si possono salvare subito.
      */
+    /** Contenuto della coda: messaggi letti e record (cifrati, così come sono) che ora non si leggono. */
+    class Taken(val items: List<Item>, val unreadable: List<ByteArray>)
+
+    /** Record nel formato con marcatore, da ricopiare tale e quale. */
+    private fun rawRecord(b: ByteArray, off: Int, n: Int): ByteArray =
+        ByteArrayOutputStream(8 + n).also { o -> DataOutputStream(o).apply { write(MAGIC); writeInt(n); write(b, off, n) } }.toByteArray()
+
     @Synchronized
-    fun take(ctx: Context): List<Item> {
+    fun take(ctx: Context): Taken {
         val f = file(ctx)
-        if (!f.exists()) return emptyList()
-        val all = runCatching { f.readBytes() }.getOrElse { Log.e(TAG, "coda di emergenza non letta", it); return emptyList() }
+        if (!f.exists()) return Taken(emptyList(), emptyList())
+        val all = runCatching { f.readBytes() }.getOrElse { Log.e(TAG, "coda di emergenza non letta", it); return Taken(emptyList(), emptyList()) }
         val out = ArrayList<Item>()
+        val keep = ArrayList<ByteArray>()
         if (!magicAt(all, 0)) {
             // formato della 0.3.1 (senza marcatore): lettura in sequenza
             val d = DataInputStream(all.inputStream())
@@ -99,19 +107,25 @@ object EmergencyQueue {
                 if (n !in 29..MAX_RECORD) break
                 val rec = ByteArray(n)
                 if (runCatching { d.readFully(rec) }.isFailure) break
-                decrypt(rec, 0, n)?.let { out += it }
+                val item = decrypt(rec, 0, n)
+                if (item != null) out += item else keep += rawRecord(rec, 0, n)
             }
         } else {
             var i = 0
             while (i < all.size) {
                 if (!magicAt(all, i)) { i++; continue }
                 val n = if (i + 8 <= all.size) java.nio.ByteBuffer.wrap(all, i + 4, 4).int else -1
-                val item = if (n in 29..MAX_RECORD && i + 8 + n <= all.size) decrypt(all, i + 8, n) else null
-                if (item != null) { out += item; i += 8 + n } else i++
+                val whole = n in 29..MAX_RECORD && i + 8 + n <= all.size
+                val item = if (whole) decrypt(all, i + 8, n) else null
+                if (item != null) { out += item; i += 8 + n; continue }
+                // non si legge ora (es. Keystore momentaneamente non disponibile): si conserva cifrato.
+                // Si riprende a cercare dal byte dopo, nel caso la lunghezza fosse rovinata.
+                if (whole) rawRecord(all, i + 8, n).let { r -> if (keep.none { it.contentEquals(r) }) keep += r }
+                i++
             }
         }
         all.fill(0)
-        return out
+        return Taken(out, keep)
     }
 
     /**
@@ -119,12 +133,14 @@ object EmergencyQueue {
      * file nuovo e lo si rinomina: un'interruzione lascia la coda vecchia intera, mai una a metà.
      */
     @Synchronized
-    fun replace(ctx: Context, rest: List<Item>) {
+    fun replace(ctx: Context, rest: List<Item>, unreadable: List<ByteArray> = emptyList()) {
         val f = file(ctx)
-        if (rest.isEmpty()) { f.delete(); return }
+        if (rest.isEmpty() && unreadable.isEmpty()) { f.delete(); return }
         val tmp = File(f.path + ".tmp")
         try {
             FileOutputStream(tmp).use { out ->
+                // prima i record illeggibili, ricopiati così come sono (si riproveranno la prossima volta)
+                unreadable.forEach { out.write(it) }
                 rest.forEach { out.write(encode(it)) }
                 out.flush()
                 out.fd.sync()

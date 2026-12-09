@@ -174,7 +174,9 @@ object E2e {
 
     /** Gestione della chiave di una conversazione (dai dettagli della chat). */
     fun manage(a: BaseActivity, thread: String, name: String, changed: () -> Unit) {
-        MsgStore.run(a, { NativeCore.e2eStatus(thread) to NativeCore.e2eCanSwapRole(thread) }) { (status, canSwap) ->
+        MsgStore.run(a, {
+            Triple(NativeCore.e2eStatus(thread), NativeCore.e2eCanSwapRole(thread), NativeCore.e2eCanUndoSwapRole(thread))
+        }) { (status, canSwap, canUndo) ->
             if (status == 0) {
                 a.iconMenu(tr("Crittografia end-to-end"), listOf(
                     MenuEntry(R.drawable.ic_key, tr("Genera una chiave nuova")) { showGenerator(a, thread, name, changed) },
@@ -196,6 +198,13 @@ object E2e {
             ) + listOfNotNull(
                 // solo per chi ha inserito la chiave e non ha ancora ricevuto messaggi decifrati
                 if (canSwap) MenuEntry(R.drawable.ic_refresh, tr("Cambia ruolo della chiave")) { askSwapRole(a, thread, name, changed) } else null,
+                // finché non arriva un messaggio decifrato il cambio si può annullare
+                if (canUndo) MenuEntry(R.drawable.ic_refresh, tr("Annulla il cambio di ruolo")) {
+                    MsgStore.run(a, { NativeCore.e2eUndoSwapRole(thread) }) { ok ->
+                        a.toast(if (ok) tr("Ruolo ripristinato") else tr("Operazione non riuscita"))
+                        changed()
+                    }
+                } else null,
                 MenuEntry(R.drawable.ic_lock_clock, tr("Azzera il controllo dell'ora")) { askResetTime(a, thread, name, changed) },
             ) + listOf(
                 MenuEntry(R.drawable.ic_delete, tr("Rimuovi la chiave")) {
@@ -218,7 +227,7 @@ object E2e {
         AlertDialog.Builder(a)
             .setTitle(tr("Cambia ruolo della chiave"))
             .setMessage(
-                tr("Serve solo se tu e {0} avete inserito entrambi la stessa chiave (nessuno dei due l'ha generata nell'app): in quel caso i messaggi non si decifrano. Cambia ruolo su uno solo dei due telefoni.", name),
+                tr("Serve solo se tu e {0} avete inserito entrambi la stessa chiave (nessuno dei due l'ha generata nell'app). Fallo solo se {0} ti conferma di averla inserita anche sul suo telefono, e su uno solo dei due telefoni: un tuo vecchio messaggio rimandato indietro da altri può sembrare lo stesso caso. Finché non arriva un messaggio decifrato puoi annullare dal menu della chiave.", name),
             )
             .setPositiveButton(tr("Cambia ruolo")) { _, _ ->
                 MsgStore.run(a, { if (NativeCore.e2eSwapRole(thread)) unlockThread(thread) else -1 }) { n ->

@@ -988,6 +988,19 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_e2eCanSwapRole<'l>(mut env
     jbool(with_keys(false, Save::No, |k| Some(k.can_swap_role(&t))))
 }
 
+/// Annulla il cambio di ruolo (finché non è arrivato un messaggio decifrato).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_e2eUndoSwapRole<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jboolean {
+    let t = jstr(&mut env, &thread);
+    jbool(with_keys(false, Save::Must, |k| Some(k.undo_swap(&t))))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_e2eCanUndoSwapRole<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, thread: JString<'l>) -> jboolean {
+    let t = jstr(&mut env, &thread);
+    jbool(with_keys(false, Save::No, |k| Some(k.can_undo_swap(&t))))
+}
+
 fn status_text(r: Result<Zeroizing<String>, e2e::E2eError>) -> Zeroizing<String> {
     // primo carattere = esito: 0 decifrato, 1 chiave mancante o diversa, 2 ripetuto, 3 non valido,
     // 4 stesso ruolo (entrambi hanno inserito la chiave)

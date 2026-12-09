@@ -646,14 +646,23 @@ impl Store {
             let _ = fs::remove_file(&tmp);
             return Err(e);
         }
+        // il file nuovo si apre PRIMA di rinominarlo: dopo la rinomina non può più succedere di
+        // restare a scrivere nel file vecchio, ormai sostituito
+        let mut file = match OpenOptions::new().read(true).write(true).open(&tmp) {
+            Ok(f) => f,
+            Err(e) => {
+                let _ = fs::remove_file(&tmp);
+                return Err(e.into());
+            }
+        };
+        file.seek(SeekFrom::End(0))?;
         fs::rename(&tmp, &self.path)?;
         if let Some(dir) = self.path.parent() {
             if let Ok(d) = File::open(dir) {
                 let _ = d.sync_all();
             }
         }
-        self.file = OpenOptions::new().read(true).write(true).open(&self.path)?;
-        self.file.seek(SeekFrom::End(0))?;
+        self.file = file;
         self.file_id = file_id;
         self.seq = self.msgs.len() as u64;
         self.dead = 0;
