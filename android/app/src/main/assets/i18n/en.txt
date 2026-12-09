@@ -332,8 +332,6 @@
 352	Allow
 353	Scheduled: {0}
 354	Send now
-355	Change time
-356	Cancel sending
 357	MMS (experimental)
 358	Scheduled: 
 359	Photos and group messages. A new feature not yet tested with every carrier: if it causes problems, turn it off
@@ -444,3 +442,14 @@
 466	New group
 467	Choose at least two recipients
 468	Remove {0}
+469	Edit text
+470	Change date and time
+471	Delete this scheduled message? It won't be sent.
+472	Time already passed
+473	Sends {0}
+474	Increase {0}
+475	Decrease {0}
+476	{0} attachments
+477	Send the message?
+478	Ask before sending
+479	Before each send, shows recipient and text, to avoid messages sent by mistake

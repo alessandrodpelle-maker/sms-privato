@@ -332,8 +332,6 @@
 352	Permitir
 353	Agendado: {0}
 354	Enviar agora
-355	Alterar horário
-356	Cancelar envio
 357	MMS (experimental)
 358	Agendado: 
 359	Fotos e mensagens de grupo. Função nova, ainda não testada com todas as operadoras: se causar problemas, desative-a
@@ -444,3 +442,14 @@
 466	Novo grupo
 467	Escolha pelo menos dois destinatários
 468	Remover {0}
+469	Editar o texto
+470	Alterar data e hora
+471	Eliminar esta mensagem agendada? Não será enviada.
+472	A hora já passou
+473	Será enviada {0}
+474	Aumentar {0}
+475	Diminuir {0}
+476	{0} anexos
+477	Enviar a mensagem?
+478	Pedir confirmação antes de enviar
+479	Antes de cada envio mostra o destinatário e o texto, para evitar mensagens enviadas por engano

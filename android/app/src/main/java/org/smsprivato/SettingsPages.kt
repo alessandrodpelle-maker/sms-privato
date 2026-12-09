@@ -83,6 +83,7 @@ internal fun SettingsActivity.messages() {
         { prefs.deliveryReports }, iconRes = R.drawable.ic_check_circle,
     ) { prefs.deliveryReports = it }
     switchRow(tr("MMS (sperimentale)"), tr("Foto e messaggi di gruppo. Funzione nuova e non ancora provata con tutti gli operatori: se dà problemi, disattivala"), { prefs.mmsEnabled }, iconRes = R.drawable.ic_image) { prefs.mmsEnabled = it }
+    switchRow(tr("Chiedi conferma prima di inviare"), tr("Prima di ogni invio mostra destinatario e testo, per evitare messaggi partiti per errore"), { prefs.confirmSend }, iconRes = R.drawable.ic_send) { prefs.confirmSend = it }
     switchRow(tr("Invio con il tasto Invio"), tr("Il tasto Invio della tastiera manda il messaggio invece di andare a capo"), { prefs.enterSends }, iconRes = R.drawable.ic_quickreply) { prefs.enterSends = it }
     val subs = if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
         runCatching { getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList.orEmpty() }.getOrDefault(emptyList()) else emptyList()

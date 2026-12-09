@@ -21,7 +21,7 @@ import java.util.Calendar
  * Accetta solo orari futuri.
  */
 @SuppressLint("ClickableViewAccessibility")
-fun BaseActivity.pickDateTime(title: String, initial: Long, confirm: String, done: (Long) -> Unit) {
+fun BaseActivity.pickDateTime(title: String, initial: Long, confirm: String, confirmIcon: Int, done: (Long) -> Unit) {
     val pal = this.pal
     val is24 = android.text.format.DateFormat.is24HourFormat(this)
     val sel = Calendar.getInstance().apply {
@@ -38,7 +38,15 @@ fun BaseActivity.pickDateTime(title: String, initial: Long, confirm: String, don
     )
 
     val label = text(title, 14f, pal.textSecondary).apply { setPadding(dp(4), 0, dp(4), 0) }
-    val head = text(summary(), 28f, pal.text).apply { setPadding(dp(4), dp(6), dp(4), dp(14)) }
+    val head = text(summary(), 28f, pal.text).apply { setPadding(dp(4), dp(6), dp(4), dp(2)) }
+    /** "Partirà tra 4 minuti": l'orario scelto letto in relativo, per non sbagliare l'ora. */
+    fun relative(): String {
+        val now = System.currentTimeMillis()
+        if (sel.timeInMillis <= now) return tr("Orario già passato")
+        val rel = DateUtils.getRelativeTimeSpanString(sel.timeInMillis, now, DateUtils.MINUTE_IN_MILLIS).toString()
+        return tr("Partirà {0}", rel)
+    }
+    val rel = text(relative(), 13f, pal.primary).apply { setPadding(dp(4), 0, dp(4), dp(12)) }
     val rule = View(this).apply {
         setBackgroundColor(pal.divider)
         layoutParams = lp(MATCH, dp(1)).apply { leftMargin = -dp(20); rightMargin = -dp(20); bottomMargin = dp(8) }
@@ -77,6 +85,8 @@ fun BaseActivity.pickDateTime(title: String, initial: Long, confirm: String, don
 
     fun refresh() {
         head.text = summary()
+        rel.text = relative()
+        rel.setTextColor(if (sel.timeInMillis <= System.currentTimeMillis()) pal.red else pal.primary)
         val h = sel.get(Calendar.HOUR_OF_DAY)
         hourBox?.text = if (is24) "%02d".format(h) else (if (h % 12 == 0) 12 else h % 12).toString()
         minBox?.text = "%02d".format(sel.get(Calendar.MINUTE))
@@ -183,36 +193,49 @@ fun BaseActivity.pickDateTime(title: String, initial: Long, confirm: String, don
     }
     hourBox = spinBox(0, tr("Ore")) { roll(Calendar.HOUR_OF_DAY, it) }
     minBox = spinBox(1, tr("Minuti")) { roll(Calendar.MINUTE, it) }
-    val colon = text(":", 40f, pal.text, gravity = Gravity.CENTER).apply { setPadding(dp(10), 0, dp(10), 0) }
-    val timeRow = hbox(hourBox, colon, minBox).apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(4)) }
+    /** Freccia ˄ o ˅ sopra/sotto una casella: un passo per tocco. */
+    fun stepArrow(up: Boolean, desc: String, step: (Int) -> Unit) = icon(R.drawable.ic_chevron_up, pal.text, 28).apply {
+        rotation = if (up) 0f else 180f
+        contentDescription = desc
+        setPadding(dp(30), dp(4), dp(30), dp(4))
+        layoutParams = LinearLayout.LayoutParams(dp(88), dp(36))
+        background = ripple(pal.ripple, null, roundRect(android.graphics.Color.WHITE, dpf(18f)))
+        setOnClickListener { step(if (up) 1 else -1); refresh() }
+    }
+    fun column(box: View, name: String, step: (Int) -> Unit) = vbox(
+        stepArrow(true, tr("Aumenta {0}", name), step),
+        box,
+        stepArrow(false, tr("Diminuisci {0}", name), step),
+        text(name, 12f, pal.textSecondary, gravity = Gravity.CENTER).apply { layoutParams = lp(dp(88), WRAP) },
+    ).apply { gravity = Gravity.CENTER_HORIZONTAL }
+    val colon = text(":", 40f, pal.text, gravity = Gravity.CENTER).apply { setPadding(dp(10), 0, dp(10), dp(20)) }
+    val timeRow = hbox(
+        column(hourBox!!, tr("Ore")) { roll(Calendar.HOUR_OF_DAY, it) },
+        colon,
+        column(minBox!!, tr("Minuti")) { roll(Calendar.MINUTE, it) },
+    ).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(4)) }
     if (!is24) {
         ampmBox = text("", 18f, pal.text, gravity = Gravity.CENTER).apply {
-            layoutParams = lp(dp(64), dp(72)).apply { leftMargin = dp(10) }
+            layoutParams = lp(dp(64), dp(72)).apply { leftMargin = dp(10); bottomMargin = dp(20) }
             background = ripple(pal.ripple, roundRect(pal.surfaceVariant, dpf(12f)))
             setOnClickListener { roll(Calendar.HOUR_OF_DAY, 12); refresh() }
         }
         timeRow.addView(ampmBox)
     }
-    fun caption(s: String) = text(s, 12f, pal.textSecondary, gravity = Gravity.CENTER).apply { layoutParams = lp(dp(88), WRAP) }
-    val captions = hbox(caption(tr("Ore")), View(this).apply { layoutParams = lp(dp(36), 1) }, caption(tr("Minuti"))).apply {
-        gravity = Gravity.CENTER
-        if (!is24) addView(View(this@pickDateTime).apply { layoutParams = lp(dp(74), 1) })
-    }
 
-    val content = vbox(label, head, rule, monthRow, weekRow, grid, timeRow, captions).apply {
-        setPadding(dp(20), dp(24), dp(20), 0)
+    var dialog: android.app.AlertDialog? = null
+    val actions = dialogActions(confirm, confirmIcon, { dialog?.dismiss() }) {
+        // la finestra resta aperta se l'orario è già passato
+        if (sel.timeInMillis <= System.currentTimeMillis()) toast(tr("Scegli un orario futuro"))
+        else { dialog?.dismiss(); done(sel.timeInMillis) }
+    }
+    val content = vbox(label, head, rel, rule, monthRow, weekRow, grid, timeRow, actions).apply {
+        setPadding(dp(20), dp(24), dp(20), dp(16))
         grid.layoutParams = lp(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL }
     }
     buildMonth(); refresh()
 
-    val d = android.app.AlertDialog.Builder(this)
+    dialog = android.app.AlertDialog.Builder(this)
         .setView(ScrollView(this).apply { addView(content) })
-        .setNegativeButton(tr("Annulla"), null)
-        .setPositiveButton(confirm, null)
         .showSafe()
-    // la finestra resta aperta se l'orario è già passato
-    d.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-        if (sel.timeInMillis <= System.currentTimeMillis()) toast(tr("Scegli un orario futuro"))
-        else { d.dismiss(); done(sel.timeInMillis) }
-    }
 }

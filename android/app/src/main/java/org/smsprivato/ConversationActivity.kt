@@ -97,7 +97,11 @@ class ConversationActivity : BaseActivity() {
             transcriptMode = AbsListView.TRANSCRIPT_MODE_NORMAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
             clipToPadding = false
-            setOnItemLongClickListener { _, _, pos, _ -> messageMenu(msgs[pos]); true }
+            setOnItemLongClickListener { _, _, pos, _ ->
+                val m = msgs[pos]
+                if (m.folder == Folder.QUEUED) queuedMenu(m) else messageMenu(m)
+                true
+            }
             setOnItemClickListener { _, _, pos, _ -> onMessageTap(msgs[pos]) }
         }
         recipientHint = text("", 13f, pal.textSecondary, gravity = Gravity.CENTER).apply {
@@ -361,10 +365,12 @@ class ConversationActivity : BaseActivity() {
     // ---------- invio ----------
 
     /** [at] = orario dell'invio pianificato, null = subito. */
-    private fun send(at: Long? = null) {
+    private fun send(at: Long? = null, confirmed: Boolean = false) {
         val text = input.text.toString()
         val media = picked.toList()
-        if (text.isBlank() && media.isEmpty()) return
+        // mai messaggi vuoti o di soli spazi
+        if (text.isBlank() && media.isEmpty()) { if (text.isNotEmpty()) toast(tr("Scrivi prima il messaggio")); return }
+        if (at == null && !confirmed && Prefs(this).confirmSend) { confirmSend(text, media.size); return }
         if (!App.isDefaultSmsApp(this)) {
             AlertDialog.Builder(this)
                 .setMessage(tr("Per inviare SMS, SMS Privato deve essere l'app SMS predefinita."))
@@ -374,7 +380,7 @@ class ConversationActivity : BaseActivity() {
                 .setNegativeButton(tr("Annulla"), null).showSafe()
             return
         }
-        if (subs.size > 1 && subId < 0 && Prefs(this).sendSubId < 0) { pickSim { send(at) }; return }
+        if (subs.size > 1 && subId < 0 && Prefs(this).sendSubId < 0) { pickSim { send(at, confirmed) }; return }
         input.setText("")
         clearPicked()
         val a = address
@@ -396,6 +402,32 @@ class ConversationActivity : BaseActivity() {
         Thread({ SmsSender.send(applicationContext, a, text, sub); runOnUiThread { MsgStore.changed() } }, "sms-send").start()
     }
 
+    /** Conferma prima dell'invio (opzione nelle impostazioni): evita invii per errore. */
+    private fun confirmSend(body: String, attachments: Int) {
+        hideKeyboard()
+        val to = contactName.ifBlank { address.replace(",", ", ") }
+        val preview = body.trim().let { if (it.length > 300) it.take(300) + "…" else it }
+        val extra = if (attachments > 0) tr("{0} allegati", attachments) else null
+        var dialog: AlertDialog? = null
+        val actions = dialogActions(tr("Invia"), R.drawable.ic_send, { dialog?.dismiss() }) {
+            dialog?.dismiss()
+            send(null, confirmed = true)
+        }
+        val quote = text(listOfNotNull(preview.ifEmpty { null }, extra).joinToString("\n"), 16f, pal.text).apply {
+            background = roundRect(pal.surfaceVariant, dpf(16f))
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            maxLines = 8
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        val content = vbox(
+            text(tr("Inviare il messaggio?"), 22f, pal.text),
+            text(tr("A: {0}", to), 14f, pal.textSecondary).apply { setPadding(0, dp(6), 0, dp(14)) },
+            quote,
+            actions,
+        ).apply { setPadding(dp(24), dp(24), dp(24), dp(16)) }
+        dialog = AlertDialog.Builder(this).setView(content).showSafe()
+    }
+
     // ---------- invio pianificato ----------
 
     private fun whenLabel(t: Long): String = DateUtils.formatDateTime(
@@ -407,8 +439,14 @@ class ConversationActivity : BaseActivity() {
     private fun scheduleMenu(): Boolean {
         if (input.text.isBlank() && picked.isEmpty()) { toast(tr("Scrivi prima il messaggio")); return true }
         hideKeyboard()
-        pickDateTime(tr("Pianifica l'invio"), System.currentTimeMillis() + 3_600_000L, tr("Pianifica")) { send(it) }
+        pickDateTime(tr("Pianifica l'invio"), defaultScheduleTime(System.currentTimeMillis()), tr("Pianifica"), R.drawable.ic_schedule_send) { send(it) }
         return true
+    }
+
+    /** Orario proposto: i prossimi 5 minuti tondi, con almeno 2 minuti di anticipo (22:51 → 22:55). */
+    private fun defaultScheduleTime(now: Long): Long {
+        val step = 5 * 60_000L
+        return ((now + 2 * 60_000L) / step + 1) * step
     }
 
     private fun hideKeyboard() {
@@ -430,18 +468,56 @@ class ConversationActivity : BaseActivity() {
             .showSafe()
     }
 
-    /** Tocco su un messaggio pianificato: invia ora, cambia orario o annulla. */
+    /** Tocco o pressione lunga su un messaggio pianificato: invia ora, modifica, cambia orario, elimina. */
     private fun queuedMenu(m: Msg) {
         val app = applicationContext
-        iconMenu(tr("Pianificato: {0}", whenLabel(m.date)), listOf(
+        val entries = mutableListOf(
             MenuEntry(R.drawable.ic_send, tr("Invia ora")) { Thread { Scheduler.sendNow(app, m); Scheduler.rearm(app) }.start() },
-            MenuEntry(R.drawable.ic_edit, tr("Cambia orario")) {
-                pickDateTime(tr("Cambia orario"), m.date, tr("Salva")) { t -> Thread { Scheduler.reschedule(app, m.id, t); runOnUiThread { MsgStore.changed() } }.start() }
-            },
-            MenuEntry(R.drawable.ic_delete, tr("Annulla l'invio")) {
-                MsgStore.write(this, { NativeCore.storeDelete(m.id) }) { Thread { Scheduler.rearm(app) }.start() }
-            },
-        ))
+        )
+        if (!m.e2eLocked) entries += MenuEntry(R.drawable.ic_edit, tr("Modifica il testo")) { editQueued(m) }
+        entries += MenuEntry(R.drawable.ic_schedule_send, tr("Cambia data e ora")) {
+            pickDateTime(tr("Cambia data e ora"), m.date, tr("Salva"), R.drawable.ic_check) { t ->
+                Thread { Scheduler.reschedule(app, m.id, t); runOnUiThread { MsgStore.changed() } }.start()
+            }
+        }
+        entries += MenuEntry(R.drawable.ic_delete, tr("Elimina")) {
+            AlertDialog.Builder(this).setMessage(tr("Eliminare questo messaggio pianificato? Non verrà inviato."))
+                .setPositiveButton(tr("Elimina")) { _, _ ->
+                    MsgStore.write(this, { NativeCore.storeDelete(m.id) }) { Thread { Scheduler.rearm(app) }.start() }
+                }
+                .setNegativeButton(tr("Annulla"), null).showSafe()
+        }
+        iconMenu(tr("Pianificato: {0}", whenLabel(m.date)), entries)
+    }
+
+    /** Cambia il testo di un messaggio pianificato (resta uguale l'orario). */
+    private fun editQueued(m: Msg) {
+        val field = EditText(this).apply {
+            setText(m.body)
+            setSelection(text.length)
+            setTextColor(pal.text)
+            textSize = 16f
+            minLines = 2
+            maxLines = 8
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = if (Prefs(this@ConversationActivity).incognitoKeyboard) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
+            background = roundRect(pal.surfaceVariant, dpf(12f))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        var dialog: AlertDialog? = null
+        val actions = dialogActions(tr("Salva"), R.drawable.ic_check, { dialog?.dismiss() }) {
+            val body = field.text.toString()
+            if (body.isBlank() && m.attachments.isEmpty()) { toast(tr("Scrivi prima il messaggio")); return@dialogActions }
+            dialog?.dismiss()
+            MsgStore.write(this, { NativeCore.storeSetBody(m.id, body, m.flags) })
+        }
+        val content = vbox(text(tr("Modifica il testo"), 22f, pal.text), field, actions).apply {
+            setPadding(dp(24), dp(24), dp(24), dp(16))
+            (field.layoutParams as LinearLayout.LayoutParams).topMargin = dp(16)
+        }
+        dialog = AlertDialog.Builder(this).setView(content).showSafe()
+        dialog?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        field.requestFocus()
     }
 
     private fun retry(m: Msg) {

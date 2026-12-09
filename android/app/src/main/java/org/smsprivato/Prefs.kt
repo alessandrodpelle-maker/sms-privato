@@ -59,6 +59,8 @@ class Prefs(private val ctx: Context) {
     /** Blocca screenshot, registrazioni dello schermo e anteprima nelle app recenti (attivo di default: sono messaggi privati). */
     var blockScreenshots get() = bool("no_screenshots", true); set(v) = setBool("no_screenshots", v)
     /** La tastiera non impara le parole scritte (flag "nessun apprendimento personalizzato"). */
+    /** Chiede conferma prima di ogni invio (contro gli invii per errore). */
+    var confirmSend get() = bool("confirm_send", false); set(v) = setBool("confirm_send", v)
     var incognitoKeyboard get() = bool("incognito_keyboard", true); set(v) = setBool("incognito_keyboard", v)
 
     // --- Filtro spam ---

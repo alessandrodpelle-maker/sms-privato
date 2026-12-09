@@ -332,8 +332,6 @@
 352	Erlauben
 353	Geplant: {0}
 354	Jetzt senden
-355	Uhrzeit ändern
-356	Senden abbrechen
 357	MMS (experimentell)
 358	Geplant: 
 359	Fotos und Gruppennachrichten. Neue Funktion, noch nicht mit allen Anbietern getestet: bei Problemen ausschalten
@@ -444,3 +442,14 @@
 466	Neue Gruppe
 467	Mindestens zwei Empfänger wählen
 468	{0} entfernen
+469	Text bearbeiten
+470	Datum und Uhrzeit ändern
+471	Diese geplante Nachricht löschen? Sie wird nicht gesendet.
+472	Uhrzeit bereits vorbei
+473	Wird {0} gesendet
+474	{0} erhöhen
+475	{0} verringern
+476	{0} Anhänge
+477	Nachricht senden?
+478	Vor dem Senden nachfragen
+479	Zeigt vor jedem Senden Empfänger und Text, um versehentlich gesendete Nachrichten zu vermeiden

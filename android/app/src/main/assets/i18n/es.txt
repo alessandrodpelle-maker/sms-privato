@@ -332,8 +332,6 @@
 352	Permitir
 353	Programado: {0}
 354	Enviar ahora
-355	Cambiar hora
-356	Cancelar el envío
 357	MMS (experimental)
 358	Programado: 
 359	Fotos y mensajes de grupo. Función nueva aún no probada con todos los operadores: si da problemas, desactívala
@@ -444,3 +442,14 @@
 466	Nuevo grupo
 467	Elige al menos dos destinatarios
 468	Quitar {0}
+469	Editar el texto
+470	Cambiar fecha y hora
+471	¿Eliminar este mensaje programado? No se enviará.
+472	La hora ya ha pasado
+473	Se enviará {0}
+474	Aumentar {0}
+475	Disminuir {0}
+476	{0} adjuntos
+477	¿Enviar el mensaje?
+478	Pedir confirmación antes de enviar
+479	Antes de cada envío muestra destinatario y texto, para evitar mensajes enviados por error

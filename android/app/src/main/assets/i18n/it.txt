@@ -332,8 +332,6 @@
 352	Consenti
 353	Pianificato: {0}
 354	Invia ora
-355	Cambia orario
-356	Annulla l'invio
 357	MMS (sperimentale)
 358	Pianificato: 
 359	Foto e messaggi di gruppo. Funzione nuova e non ancora provata con tutti gli operatori: se dà problemi, disattivala
@@ -444,3 +442,14 @@
 466	Nuovo gruppo
 467	Scegli almeno due destinatari
 468	Rimuovi {0}
+469	Modifica il testo
+470	Cambia data e ora
+471	Eliminare questo messaggio pianificato? Non verrà inviato.
+472	Orario già passato
+473	Partirà {0}
+474	Aumenta {0}
+475	Diminuisci {0}
+476	{0} allegati
+477	Inviare il messaggio?
+478	Chiedi conferma prima di inviare
+479	Prima di ogni invio mostra destinatario e testo, per evitare messaggi partiti per errore
