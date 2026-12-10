@@ -537,9 +537,6 @@
 565	Não está mais fixada
 566	Fixada no topo
 567	Removida do spam
-568	Mover {0} para o spam?
-569	Mover
-570	Bloquear {0}? As mensagens irão para o spam.
 571	No máximo {0} destinatários
 572	Lista de transmissão
 573	Escolha as pessoas da lista
@@ -548,7 +545,6 @@
 576	Ações
 577	Deslizar para a direita
 578	Deslizar para a esquerda
-579	Apagar, Spam e Bloquear pedem confirmação; as outras ações podem ser desfeitas por alguns segundos.
 580	Teste
 581	Vibrar ao acionar
 582	Uma vibração curta quando a ação está pronta
@@ -559,3 +555,27 @@
 587	Bloquear o número
 588	Nenhuma
 589	Exemplo
+590	Mover esta mensagem para a lixeira?
+591	Conversa movida para a lixeira
+592	Conversa excluída
+593	Movida para spam
+594	{0} bloqueado
+595	Lixeira
+596	Mover toda a conversa para a lixeira?
+597	Usar a lixeira
+598	As mensagens excluídas continuam recuperáveis
+599	Esvaziar a lixeira automaticamente
+600	Esvaziar a lixeira após
+601	Abrir a lixeira
+602	Importação
+603	Sem confirmação: após cada ação aparece "Desfazer" por alguns segundos.
+604	Esvaziar
+605	{0} mensagens · {1}
+606	A lixeira está vazia.
+607	A lixeira está desativada: as mensagens excluídas não chegam mais aqui.
+608	Esvaziamento automático: {0}
+609	Restaurar
+610	Restaurada
+611	Excluir para sempre
+612	Excluir estas mensagens para sempre? Não é possível desfazer.
+613	Esvaziar a lixeira? As mensagens serão excluídas para sempre.

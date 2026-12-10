@@ -138,6 +138,8 @@ enum Op {
     SetStatus { id: u64, folder: Folder, status: i32 },
     Delete(u64),
     DeleteThread(String),
+    /// Nel cestino dal momento `at` (ms); 0 = ripristinato.
+    SetTrash { id: u64, at: i64 },
 }
 
 pub struct Store {
@@ -150,6 +152,8 @@ pub struct Store {
     msgs: BTreeMap<u64, Message>,
     /// Indice conversazione → id dei suoi messaggi: aprire una chat non scorre tutto l'archivio.
     by_thread: HashMap<String, BTreeSet<u64>>,
+    /// Messaggi nel cestino → quando ci sono finiti. Non compaiono in chat, elenco e ricerca.
+    trashed: HashMap<u64, i64>,
     next_id: u64,
     /// Record che non descrivono più nulla di vivo (sovrascritti o eliminati).
     dead: u64,
@@ -199,6 +203,7 @@ impl Store {
             seq: 0,
             msgs: BTreeMap::new(),
             by_thread: HashMap::new(),
+            trashed: HashMap::new(),
             next_id: 1,
             dead: 0,
         };
@@ -345,6 +350,7 @@ impl Store {
             }
             Op::Delete(id) => {
                 self.dead += 1;
+                self.trashed.remove(&id);
                 if let Some(old) = self.msgs.remove(&id) {
                     self.dead += 1;
                     self.unindex(&old.thread, id);
@@ -353,9 +359,18 @@ impl Store {
             Op::DeleteThread(t) => {
                 self.dead += 1;
                 for id in self.by_thread.remove(&t).unwrap_or_default() {
+                    self.trashed.remove(&id);
                     if self.msgs.remove(&id).is_some() {
                         self.dead += 1;
                     }
+                }
+            }
+            Op::SetTrash { id, at } => {
+                self.dead += 1;
+                if at != 0 && self.msgs.contains_key(&id) {
+                    self.trashed.insert(id, at);
+                } else {
+                    self.trashed.remove(&id);
                 }
             }
         }
@@ -370,9 +385,18 @@ impl Store {
         }
     }
 
-    /// I messaggi di una conversazione, in ordine di id.
+    /// I messaggi di una conversazione, in ordine di id (senza quelli nel cestino).
     fn in_thread<'a>(&'a self, thread: &str) -> impl Iterator<Item = &'a Message> + 'a {
-        self.by_thread.get(thread).into_iter().flatten().filter_map(|id| self.msgs.get(id))
+        self.by_thread
+            .get(thread)
+            .into_iter()
+            .flatten()
+            .filter(|id| !self.trashed.contains_key(id))
+            .filter_map(|id| self.msgs.get(id))
+    }
+
+    fn is_trashed(&self, m: &Message) -> bool {
+        self.trashed.contains_key(&m.id)
     }
 
     fn append(&mut self, op: Op) -> Result<(), StoreError> {
@@ -489,8 +513,14 @@ impl Store {
     }
 
     pub fn delete_thread(&mut self, thread: &str) -> Result<(), StoreError> {
-        let files: Vec<String> =
-            self.in_thread(thread).flat_map(|m| m.attachments.iter().map(|a| a.file.clone())).collect();
+        let files: Vec<String> = self
+            .by_thread
+            .get(thread)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.msgs.get(id))
+            .flat_map(|m| m.attachments.iter().map(|a| a.file.clone()))
+            .collect();
         self.remove_files(&files);
         if !self.by_thread.contains_key(thread) {
             return Ok(());
@@ -544,7 +574,7 @@ impl Store {
             count: u32,
         }
         let mut map: HashMap<&str, Acc> = HashMap::with_capacity(self.by_thread.len());
-        for m in self.msgs.values().filter(|m| (m.folder == Folder::Spam) == spam) {
+        for m in self.msgs.values().filter(|m| (m.folder == Folder::Spam) == spam && !self.is_trashed(m)) {
             let e = map.entry(m.thread.as_str()).or_insert(Acc { last: m, unread: 0, count: 0 });
             e.count += 1;
             if !m.read && m.folder == Folder::Inbox {
@@ -600,15 +630,86 @@ impl Store {
         };
         let mut v: Vec<&Message> = match thread {
             Some(t) => self.in_thread(t).filter(|m| hit(m)).collect(),
-            None => self.msgs.values().filter(|m| hit(m)).collect(),
+            None => self.msgs.values().filter(|m| !self.is_trashed(m) && hit(m)).collect(),
         };
         v.sort_by(|a, b| b.date_ms.cmp(&a.date_ms).then(b.id.cmp(&a.id)));
         v.truncate(limit);
         v
     }
 
+    /// Tutti i messaggi fuori dal cestino (backup, coda dei pianificati).
     pub fn all(&self) -> impl Iterator<Item = &Message> {
+        self.msgs.values().filter(|m| !self.is_trashed(m))
+    }
+
+    // ---------- cestino ----------
+
+    /// Sposta nel cestino dei messaggi (restano cifrati nell'archivio, con i loro allegati).
+    pub fn trash(&mut self, ids: &[u64], at: i64) -> Result<usize, StoreError> {
+        let ops: Vec<Op> = ids
+            .iter()
+            .filter(|id| self.msgs.contains_key(id) && !self.trashed.contains_key(id))
+            .map(|&id| Op::SetTrash { id, at: at.max(1) })
+            .collect();
+        let n = ops.len();
+        self.append_many(ops)?;
+        Ok(n)
+    }
+
+    /// Sposta nel cestino tutta una conversazione.
+    pub fn trash_thread(&mut self, thread: &str, at: i64) -> Result<usize, StoreError> {
+        let ids: Vec<u64> = self.in_thread(thread).map(|m| m.id).collect();
+        self.trash(&ids, at)
+    }
+
+    /// Riporta dei messaggi dal cestino nelle loro chat.
+    pub fn restore(&mut self, ids: &[u64]) -> Result<usize, StoreError> {
+        let ops: Vec<Op> =
+            ids.iter().filter(|id| self.trashed.contains_key(id)).map(|&id| Op::SetTrash { id, at: 0 }).collect();
+        let n = ops.len();
+        self.append_many(ops)?;
+        Ok(n)
+    }
+
+    /// Annulla lo spostamento nel cestino di una conversazione fatto all'istante `at`.
+    pub fn restore_thread(&mut self, thread: &str, at: i64) -> Result<usize, StoreError> {
+        let ids: Vec<u64> = self
+            .by_thread
+            .get(thread)
+            .into_iter()
+            .flatten()
+            .filter(|id| self.trashed.get(id) == Some(&at.max(1)))
+            .copied()
+            .collect();
+        self.restore(&ids)
+    }
+
+    /// Anche i messaggi nel cestino (per non reimportare quello che l'utente ha eliminato).
+    pub fn all_with_trash(&self) -> impl Iterator<Item = &Message> {
         self.msgs.values()
+    }
+
+    /// Il contenuto del cestino, dall'ultimo eliminato; con la data in cui ci è finito ogni messaggio.
+    pub fn trashed(&self) -> Vec<(&Message, i64)> {
+        let mut v: Vec<(&Message, i64)> =
+            self.trashed.iter().filter_map(|(id, at)| self.msgs.get(id).map(|m| (m, *at))).collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.id.cmp(&a.0.id)));
+        v
+    }
+
+    /// Elimina per sempre i messaggi finiti nel cestino prima di `before_ms` (i64::MAX = tutti).
+    pub fn empty_trash(&mut self, before_ms: i64) -> Result<usize, StoreError> {
+        let old: Vec<u64> = self.trashed.iter().filter(|(_, at)| **at < before_ms).map(|(id, _)| *id).collect();
+        let files: Vec<String> = old
+            .iter()
+            .filter_map(|id| self.msgs.get(id))
+            .flat_map(|m| m.attachments.iter().map(|a| a.file.clone()))
+            .collect();
+        self.remove_files(&files);
+        if !old.is_empty() {
+            self.append_many(old.iter().map(|&id| Op::Delete(id)).collect())?;
+        }
+        Ok(old.len())
     }
 
     // ---------- allegati ----------
@@ -703,7 +804,8 @@ impl Store {
     pub fn compact(&mut self) -> Result<(), StoreError> {
         let file_id = random16()?;
         let tmp = self.path.with_extension("tmp");
-        let ops = self.msgs.values().cloned().map(Op::Put);
+        let trash: Vec<Op> = self.trashed.iter().map(|(&id, &at)| Op::SetTrash { id, at }).collect();
+        let ops = self.msgs.values().cloned().map(Op::Put).chain(trash);
         if let Err(e) = write_new(&tmp, &self.cipher, &file_id, ops) {
             let _ = fs::remove_file(&tmp);
             return Err(e);
@@ -974,6 +1076,7 @@ fn encode_op(op: &Op) -> Vec<u8> {
         Op::SetStatus { id, folder, status } => w.u8(4).u64(*id).u8(*folder as u8).i32(*status),
         Op::Delete(id) => w.u8(5).u64(*id),
         Op::DeleteThread(t) => w.u8(6).str(t),
+        Op::SetTrash { id, at } => w.u8(10).u64(*id).i64(*at),
     };
     w.0
 }
@@ -999,6 +1102,7 @@ fn decode_op(b: &[u8]) -> Option<Op> {
             m.raw = r.str()?;
             m
         }),
+        10 => Op::SetTrash { id: r.u64()?, at: r.i64()? },
         _ => return None,
     };
     r.0.is_empty().then_some(op)
@@ -1058,6 +1162,43 @@ mod tests {
         assert!(s.messages("b").is_empty() && s.threads(false).is_empty());
         s.compact().unwrap();
         assert!(Store::open(&p, &key).unwrap().is_empty());
+    }
+
+    #[test]
+    fn cestino_nasconde_ripristina_e_sopravvive_alla_compattazione() {
+        let p = tmp("cestino");
+        {
+            let mut s = Store::open(&p, &K).unwrap();
+            let a = s.insert(msg("a", "uno", 1, Folder::Inbox)).unwrap();
+            let b = s.insert(msg("a", "due", 2, Folder::Inbox)).unwrap();
+            let c = s.insert(msg("b", "tre", 3, Folder::Queued)).unwrap();
+            assert_eq!(s.trash(&[a], 100).unwrap(), 1);
+            assert_eq!(s.messages("a").len(), 1);
+            assert!(s.search("uno", 10).is_empty());
+            assert_eq!(s.trash_thread("b", 200).unwrap(), 1);
+            // un pianificato nel cestino non parte: non è più tra i messaggi vivi
+            assert!(!s.all().any(|m| m.id == c));
+            assert!(s.threads(false).iter().all(|t| t.thread == "a"));
+            assert_eq!(s.trashed().iter().map(|(m, _)| m.id).collect::<Vec<_>>(), vec![c, a]);
+            assert_eq!(s.restore_thread("b", 200).unwrap(), 1);
+            assert!(s.all().any(|m| m.id == c));
+            s.trash(&[b], 300).unwrap();
+            s.compact().unwrap();
+        }
+        let mut s = Store::open(&p, &K).unwrap();
+        assert_eq!(s.trashed().len(), 2);
+        assert_eq!(s.messages("a").len(), 0);
+        // svuotamento: prima i più vecchi di 200, poi tutto
+        assert_eq!(s.empty_trash(200).unwrap(), 1);
+        assert_eq!(s.trashed().len(), 1);
+        assert_eq!(s.empty_trash(i64::MAX).unwrap(), 1);
+        assert!(s.trashed().is_empty());
+        assert_eq!(s.len(), 1);
+        drop(s);
+        let s = Store::open(&p, &K).unwrap();
+        assert_eq!(s.len(), 1);
+        assert!(s.trashed().is_empty());
+        let _ = fs::remove_file(&p);
     }
 
     #[test]

@@ -297,6 +297,53 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeDelete(_env: JNIEnv, 
     jbool(with_store(false, |s| Some(s.delete(id as u64).is_ok())))
 }
 
+// ---------- cestino ----------
+
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeTrash(_env: JNIEnv, _c: JClass, id: jlong, at_ms: jlong) -> jboolean {
+    jbool(with_store(false, |s| Some(s.trash(&[id as u64], at_ms).is_ok())))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeTrashThread<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    thread: JString<'l>,
+    at_ms: jlong,
+) -> jint {
+    let t = jstr(&mut env, &thread);
+    with_store(-1, |s| s.trash_thread(&t, at_ms).ok().map(|n| n as jint))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeRestore(_env: JNIEnv, _c: JClass, id: jlong) -> jboolean {
+    jbool(with_store(false, |s| Some(s.restore(&[id as u64]).is_ok())))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeRestoreThread<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    thread: JString<'l>,
+    at_ms: jlong,
+) -> jint {
+    let t = jstr(&mut env, &thread);
+    with_store(-1, |s| s.restore_thread(&t, at_ms).ok().map(|n| n as jint))
+}
+
+/// Il cestino, dall'ultimo eliminato.
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeTrashList(mut env: JNIEnv, _c: JClass) -> jbyteArray {
+    let b = with_store(Zeroizing::new(Vec::new()), |s| Some(encode_messages(s.trashed().into_iter().map(|(m, _)| m))));
+    out_bytes(&mut env, &b)
+}
+
+/// Svuota il cestino: i messaggi entrati prima di `before_ms` (Long.MAX_VALUE = tutti).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeEmptyTrash(_env: JNIEnv, _c: JClass, before_ms: jlong) -> jint {
+    with_store(-1, |s| s.empty_trash(before_ms).ok().map(|n| n as jint))
+}
+
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_storeSetThreadSpam<'l>(
     mut env: JNIEnv<'l>,
@@ -453,7 +500,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeImport<'l>(
             Some(())
         })?;
         // doppioni: impronta di conversazione, data, cartella e testo (non una copia dei testi)
-        let mut seen: std::collections::HashSet<[u8; 16]> = s.all().map(dedup_key).collect();
+        let mut seen: std::collections::HashSet<[u8; 16]> = s.all_with_trash().map(dedup_key).collect();
         // a blocchi: una sola scrittura su disco per blocco invece che per messaggio
         let mut added = 0;
         let mut batch = Vec::with_capacity(IMPORT_BATCH.min(count));

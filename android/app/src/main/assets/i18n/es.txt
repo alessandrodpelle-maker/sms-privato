@@ -537,9 +537,6 @@
 565	Ya no está fijada
 566	Fijada arriba
 567	Quitada del spam
-568	¿Mover {0} al spam?
-569	Mover
-570	¿Bloquear {0}? Sus mensajes irán al spam.
 571	Máximo {0} destinatarios
 572	Lista de difusión
 573	Elige las personas de la lista
@@ -548,7 +545,6 @@
 576	Acciones
 577	Deslizar a la derecha
 578	Deslizar a la izquierda
-579	Eliminar, Spam y Bloquear piden confirmación; las demás acciones se pueden deshacer durante unos segundos.
 580	Prueba
 581	Vibrar al activarse
 582	Una vibración breve cuando la acción está lista
@@ -559,3 +555,27 @@
 587	Bloquear el número
 588	Ninguna
 589	Ejemplo
+590	¿Mover este mensaje a la papelera?
+591	Conversación movida a la papelera
+592	Conversación eliminada
+593	Movida a spam
+594	{0} bloqueado
+595	Papelera
+596	¿Mover toda la conversación a la papelera?
+597	Usar la papelera
+598	Los mensajes eliminados siguen siendo recuperables
+599	Vaciar la papelera automáticamente
+600	Vaciar la papelera después de
+601	Abrir la papelera
+602	Importación
+603	Sin confirmación: tras cada acción aparece "Deshacer" durante unos segundos.
+604	Vaciar
+605	{0} mensajes · {1}
+606	La papelera está vacía.
+607	La papelera está desactivada: los mensajes eliminados ya no llegan aquí.
+608	Vaciado automático: {0}
+609	Restaurar
+610	Restaurada
+611	Eliminar para siempre
+612	¿Eliminar estos mensajes para siempre? No se puede deshacer.
+613	¿Vaciar la papelera? Los mensajes se eliminarán para siempre.

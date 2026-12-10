@@ -20,6 +20,13 @@ object NativeCore {
     @JvmStatic external fun storeSetThreadSpam(thread: String, spam: Boolean): Boolean
     @JvmStatic external fun storeDelete(id: Long): Boolean
     @JvmStatic external fun storeDeleteThread(thread: String): Boolean
+    /** Cestino: [atMs] = quando ci entrano (serve per lo svuotamento automatico e per annullare). */
+    @JvmStatic external fun storeTrash(id: Long, atMs: Long): Boolean
+    @JvmStatic external fun storeTrashThread(thread: String, atMs: Long): Int
+    @JvmStatic external fun storeRestore(id: Long): Boolean
+    @JvmStatic external fun storeRestoreThread(thread: String, atMs: Long): Int
+    @JvmStatic external fun storeTrashList(): ByteArray?
+    @JvmStatic external fun storeEmptyTrash(beforeMs: Long): Int
     @JvmStatic external fun storeDeleteOlderThan(beforeMs: Long): Int
     @JvmStatic external fun storeThreads(spam: Boolean): ByteArray?
     @JvmStatic external fun storeMessages(thread: String): ByteArray?

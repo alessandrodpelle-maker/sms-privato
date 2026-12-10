@@ -537,9 +537,6 @@
 565	Nicht mehr angeheftet
 566	Oben angeheftet
 567	Aus dem Spam entfernt
-568	{0} in den Spam verschieben?
-569	Verschieben
-570	{0} blockieren? Die Nachrichten landen im Spam.
 571	Höchstens {0} Empfänger
 572	Broadcast-Liste
 573	Wähle die Personen der Liste
@@ -548,7 +545,6 @@
 576	Aktionen
 577	Nach rechts wischen
 578	Nach links wischen
-579	Löschen, Spam und Blockieren fragen nach; die anderen Aktionen lassen sich einige Sekunden lang rückgängig machen.
 580	Ausprobieren
 581	Vibration beim Auslösen
 582	Eine kurze Vibration, wenn die Aktion bereit ist
@@ -559,3 +555,27 @@
 587	Nummer blockieren
 588	Keine
 589	Beispiel
+590	Diese Nachricht in den Papierkorb verschieben?
+591	Unterhaltung in den Papierkorb verschoben
+592	Unterhaltung gelöscht
+593	In Spam verschoben
+594	{0} blockiert
+595	Papierkorb
+596	Die ganze Unterhaltung in den Papierkorb verschieben?
+597	Papierkorb verwenden
+598	Gelöschte Nachrichten bleiben wiederherstellbar
+599	Papierkorb automatisch leeren
+600	Papierkorb leeren nach
+601	Papierkorb öffnen
+602	Import
+603	Keine Bestätigung: Nach jeder Aktion erscheint einige Sekunden lang „Rückgängig“.
+604	Leeren
+605	{0} Nachrichten · {1}
+606	Der Papierkorb ist leer.
+607	Der Papierkorb ist aus: Gelöschte Nachrichten landen nicht mehr hier.
+608	Automatisches Leeren: {0}
+609	Wiederherstellen
+610	Wiederhergestellt
+611	Endgültig löschen
+612	Diese Nachrichten endgültig löschen? Das kann nicht rückgängig gemacht werden.
+613	Papierkorb leeren? Die Nachrichten werden endgültig gelöscht.

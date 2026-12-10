@@ -537,9 +537,6 @@
 565	Non più fissata in alto
 566	Fissata in alto
 567	Tolta dallo spam
-568	Spostare {0} nello spam?
-569	Sposta
-570	Bloccare {0}? I suoi messaggi andranno nello spam.
 571	Massimo {0} destinatari
 572	Lista broadcast
 573	Scegli le persone della lista
@@ -548,7 +545,6 @@
 576	Azioni
 577	Scorri verso destra
 578	Scorri verso sinistra
-579	Elimina, Spam e Blocca chiedono conferma; le altre azioni si possono annullare per qualche secondo.
 580	Prova
 581	Vibrazione allo scatto
 582	Una vibrazione breve quando l'azione è pronta
@@ -559,3 +555,27 @@
 587	Blocca il numero
 588	Nessuna
 589	Esempio
+590	Spostare questo messaggio nel cestino?
+591	Conversazione spostata nel cestino
+592	Conversazione eliminata
+593	Spostata nello spam
+594	{0} bloccato
+595	Cestino
+596	Spostare tutta la conversazione nel cestino?
+597	Usa il cestino
+598	I messaggi eliminati restano recuperabili
+599	Svuota automaticamente il cestino
+600	Svuota il cestino dopo
+601	Apri il cestino
+602	Importazione
+603	Nessuna conferma: dopo ogni azione compare "Annulla" per qualche secondo.
+604	Svuota
+605	{0} messaggi · {1}
+606	Il cestino è vuoto.
+607	Il cestino è disattivato: i messaggi eliminati non arrivano più qui.
+608	Svuotamento automatico: {0}
+609	Ripristina
+610	Ripristinata
+611	Elimina per sempre
+612	Eliminare per sempre questi messaggi? Non si può annullare.
+613	Svuotare il cestino? I messaggi verranno eliminati per sempre.

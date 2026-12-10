@@ -60,6 +60,9 @@ class Prefs(private val ctx: Context) {
     var blockScreenshots get() = bool("no_screenshots", true); set(v) = setBool("no_screenshots", v)
     /** La tastiera non impara le parole scritte (flag "nessun apprendimento personalizzato"). */
     /** Chiede conferma prima di ogni invio (contro gli invii per errore). */
+    /** Cestino: i messaggi eliminati restano recuperabili; [trashDays] 0 = non svuotare mai. */
+    var trashEnabled get() = bool("trash_on", true); set(v) = setBool("trash_on", v)
+    var trashDays get() = int("trash_days", 0); set(v) = setInt("trash_days", v)
     var confirmSend get() = bool("confirm_send", false); set(v) = setBool("confirm_send", v)
     /** Scorrimento sulle chat: azione verso destra e verso sinistra ([SwipeActions]). */
     var swipeRight get() = int("swipe_right", SwipeActions.ARCHIVE); set(v) = setInt("swipe_right", v)

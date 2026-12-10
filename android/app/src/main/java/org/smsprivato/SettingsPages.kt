@@ -85,7 +85,7 @@ private fun retentionLabel(days: Int) = when {
 }
 
 /** Durata scelta dall'utente: un numero e l'unità (giorni, settimane, mesi). */
-private fun SettingsActivity.askCustomRetention(done: (Int) -> Unit) {
+private fun SettingsActivity.askCustomRetention(title: String, done: (Int) -> Unit) {
     val units = listOf(1 to tr("giorni"), 7 to tr("settimane"), 30 to tr("mesi"))
     var unit = 30
     val number = EditText(this).apply {
@@ -121,7 +121,7 @@ private fun SettingsActivity.askCustomRetention(done: (Int) -> Unit) {
         done(days)
     }
     val content = vbox(
-        text(tr("Elimina i messaggi più vecchi di"), 20f, pal.text),
+        text(title, 20f, pal.text),
         hbox(number, chips).apply {
             number.layoutParams = LinearLayout.LayoutParams(dp(80), WRAP).apply { rightMargin = dp(12) }
             setPadding(0, dp(16), 0, 0)
@@ -167,9 +167,28 @@ internal fun SettingsActivity.messages() {
             .setSingleChoiceItems(opts.map { it.second }.toTypedArray(), cur) { d, i ->
                 d.dismiss()
                 val v = opts[i].first
-                if (v == custom) askCustomRetention { setRetention(it) } else setRetention(v)
+                if (v == custom) askCustomRetention(tr("Elimina i messaggi più vecchi di")) { setRetention(it) } else setRetention(v)
             }.setNegativeButton(tr("Annulla"), null).showSafe()
     }
+    header(tr("Cestino"))
+    switchRow(tr("Usa il cestino"), tr("I messaggi eliminati restano recuperabili"), { prefs.trashEnabled }, iconRes = R.drawable.ic_delete) {
+        prefs.trashEnabled = it
+    }
+    // ordine voluto: 1 mese, 3 mesi, Personalizzato, Non eliminare mai (predefinito)
+    val trashOpts = listOf(30 to tr("1 mese"), 90 to tr("3 mesi"), custom to tr("Personalizzato"), 0 to tr("Non eliminare mai"))
+    row(tr("Svuota automaticamente il cestino"), trashLabel(prefs.trashDays), R.drawable.ic_auto_delete) {
+        val cur = trashOpts.indexOfFirst { it.first == prefs.trashDays }.let { if (it < 0) 2 else it }
+        AlertDialog.Builder(this).setTitle(tr("Svuota automaticamente il cestino"))
+            .setSingleChoiceItems(trashOpts.map { it.second }.toTypedArray(), cur) { d, i ->
+                d.dismiss()
+                val v = trashOpts[i].first
+                fun set(days: Int) { prefs.trashDays = days; MsgStore.applyRetention(this); build() }
+                if (v == custom) askCustomRetention(tr("Svuota il cestino dopo")) { set(it) } else set(v)
+            }.setNegativeButton(tr("Annulla"), null).showSafe()
+    }
+    row(tr("Apri il cestino"), null, R.drawable.ic_delete) { startActivity(android.content.Intent(this, TrashActivity::class.java)) }
+
+    header(tr("Importazione"))
     row(tr("Importa gli SMS del telefono"), tr("Porta nell'archivio cifrato i messaggi della app precedente"), R.drawable.ic_file_download) {
         ImportSms.offer(this, force = true)
     }
@@ -490,7 +509,7 @@ internal fun SettingsActivity.swipePage() {
     row(tr("Scorri verso sinistra"), SwipeActions.label(prefs.swipeLeft), SwipeActions.icon(prefs.swipeLeft)) {
         SwipeActions.choose(this, tr("Scorri verso sinistra"), prefs.swipeLeft) { prefs.swipeLeft = it; build() }
     }
-    note(tr("Elimina, Spam e Blocca chiedono conferma; le altre azioni si possono annullare per qualche secondo."))
+    note(tr("Nessuna conferma: dopo ogni azione compare \"Annulla\" per qualche secondo."))
     header(tr("Prova"))
     body.addView(swipeDemo(prefs), lp(MATCH, WRAP).apply { setMargins(dp(16), dp(4), dp(16), dp(8)) })
     switchRow(tr("Vibrazione allo scatto"), tr("Una vibrazione breve quando l'azione è pronta"), { prefs.swipeHaptic }, iconRes = R.drawable.ic_notifications) {

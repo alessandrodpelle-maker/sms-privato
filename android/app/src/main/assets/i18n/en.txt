@@ -537,9 +537,6 @@
 565	Unpinned
 566	Pinned to top
 567	Removed from spam
-568	Move {0} to spam?
-569	Move
-570	Block {0}? Their messages will go to spam.
 571	At most {0} recipients
 572	Broadcast list
 573	Choose the people on the list
@@ -548,7 +545,6 @@
 576	Actions
 577	Swipe right
 578	Swipe left
-579	Delete, Spam and Block ask for confirmation; the other actions can be undone for a few seconds.
 580	Try it
 581	Vibrate on trigger
 582	A short vibration when the action is ready
@@ -559,3 +555,27 @@
 587	Block number
 588	None
 589	Example
+590	Move this message to the trash?
+591	Conversation moved to trash
+592	Conversation deleted
+593	Moved to spam
+594	{0} blocked
+595	Trash
+596	Move the whole conversation to the trash?
+597	Use the trash
+598	Deleted messages stay recoverable
+599	Empty the trash automatically
+600	Empty the trash after
+601	Open the trash
+602	Import
+603	No confirmation: after each action "Undo" appears for a few seconds.
+604	Empty
+605	{0} messages · {1}
+606	The trash is empty.
+607	The trash is off: deleted messages no longer come here.
+608	Automatic emptying: {0}
+609	Restore
+610	Restored
+611	Delete forever
+612	Delete these messages forever? This cannot be undone.
+613	Empty the trash? The messages will be deleted forever.

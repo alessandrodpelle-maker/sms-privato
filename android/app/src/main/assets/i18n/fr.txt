@@ -537,9 +537,6 @@
 565	N'est plus épinglée
 566	Épinglée en haut
 567	Retirée des spams
-568	Déplacer {0} dans les spams ?
-569	Déplacer
-570	Bloquer {0} ? Ses messages iront dans les spams.
 571	Au maximum {0} destinataires
 572	Liste de diffusion
 573	Choisis les personnes de la liste
@@ -548,7 +545,6 @@
 576	Actions
 577	Balayer vers la droite
 578	Balayer vers la gauche
-579	Supprimer, Spam et Bloquer demandent une confirmation ; les autres actions peuvent être annulées pendant quelques secondes.
 580	Essai
 581	Vibrer au déclenchement
 582	Une courte vibration quand l'action est prête
@@ -559,3 +555,27 @@
 587	Bloquer le numéro
 588	Aucune
 589	Exemple
+590	Déplacer ce message dans la corbeille ?
+591	Conversation déplacée dans la corbeille
+592	Conversation supprimée
+593	Déplacée dans les spams
+594	{0} bloqué
+595	Corbeille
+596	Déplacer toute la conversation dans la corbeille ?
+597	Utiliser la corbeille
+598	Les messages supprimés restent récupérables
+599	Vider la corbeille automatiquement
+600	Vider la corbeille après
+601	Ouvrir la corbeille
+602	Importation
+603	Aucune confirmation : après chaque action, « Annuler » apparaît quelques secondes.
+604	Vider
+605	{0} messages · {1}
+606	La corbeille est vide.
+607	La corbeille est désactivée : les messages supprimés n'arrivent plus ici.
+608	Vidage automatique : {0}
+609	Restaurer
+610	Restaurée
+611	Supprimer définitivement
+612	Supprimer définitivement ces messages ? Action irréversible.
+613	Vider la corbeille ? Les messages seront supprimés définitivement.

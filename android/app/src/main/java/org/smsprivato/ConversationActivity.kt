@@ -493,7 +493,7 @@ class ConversationActivity : BaseActivity() {
         entries += MenuEntry(R.drawable.ic_delete, tr("Elimina")) {
             AlertDialog.Builder(this).setMessage(tr("Eliminare questo messaggio pianificato? Non verrà inviato."))
                 .setPositiveButton(tr("Elimina")) { _, _ ->
-                    MsgStore.write(this, { NativeCore.storeDelete(m.id) }) { Thread { Scheduler.rearm(app) }.start() }
+                    MsgStore.write(this, { Trash.deleteMessage(app, m.id) }) { Thread { Scheduler.rearm(app) }.start() }
                 }
                 .setNegativeButton(tr("Annulla"), null).showSafe()
         }
@@ -874,8 +874,9 @@ class ConversationActivity : BaseActivity() {
         }
         entries += MenuEntry(R.drawable.ic_info, tr("Dettagli")) { details(m) }
         entries += MenuEntry(R.drawable.ic_delete, tr("Elimina")) {
-            AlertDialog.Builder(this).setMessage(tr("Eliminare questo messaggio?"))
-                .setPositiveButton(tr("Elimina")) { _, _ -> MsgStore.write(this, { NativeCore.storeDelete(m.id) }) }
+            val app = applicationContext
+            AlertDialog.Builder(this).setMessage(if (Prefs(this).trashEnabled) tr("Spostare questo messaggio nel cestino?") else tr("Eliminare questo messaggio?"))
+                .setPositiveButton(tr("Elimina")) { _, _ -> MsgStore.write(this, { Trash.deleteMessage(app, m.id) }) }
                 .setNegativeButton(tr("Annulla"), null).showSafe()
         }
         iconMenu(null, entries)

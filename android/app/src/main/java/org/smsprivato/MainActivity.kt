@@ -170,6 +170,8 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        // uscendo dall'app le azioni in sospeso diventano definitive
+        if (undoBar.visibility == View.VISIBLE) hideUndoBar()
         resumed = false
         super.onPause()
     }
@@ -199,6 +201,7 @@ class MainActivity : BaseActivity() {
         val q = search.text.toString().trim()
         val tab = currentTab
         val searching = q.isNotEmpty() || filtersActive()
+        val hidden = hiddenThreads.toSet()
         MsgStore.run(this, {
             if (searching) searchItems(q) else {
                 val list = MsgStore.threads(spam = tab == 2).let { t ->
@@ -211,7 +214,7 @@ class MainActivity : BaseActivity() {
                     }
                 }
                 // le fissate in alto prima, nello stesso ordine
-                list.sortedByDescending { ThreadPrefs.isPinned(this, it.thread) }
+                list.filter { it.thread !in hidden }.sortedByDescending { ThreadPrefs.isPinned(this, it.thread) }
                     .map { t -> Contacts.lookup(this, t.address).let { c -> ThreadItem(t, c?.first, c?.second) } }
             }
         }, failed = { if (seq == loadSeq && !isDestroyed) show(emptyList(), searching, tab) }) { result ->
@@ -410,8 +413,23 @@ class MainActivity : BaseActivity() {
                     ThreadPrefs.setArchived(this, t.thread, was); reload()
                 }
             }
-            SwipeActions.DELETE -> confirmSwipe(tr("Eliminare tutta la conversazione? Non si può annullare."), tr("Elimina")) {
-                MsgStore.write(this, { NativeCore.storeDeleteThread(t.thread) }) { Notifier.cancel(this, t.thread); reload() }
+            SwipeActions.DELETE -> {
+                val app = applicationContext
+                if (Prefs(this).trashEnabled) {
+                    MsgStore.run(this, { Trash.deleteThread(app, t.thread) }) { at ->
+                        Notifier.cancel(this, t.thread)
+                        MsgStore.changed()
+                        showUndo(tr("Conversazione spostata nel cestino")) {
+                            MsgStore.write(this, { NativeCore.storeRestoreThread(t.thread, at) })
+                        }
+                    }
+                } else {
+                    // senza cestino l'eliminazione vera parte solo quando sparisce "Annulla"
+                    hideThread(t.thread)
+                    showUndo(tr("Conversazione eliminata"), commit = {
+                        MsgStore.write(this, { NativeCore.storeDeleteThread(t.thread) }) { Notifier.cancel(this, t.thread); unhideThread(t.thread) }
+                    }) { unhideThread(t.thread) }
+                }
             }
             SwipeActions.READ -> MsgStore.run(this, {
                 val msgs = MsgStore.messages(t.thread)
@@ -445,19 +463,29 @@ class MainActivity : BaseActivity() {
                     ThreadPrefs.setPinned(this, t.thread, was); reload()
                 }
             }
-            SwipeActions.SPAM -> if (spam) {
-                MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, false) }) {
-                    showUndo(tr("Tolta dallo spam")) { MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, true) }) }
+            SwipeActions.SPAM -> {
+                MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, !spam) }) { if (!spam) Notifier.cancel(this, t.thread) }
+                showUndo(if (spam) tr("Tolta dallo spam") else tr("Spostata nello spam")) {
+                    MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, spam) })
                 }
-            } else confirmSwipe(tr("Spostare {0} nello spam?", name), tr("Sposta")) {
-                MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, true) }) { Notifier.cancel(this, t.thread) }
             }
-            SwipeActions.BLOCK -> confirmSwipe(tr("Bloccare {0}? I suoi messaggi andranno nello spam.", name), tr("Blocca")) {
-                blockSender(t.address)
-                MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, true) }) { Notifier.cancel(this, t.thread) }
+            SwipeActions.BLOCK -> {
+                // il blocco vero (elenco di Android o filtro spam) parte quando sparisce "Annulla"
+                hideThread(t.thread)
+                showUndo(tr("{0} bloccato", name), commit = {
+                    blockSender(t.address)
+                    MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, true) }) { Notifier.cancel(this, t.thread); unhideThread(t.thread) }
+                }) { unhideThread(t.thread) }
             }
         }
     }
+
+    /** Conversazioni nascoste in attesa che l'azione diventi definitiva (finché c'è "Annulla"). */
+    private val hiddenThreads = HashSet<String>()
+
+    private fun hideThread(thread: String) { hiddenThreads += thread; reload() }
+
+    private fun unhideThread(thread: String) { if (hiddenThreads.remove(thread)) reload() }
 
     /** Numeri: elenco di blocco di Android (anche per le chiamate); nomi: filtro spam dell'app. */
     private fun blockSender(address: String) {
@@ -469,17 +497,6 @@ class MainActivity : BaseActivity() {
         if (!p.spamEnabled) p.spamEnabled = true
     }
 
-    /** Conferma per le azioni che non si possono annullare; se si rinuncia la riga torna al suo posto. */
-    private fun confirmSwipe(message: String, confirm: String, go: () -> Unit) {
-        var done = false
-        val d = AlertDialog.Builder(this).setMessage(message)
-            .setPositiveButton(confirm) { _, _ -> done = true; go() }
-            .setNegativeButton(tr("Annulla"), null)
-            .create()
-        d.setOnDismissListener { if (!done) adapter.notifyDataSetChanged() }
-        d.showSafe()
-    }
-
     private fun undoBar(): LinearLayout {
         undoText = text("", 14f, if (pal.dark) 0xFF1B1B1F.toInt() else 0xFFF2F2F2.toInt())
         val fg = if (pal.dark) 0xFF1B1B1F.toInt() else 0xFFF2F2F2.toInt()
@@ -487,7 +504,7 @@ class MainActivity : BaseActivity() {
             (getChildAt(1).layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = ripple(pal.ripple, null, roundRect(android.graphics.Color.WHITE, dpf(18f)))
-            setOnClickListener { val a = undoAction; hideUndoBar(); a?.invoke() }
+            setOnClickListener { val a = undoAction; undoCommit = null; hideUndoBar(); a?.invoke() }
         }
         return hbox(undoText, undo).apply {
             undoText.layoutParams = lp(0, WRAP, 1f)
@@ -499,18 +516,31 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    private fun showUndo(message: String, undo: () -> Unit) {
+    /** Azione da rendere definitiva quando la barra sparisce senza "Annulla" (eliminazione senza cestino, blocco). */
+    private var undoCommit: (() -> Unit)? = null
+
+    private fun showUndo(message: String, commit: (() -> Unit)? = null, undo: () -> Unit) {
+        // una nuova azione rende definitiva quella prima
+        commitPending()
         undoText.text = message
         undoAction = undo
+        undoCommit = commit
         undoBar.visibility = View.VISIBLE
         startChat.visibility = View.GONE
         undoBar.removeCallbacks(hideUndo)
         undoBar.postDelayed(hideUndo, 5000)
     }
 
+    private fun commitPending() {
+        val c = undoCommit
+        undoCommit = null
+        c?.invoke()
+    }
+
     private fun hideUndoBar() {
         undoBar.removeCallbacks(hideUndo)
         undoAction = null
+        commitPending()
         undoBar.visibility = View.GONE
         startChat.visibility = if (currentTab == 2) View.GONE else View.VISIBLE
     }
@@ -561,6 +591,7 @@ class MainActivity : BaseActivity() {
             MenuEntry(R.drawable.ic_notifications, tr("Solo non letti")) { setFilter(1) },
             MenuEntry(R.drawable.ic_report, tr("Spam")) { setFilter(2) },
             MenuEntry(R.drawable.ic_archive, tr("Archiviate")) { setFilter(3) },
+            MenuEntry(R.drawable.ic_delete, tr("Cestino")) { startActivity(Intent(this, TrashActivity::class.java)) },
             MenuEntry(R.drawable.ic_file_download, tr("Importa gli SMS del telefono")) { ImportSms.offer(this, force = true) },
         ))
     }
@@ -722,10 +753,11 @@ fun shortTime(ctx: Context, ms: Long): String {
 fun Context.toast(s: String) = android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show()
 
 fun confirmDeleteThread(a: BaseActivity, thread: String, done: () -> Unit) {
+    val app = a.applicationContext
     AlertDialog.Builder(a)
-        .setMessage(tr("Eliminare tutta la conversazione? Non si può annullare."))
+        .setMessage(if (Prefs(a).trashEnabled) tr("Spostare tutta la conversazione nel cestino?") else tr("Eliminare tutta la conversazione? Non si può annullare."))
         .setPositiveButton(tr("Elimina")) { _, _ ->
-            MsgStore.write(a, { NativeCore.storeDeleteThread(thread) }) { Notifier.cancel(a, thread); done() }
+            MsgStore.write(a, { Trash.deleteThread(app, thread) }) { Notifier.cancel(a, thread); done() }
         }
         .setNegativeButton(tr("Annulla"), null).showSafe()
 }

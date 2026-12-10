@@ -78,6 +78,7 @@
 
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".ContactDetailsActivity" android:exported="false" />
+        <activity android:name=".TrashActivity" android:exported="false" />
         <activity android:name=".BroadcastActivity" android:exported="false" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
         <activity android:name=".BroadcastEditActivity" android:exported="false" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
 

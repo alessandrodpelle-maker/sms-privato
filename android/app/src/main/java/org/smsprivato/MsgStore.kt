@@ -224,7 +224,11 @@ object MsgStore {
     /** Eliminazione automatica dei messaggi vecchi, se attiva. */
     fun applyRetention(ctx: Context) {
         val days = Prefs(ctx).retentionDays
-        if (days <= 0) return
-        write(ctx, { NativeCore.storeDeleteOlderThan(System.currentTimeMillis() - days * 86_400_000L) })
+        val trashDays = Prefs(ctx).trashDays
+        if (days <= 0 && trashDays <= 0) return
+        write(ctx, {
+            if (days > 0) NativeCore.storeDeleteOlderThan(System.currentTimeMillis() - days * 86_400_000L)
+            Trash.autoEmpty(ctx)
+        })
     }
 }
