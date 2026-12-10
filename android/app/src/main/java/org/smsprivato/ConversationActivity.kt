@@ -161,6 +161,9 @@ class ConversationActivity : BaseActivity() {
         // senza MMS niente foto, ma il [+] resta per contatto, pianificazione e cifratura
         if (!prefs.mmsEnabled) galleryBtn.visibility = View.GONE
         val line = hbox(input, counter).apply {
+            // niente allineamento sulla linea di base: il contatore (alto 48dp, testo centrato) spingeva
+            // in basso il testo e la barra diventava più alta appena si scriveva la prima lettera
+            isBaselineAligned = false
             gravity = Gravity.BOTTOM
             input.layoutParams = lp(0, WRAP, 1f)
             counter.layoutParams = LinearLayout.LayoutParams(WRAP, dp(48))

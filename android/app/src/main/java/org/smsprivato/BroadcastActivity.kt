@@ -318,6 +318,7 @@ class BroadcastActivity : BaseActivity() {
         }
         counter = count
         val pill = hbox(field, count).apply {
+            isBaselineAligned = false
             gravity = Gravity.BOTTOM
             background = roundRect(pal.surfaceVariant, dpf(28f))
             minimumHeight = dp(56)
