@@ -64,7 +64,7 @@ class MainActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.screen))
-        val root = FrameLayout(this)
+        val root = FrameLayout(this).apply { isFocusableInTouchMode = true }
         val column = vbox()
         column.addView(searchBar(), lp(MATCH, WRAP).apply { setMargins(dp(16), dp(8), dp(16), dp(8)) })
         searchFilters = filterRow()
@@ -157,6 +157,13 @@ class MainActivity : BaseActivity() {
         super.onResume()
         if (createdAnim != Anim.level) { recreate(); return }
         resumed = true
+        // tornando da una chat la schermata principale riparte pulita: niente ricerca né filtri
+        if (leftForChat) {
+            leftForChat = false
+            if (search.text.isNotEmpty()) search.setText("")
+            if (filtersActive()) { filterThread = ""; dateChoice = 0; fromMs = 0L; toMs = Long.MAX_VALUE; refreshChips() }
+            closeSearch()
+        }
         Prefs(this).let { swipeRight = it.swipeRight; swipeLeft = it.swipeLeft; swipeHaptic = it.swipeHaptic }
         ensureRoleAndPermissions()
         reload()
@@ -177,6 +184,7 @@ class MainActivity : BaseActivity() {
         when {
             search.text.isNotEmpty() -> search.setText("")
             filtersActive() -> clearFilters()
+            search.hasFocus() -> closeSearch()
             currentTab != 0 -> setFilter(0)
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
@@ -346,7 +354,17 @@ class MainActivity : BaseActivity() {
         refreshFilters()
     }
 
+    private var leftForChat = false
+
+    /** Chiude la ricerca: via il cursore e la tastiera, e con loro la riga dei filtri. */
+    private fun closeSearch() {
+        hideKeyboard()
+        search.clearFocus()
+        updateFilterRow()
+    }
+
     private fun open(item: ThreadItem) {
+        leftForChat = true
         hideKeyboard()
         startActivity(
             Intent(this, ConversationActivity::class.java)
