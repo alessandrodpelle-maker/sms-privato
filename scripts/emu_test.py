@@ -375,7 +375,8 @@ def t_search():
     ensure_chat()
     tap(desc="Altre opzioni", pick=highest)
     tap(text="Cerca nella conversazione")
-    time.sleep(0.8)
+    # si aspetta la tastiera: le lettere scritte mentre si apre arrivano in disordine
+    time.sleep(2.5)
     type_text("alfa")
     n = need(text="1", contains=True, timeout=5, pick=lambda ns: next((x for x in ns if re.fullmatch(r"1\D+1", x["text"])), ns[0]))
     assert re.fullmatch(r"1\D+1", n["text"]), f"conteggio inatteso: {n['text']!r}"
@@ -420,10 +421,11 @@ def t_export():
     assert save, "selettore dei file non aperto"
     shell(f"input tap {save['x']} {save['y']}")
     time.sleep(3)
-    files = shell("ls /sdcard/Download/ /sdcard/Documents/ 2>/dev/null")
-    found = [f for f in files.split() if f.startswith("chat-") and f.endswith(".txt")]
+    files = shell("ls -1 /sdcard/Download/ 2>/dev/null")
+    found = [f.strip() for f in files.splitlines() if f.strip().startswith("chat-") and f.strip().endswith(".txt")]
     assert found, f"file esportato non trovato: {files!r}"
-    content = shell(f"cat /sdcard/Download/{found[0]} 2>/dev/null || cat /sdcard/Documents/{found[0]}")
+    content = shell(f"cat '/sdcard/Download/{found[0]}'")
+    print("       file esportato:", found[0], "|", content[:200].replace("\n", " / "), flush=True)
     assert "Messaggio di prova alfa" in content, "testo della chat mancante nel file"
 
 
