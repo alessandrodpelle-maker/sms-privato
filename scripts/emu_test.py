@@ -31,6 +31,8 @@ def load(lang):
 
 IT = {v: k for k, v in load("it").items()}
 LANG = {}
+# righe dei testi su più righe (es. le risposte rapide predefinite): riga italiana -> riga tradotta
+LINES = {}
 
 
 def T(s):
@@ -39,6 +41,8 @@ def T(s):
     i = IT.get(s)
     if i and i in LANG:
         out.append(LANG[i])
+    elif s in LINES:
+        out.append(LINES[s])
     return out
 
 
@@ -192,6 +196,13 @@ def to_main():
     launch_main()
 
 
+def ensure_chat(name="Mario Rossi"):
+    """Si riparte dalla chat anche se la prova precedente ha lasciato aperto un menu."""
+    if find(desc="Invia", timeout=1.5) and not find(text="Risposte rapide", timeout=0.5):
+        return
+    open_chat(name)
+
+
 def open_chat(name):
     to_main()
     tap(text=name, contains=True)
@@ -214,6 +225,7 @@ def test(name):
             except Exception as e:
                 msg = f"{type(e).__name__}: {e}"
                 RESULTS.append((name, "FALLITO", msg))
+                FAILED_ONCE.append(name)
                 print(f"[FAIL] {name}: {msg}", flush=True)
                 traceback.print_exc()
                 safe = re.sub(r"[^a-z0-9]+", "-", name.lower())[:40]
@@ -235,6 +247,7 @@ def test(name):
 
 
 TESTS = []
+FAILED_ONCE = []
 A = "5551234"   # contatto in rubrica: Mario Rossi
 B = "5559876"   # numero sconosciuto
 
@@ -310,6 +323,7 @@ def t_quick():
 
 @test("Annulla invio: Annulla rimette il testo nel campo")
 def t_undo():
+    ensure_chat()
     tap(desc="Invia", pick=lowest)
     tap(text="Annulla", timeout=4)
     time.sleep(1.5)
@@ -320,6 +334,7 @@ def t_undo():
 
 @test("Invio dopo i 5 secondi di Annulla")
 def t_send():
+    ensure_chat()
     tap(desc="Invia", pick=lowest)
     need(text="Annulla", timeout=4)
     time.sleep(8)
@@ -332,6 +347,7 @@ def t_send():
 
 @test("Selezione di un messaggio e stella")
 def t_star():
+    ensure_chat()
     m = need(text="Messaggio di prova alfa")
     long_press(m)
     need(desc="Annulla la selezione", timeout=4)
@@ -342,6 +358,7 @@ def t_star():
 
 @test("Cerca nella chat con conteggio dei risultati")
 def t_search():
+    ensure_chat()
     tap(desc="Altre opzioni", pick=highest)
     tap(text="Cerca nella conversazione")
     time.sleep(0.8)
@@ -355,6 +372,7 @@ def t_search():
 
 @test("Selezione multipla di messaggi ed eliminazione")
 def t_multi_delete():
+    ensure_chat()
     m = need(text="Sto arrivando")
     long_press(m)
     need(desc="Annulla la selezione", timeout=4)
@@ -365,6 +383,7 @@ def t_multi_delete():
 
 @test("Dettagli: suono e vibrazione propri della chat")
 def t_sound():
+    ensure_chat()
     tap(text="Mario Rossi", pick=highest)
     tap(text="Suono e vibrazione")
     time.sleep(2)
@@ -471,11 +490,11 @@ def t_autoreply():
     sms_in(A, "Ci sei")
     time.sleep(6)
     open_chat("Mario Rossi")
-    need(text="Sto guidando", contains=True, timeout=10)
+    need(text="Sto guidando, ti rispondo appena posso.", timeout=10)
     # un secondo SMS nelle 6 ore non riceve un'altra risposta
     sms_in(A, "Ci sei ancora")
     time.sleep(6)
-    n = len(find_all(text="Sto guidando", contains=True))
+    n = len(find_all(text="Sto guidando, ti rispondo appena posso."))
     assert n == 1, f"risposte automatiche inviate: {n}"
     to_main()
     tap(text="Risposta automatica attiva")
@@ -509,6 +528,10 @@ def main():
     global LANG
     loc = (shell("getprop persist.sys.locale").strip() or shell("getprop ro.product.locale").strip() or "en").split("-")[0]
     LANG = load(loc) if loc != "it" else {}
+    for it_text, i in IT.items():
+        if "\n" in it_text and i in LANG:
+            for a, b in zip(it_text.split("\n"), LANG[i].split("\n")):
+                LINES.setdefault(a, b)
     print("Lingua del telefono:", loc, "| Android", shell("getprop ro.build.version.release").strip())
     shell("settings put global window_animation_scale 0")
     shell("settings put global transition_animation_scale 0")
