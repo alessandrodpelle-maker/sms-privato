@@ -54,10 +54,17 @@ data class Msg(
     val e2eReplay get() = flags and E2e.FLAG_REPLAY != 0
     /** In chiaro in una chat con chiave end-to-end. */
     val plainInE2e get() = flags and E2e.FLAG_PLAIN != 0
+    /** Messaggio speciale (stella). */
+    val starred get() = flags and FLAG_STAR != 0
     val outgoing get() = folder != Folder.INBOX && folder != Folder.SPAM
     val isMms get() = attachments.isNotEmpty() || address.contains(',')
     /** MMS arrivato ma non ancora scaricato. */
     val pendingMms get() = attachments.firstOrNull { it.mime == Attachment.PENDING }
+    companion object {
+        /** Stesso valore di FLAG_STAR in rust/src/store.rs. */
+        const val FLAG_STAR = 32
+    }
+
     /** Testo da mostrare in notifiche e anteprime anche quando il messaggio è solo una foto. */
     val preview: String get() = if (e2eReplay) tr("Messaggio ripetuto, scartato") else if (e2eLocked) tr("Messaggio cifrato") else body.ifBlank {
         when {
@@ -210,6 +217,7 @@ object MsgStore {
 
     fun threads(spam: Boolean = false) = decodeThreads(NativeCore.storeThreads(spam))
     fun messages(thread: String) = decodeMessages(NativeCore.storeMessages(thread))
+    fun starred() = decodeMessages(NativeCore.storeStarred())
     fun search(q: String, limit: Int = 200) = decodeMessages(NativeCore.storeSearch(q, limit))
     /** Ricerca con filtri: [thread] vuoto = tutte le conversazioni; date in millisecondi, estremi inclusi. */
     fun searchFiltered(q: String, thread: String, fromMs: Long, toMs: Long, limit: Int = 300) =

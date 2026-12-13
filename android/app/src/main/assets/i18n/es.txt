@@ -317,7 +317,6 @@
 333	¿Mover la conversación a spam?
 334	Bloquear
 335	Buscar en la conversación
-336	{0} resultados
 337	No hay conversaciones archivadas
 338	Archivadas
 339	Enviando MMS (experimental) a {0}
@@ -579,3 +578,91 @@
 611	Eliminar para siempre
 612	¿Eliminar estos mensajes para siempre? No se puede deshacer.
 613	¿Vaciar la papelera? Los mensajes se eliminarán para siempre.
+614	Elige primero una carpeta
+615	Establece primero una contraseña
+616	Carpeta sin permiso de escritura: elígela de nuevo
+617	Copia de seguridad automática fallida
+618	Exportar el chat
+619	Texto (.txt)
+620	PDF
+621	El archivo no está cifrado: quien lo abra puede leer toda la conversación. Guárdalo en un lugar seguro.
+622	Chat exportado: {0} mensajes
+623	Chat con {0}
+624	Exportado desde SMS Privato el {0} · {1} mensajes
+625	archivo sin permiso de escritura
+626	Mostrar el chat en la lista
+627	Ocultar el chat
+628	Personalizados para este chat
+629	Como todos los mensajes
+630	Cambiar sonido y vibración
+631	Usar el sonido de todos los mensajes
+632	Chat oculto: lo encontrarás en ⋮ › Chats ocultos
+633	Enviando…
+634	Respuestas rápidas
+635	Mensaje destacado
+636	Cancelar la selección
+637	Quitar la estrella
+638	Añadido a los mensajes destacados
+639	Quitado de los mensajes destacados
+640	¿Mover {0} mensajes a la papelera?
+641	¿Eliminar {0} mensajes? No se puede deshacer.
+642	Cerrar la búsqueda
+643	{0} de {1}
+644	Seleccionar
+645	Respuesta automática activa
+646	Respuesta automática desactivada
+647	No hay chats ocultos.\nMantén pulsado un chat y elige Ocultar en el menú ⋮.
+648	No fijar arriba
+649	Fijar arriba
+650	Para proteger los chats ocultos, configura un bloqueo de pantalla en el teléfono (PIN, patrón o huella). Sin él, se abren sin desbloquear.
+651	Chats ocultos
+652	{0} conversaciones archivadas
+653	{0} conversaciones restauradas
+654	{0} conversaciones movidas a la papelera
+655	{0} conversaciones eliminadas
+656	Silenciar las notificaciones
+657	Mensajes destacados
+658	Mensajes de {0}
+659	Estoy conduciendo, te respondo en cuanto pueda.
+660	¡Vale, gracias!\nYa voy\nTe llamo más tarde\nEstoy en una reunión, te escribo después
+661	Editar las respuestas rápidas
+662	Una por línea. Las 5 primeras aparecen también al responder desde la notificación.
+663	Deshacer envío
+664	Desactivado: envío inmediato
+665	5 segundos
+666	10 segundos
+667	{0} textos listos · también al responder desde la notificación
+668	Respuesta automática
+669	Cuando no puedes responder (p. ej. conduciendo), SMS Privato responde por ti. Solo a los contactos de la agenda, nunca a grupos, spam o remitentes con nombre, y como máximo una vez cada {0} horas por persona.
+670	Hasta que la desactive
+671	1 hora
+672	2 horas
+673	8 horas
+674	Desactivada
+675	Activa hasta las {0}
+676	Activa
+677	¿Durante cuánto tiempo?
+678	Texto de la respuesta
+679	Copia de seguridad automática
+680	El mismo archivo cifrado, guardado solo en la carpeta que elijas (incluso una tarjeta SD o la carpeta de una app de sincronización). La contraseña se queda en el teléfono, protegida por el chip de seguridad.
+681	Carpeta: {0}
+682	Elige una carpeta y una contraseña
+683	Cada día
+684	Cada semana
+685	Cada mes
+686	Frecuencia
+687	Copias que conservar
+688	Cambiar carpeta
+689	Cambiar contraseña
+690	Ejecutar ahora
+691	Última copia: {0}
+692	Aún no hay copias
+693	Último error: {0}
+694	Desactivar y olvidar carpeta y contraseña
+695	Carpeta no utilizable: elige otra
+696	Contraseña de la copia automática
+697	La necesitarás para abrir las copias en otro teléfono: anótala en un lugar seguro.
+698	Copia en curso…
+699	Copia fallida: {0}
+700	No hay mensajes destacados.\nMantén pulsado un mensaje en un chat y toca la estrella para encontrarlo aquí.
+701	Abrir en el chat

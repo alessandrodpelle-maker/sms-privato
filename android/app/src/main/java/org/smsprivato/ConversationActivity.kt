@@ -72,7 +72,7 @@ class ConversationActivity : BaseActivity() {
             visibility = View.GONE
         }
         val more = toolbarIcon(R.drawable.ic_more_vert, tr("Altre opzioni")) { menu() }
-        val toolbar = hbox(back, avatar, nameView, call, addContact, more).apply {
+        toolbar = hbox(back, avatar, nameView, call, addContact, more).apply {
             setPadding(dp(4), dp(12), dp(4), dp(12))
             avatar.layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { leftMargin = dp(4); rightMargin = dp(12) }
             nameView.layoutParams = lp(0, WRAP, 1f)
@@ -97,12 +97,17 @@ class ConversationActivity : BaseActivity() {
             transcriptMode = AbsListView.TRANSCRIPT_MODE_NORMAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
             clipToPadding = false
-            setOnItemLongClickListener { _, _, pos, _ ->
+            // tieni premuto: selezione (come nelle altre app); i pianificati hanno il loro menu
+            setOnItemLongClickListener { _, v, pos, _ ->
                 val m = msgs[pos]
-                if (m.folder == Folder.QUEUED) queuedMenu(m) else messageMenu(m)
+                if (m.folder == Folder.QUEUED && selected.isEmpty()) { if (m.id != undoId) queuedMenu(m) }
+                else { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); toggleSelected(m) }
                 true
             }
-            setOnItemClickListener { _, _, pos, _ -> onMessageTap(msgs[pos]) }
+            setOnItemClickListener { _, _, pos, _ ->
+                val m = msgs[pos]
+                if (selected.isNotEmpty()) toggleSelected(m) else onMessageTap(m)
+            }
         }
         recipientHint = text("", 13f, pal.textSecondary, gravity = Gravity.CENTER).apply {
             setPadding(dp(24), dp(4), dp(24), dp(8))
@@ -195,8 +200,10 @@ class ConversationActivity : BaseActivity() {
             addView(previewList)
             visibility = View.GONE
         }
+        undoBar = UndoBar(this)
         // contenuto su un pannello chiaro con gli angoli superiori arrotondati
-        val panel = vbox(list, recipientHint, previewRow, compose).apply {
+        val panel = vbox(list, undoBar, recipientHint, previewRow, compose).apply {
+            (undoBar.layoutParams as LinearLayout.LayoutParams).setMargins(dp(12), dp(4), dp(12), dp(4))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(pal.screen)
                 val r = dpf(28f)
@@ -209,7 +216,9 @@ class ConversationActivity : BaseActivity() {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.chrome))
         // tastiera chiusa finché non si tocca il campo di scrittura
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        setContentView(vbox(toolbar, panel).apply {
+        searchBar = buildSearchBar()
+        selectBar = buildSelectBar()
+        setContentView(vbox(toolbar, searchBar, selectBar, panel).apply {
             panel.layoutParams = lp(MATCH, 0, 1f)
         })
         styleSystemBars(pal.chrome, pal.dark)
@@ -228,6 +237,9 @@ class ConversationActivity : BaseActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        undoBar.dismiss()
+        clearSelection()
+        closeSearch()
         saveDraft()
         input.setText("")
         if (readIntent(intent)) { showHeader(); restoreDraft(); reload() }
@@ -243,6 +255,8 @@ class ConversationActivity : BaseActivity() {
 
     override fun onPause() {
         resumed = false
+        // uscendo dalla chat l'invio in attesa parte subito
+        if (::undoBar.isInitialized) undoBar.dismiss()
         saveDraft()
         super.onPause()
     }
@@ -273,6 +287,10 @@ class ConversationActivity : BaseActivity() {
     }
 
     private var pendingText: String? = null
+    private lateinit var toolbar: LinearLayout
+    private lateinit var searchBar: LinearLayout
+    private lateinit var selectBar: LinearLayout
+    private lateinit var undoBar: UndoBar
     private lateinit var infoRow: LinearLayout
     private lateinit var addContact: ImageView
     private lateinit var callBtn: View
@@ -339,6 +357,8 @@ class ConversationActivity : BaseActivity() {
             val grew = result.size > msgs.size
             msgs = result
             adapter.notifyDataSetChanged()
+            if (selected.isNotEmpty()) refreshSelection()
+            if (searchQuery.isNotEmpty()) runSearch(jump = false)
 
             if (focusId >= 0) {
                 val pos = msgs.indexOfFirst { it.id == focusId }
@@ -407,12 +427,55 @@ class ConversationActivity : BaseActivity() {
             if (!Scheduler.canExact(this)) offerExactAlarms()
             return
         }
+        val undoSec = Prefs(this).undoSendSec
+        if (undoSec > 0) { sendWithUndo(a, text, media, sub, undoSec); return }
         if (media.isNotEmpty() || isGroup) {
             val parts = media + listOfNotNull(text.takeIf { it.isNotBlank() }?.let { MmsPart.text(it) })
             Thread({ Mms.send(applicationContext, a, parts, sub); runOnUiThread { MsgStore.changed() } }, "mms-send").start()
             return
         }
         Thread({ SmsSender.send(applicationContext, a, text, sub); runOnUiThread { MsgStore.changed() } }, "sms-send").start()
+    }
+
+    // ---------- annulla invio ----------
+
+    /** Messaggio in attesa di partire (si può ancora annullare): id nell'archivio. */
+    private var undoId = -1L
+
+    /**
+     * Il messaggio si salva come pianificato tra [sec] secondi (così non si perde neanche se l'app si chiude)
+     * e parte allo scadere della barra "Annulla", o subito se si esce dalla chat. "Annulla" lo toglie
+     * dall'archivio e rimette testo e allegati nella barra di scrittura.
+     */
+    private fun sendWithUndo(a: String, text: String, media: List<MmsPart>, sub: Int, sec: Int) {
+        undoBar.dismiss()
+        val app = applicationContext
+        Thread({
+            val id = Scheduler.schedule(app, a, text, media, System.currentTimeMillis() + sec * 1000L, sub)
+            runOnUiThread {
+                MsgStore.changed()
+                if (id < 0) { toast(tr("Messaggio non salvato")); return@runOnUiThread }
+                val send = { undoId = -1L; Thread({ Scheduler.sendNow(app, id); Scheduler.rearm(app) }, "sms-send").start(); Unit }
+                if (isDestroyed || !resumed) { send(); return@runOnUiThread }
+                undoId = id
+                adapter.notifyDataSetChanged()
+                undoBar.show(tr("Invio in corso…"), sec * 1000L, commit = send) {
+                    undoId = -1L
+                    MsgStore.run(this, {
+                        // solo se non è già partito
+                        val still = Scheduler.queued().any { it.id == id }
+                        if (still) NativeCore.storeDelete(id)
+                        still
+                    }) { removed ->
+                        MsgStore.changed()
+                        Thread({ Scheduler.rearm(app) }, "sms-rearm").start()
+                        if (!removed || isDestroyed) return@run
+                        if (input.text.isEmpty()) { input.setText(text); input.setSelection(text.length) }
+                        if (media.isNotEmpty() && picked.isEmpty()) { picked += media; renderPicked() }
+                    }
+                }
+            }
+        }, "sms-undo").start()
     }
 
     /** Conferma prima dell'invio (opzione nelle impostazioni): evita invii per errore. */
@@ -576,6 +639,13 @@ class ConversationActivity : BaseActivity() {
             entries += MenuEntry(R.drawable.ic_image, tr("Galleria")) { pickAttachment() }
             entries += MenuEntry(R.drawable.ic_audio, tr("Audio")) { pickAudio() }
         }
+        entries += MenuEntry(R.drawable.ic_quickreply, tr("Risposte rapide")) {
+            QuickReplies.choose(this) { r ->
+                val start = input.selectionStart.coerceAtLeast(0)
+                val end = input.selectionEnd.coerceAtLeast(start)
+                input.text.replace(start, end, r)
+            }
+        }
         entries += MenuEntry(R.drawable.ic_person, tr("Condividi un contatto")) { pickContact() }
         entries += MenuEntry(R.drawable.ic_schedule_send, tr("Pianifica l'invio")) { scheduleMenu() }
         if (!isGroup && contactName.isNotEmpty()) {
@@ -651,9 +721,11 @@ class ConversationActivity : BaseActivity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (ChatExport.onResult(this, requestCode, resultCode, data)) return
         if (requestCode == REQ_DETAILS) {
             when (resultCode) {
                 ContactDetailsActivity.RESULT_CLOSE_CHAT -> finish()
+                ContactDetailsActivity.RESULT_SEARCH -> openSearch()
                 ContactDetailsActivity.RESULT_FOCUS -> { focusId = data?.getLongExtra(EXTRA_FOCUS_ID, -1) ?: -1; reload() }
             }
             return
@@ -786,6 +858,7 @@ class ConversationActivity : BaseActivity() {
     private fun onMessageTap(m: Msg) {
         val pending = m.pendingMms
         when {
+            m.id == undoId -> Unit
             m.e2eSameRole -> E2e.askSwapRole(this, m.thread, contactName.ifBlank { address }) { refreshE2e() }
             m.e2eLocked -> E2e.askDecrypt(this, m, contactName.ifBlank { address })
             m.folder == Folder.FAILED -> retry(m)
@@ -796,6 +869,213 @@ class ConversationActivity : BaseActivity() {
                 Thread { Mms.download(app, m.id, pending.file, pending.name, m.subId) }.start()
             }
             Media.viewable(m.attachments).isNotEmpty() -> openMedia(Media.viewable(m.attachments), 0)
+        }
+    }
+
+    // ---------- selezione di più messaggi ----------
+
+    private val selected = LinkedHashSet<Long>()
+    private lateinit var selectCount: TextView
+    private lateinit var selectStar: ImageView
+
+    private fun buildSelectBar(): LinearLayout {
+        selectCount = text("", 20f, pal.text).apply { maxLines = 1 }
+        selectStar = toolbarIcon(R.drawable.ic_star_border, tr("Messaggio speciale")) { starSelected() }
+        return hbox(
+            toolbarIcon(R.drawable.ic_close, tr("Annulla la selezione")) { clearSelection() },
+            selectCount,
+            toolbarIcon(R.drawable.ic_copy, tr("Copia testo")) { copySelected() },
+            selectStar,
+            toolbarIcon(R.drawable.ic_delete, tr("Elimina")) { deleteSelected() },
+            toolbarIcon(R.drawable.ic_more_vert, tr("Altre opzioni")) { selectedMenu() },
+        ).apply {
+            selectCount.layoutParams = lp(0, WRAP, 1f).apply { leftMargin = dp(12) }
+            setPadding(dp(4), dp(12), dp(4), dp(12))
+            visibility = View.GONE
+        }
+    }
+
+    private fun selectedMsgs() = msgs.filter { it.id in selected }
+
+    private fun toggleSelected(m: Msg) {
+        if (m.id == undoId) return
+        if (!selected.remove(m.id)) selected += m.id
+        refreshSelection()
+    }
+
+    private fun clearSelection() {
+        if (selected.isEmpty()) return
+        selected.clear()
+        refreshSelection()
+    }
+
+    private fun refreshSelection() {
+        // messaggi spariti nel frattempo (eliminati, partiti) escono dalla selezione
+        selected.retainAll(msgs.map { it.id }.toSet())
+        val on = selected.isNotEmpty()
+        if (on) closeSearch()
+        selectBar.visibility = if (on) View.VISIBLE else View.GONE
+        toolbar.visibility = if (on || searchBar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        selectCount.text = selected.size.toString()
+        val allStarred = on && selectedMsgs().all { it.starred }
+        selectStar.setImageResource(if (allStarred) R.drawable.ic_star else R.drawable.ic_star_border)
+        selectStar.contentDescription = if (allStarred) tr("Togli la stella") else tr("Messaggio speciale")
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun copySelected() {
+        val list = selectedMsgs()
+        copy(list.joinToString("\n") { it.body }, false)
+        clearSelection()
+    }
+
+    private fun starSelected() {
+        val list = selectedMsgs()
+        val on = !list.all { it.starred }
+        MsgStore.write(this, { list.forEach { NativeCore.storeSetStarred(it.id, on) } })
+        toast(if (on) tr("Aggiunto ai messaggi speciali") else tr("Tolto dai messaggi speciali"))
+        clearSelection()
+    }
+
+    private fun deleteSelected() {
+        val ids = selectedMsgs().map { it.id }
+        if (ids.isEmpty()) return
+        val app = applicationContext
+        val trash = Prefs(this).trashEnabled
+        val question = when {
+            ids.size == 1 && trash -> tr("Spostare questo messaggio nel cestino?")
+            ids.size == 1 -> tr("Eliminare questo messaggio?")
+            trash -> tr("Spostare {0} messaggi nel cestino?", ids.size)
+            else -> tr("Eliminare {0} messaggi? Non si può annullare.", ids.size)
+        }
+        AlertDialog.Builder(this).setMessage(question)
+            .setPositiveButton(tr("Elimina")) { _, _ ->
+                MsgStore.write(this, { ids.forEach { Trash.deleteMessage(app, it) } }) { Thread { Scheduler.rearm(app) }.start() }
+                clearSelection()
+            }
+            .setNegativeButton(tr("Annulla"), null).showSafe()
+    }
+
+    /** ⋮ della selezione: con un solo messaggio tutte le sue azioni, con più messaggi l'inoltro. */
+    private fun selectedMenu() {
+        val list = selectedMsgs()
+        if (list.size == 1) { val m = list[0]; clearSelection(); messageMenu(m); return }
+        iconMenu(null, listOf(
+            MenuEntry(R.drawable.ic_forward, tr("Inoltra")) {
+                startActivity(Intent(this, NewMessageActivity::class.java).putExtra(EXTRA_TEXT, list.joinToString("\n") { it.body }))
+                clearSelection()
+            },
+        ))
+    }
+
+    // ---------- cerca nella chat ----------
+
+    private lateinit var searchField: EditText
+    private lateinit var searchCount: TextView
+    /** Testo cercato (già senza maiuscole e accenti) e posizioni dei messaggi trovati. */
+    private var searchQuery = ""
+    private var searchHits: List<Int> = emptyList()
+    private var searchIndex = -1
+
+    private fun buildSearchBar(): LinearLayout {
+        searchField = EditText(this).apply {
+            hint = tr("Cerca nella conversazione")
+            setHintTextColor(pal.textSecondary)
+            setTextColor(pal.text)
+            textSize = 16f
+            background = null
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH or
+                (if (Prefs(this@ConversationActivity).incognitoKeyboard) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) = runSearch(jump = true)
+            })
+            setOnEditorActionListener { _, _, _ -> hideKeyboard(); stepSearch(-1); true }
+        }
+        searchCount = text("", 13f, pal.textSecondary).apply { setPadding(dp(4), 0, dp(4), 0) }
+        return hbox(
+            toolbarIcon(R.drawable.ic_arrow_back, tr("Chiudi la ricerca")) { closeSearch() },
+            searchField,
+            searchCount,
+            toolbarIcon(R.drawable.ic_chevron_up, tr("Precedente")) { stepSearch(-1) },
+            toolbarIcon(R.drawable.ic_chevron_down, tr("Successivo")) { stepSearch(1) },
+        ).apply {
+            searchField.layoutParams = lp(0, WRAP, 1f)
+            setPadding(dp(4), dp(12), dp(4), dp(12))
+            visibility = View.GONE
+        }
+    }
+
+    fun openSearch() {
+        clearSelection()
+        searchBar.visibility = View.VISIBLE
+        toolbar.visibility = View.GONE
+        searchField.requestFocus()
+        getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(searchField, 0)
+    }
+
+    private fun closeSearch() {
+        if (!::searchBar.isInitialized || searchBar.visibility != View.VISIBLE) return
+        searchBar.visibility = View.GONE
+        if (selected.isEmpty()) toolbar.visibility = View.VISIBLE
+        (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .hideSoftInputFromWindow(searchField.windowToken, 0)
+        searchField.setText("")
+        searchQuery = ""
+        searchHits = emptyList()
+        adapter.notifyDataSetChanged()
+    }
+
+    /** Ricalcola i risultati; con [jump] va al più recente. */
+    private fun runSearch(jump: Boolean) {
+        searchQuery = foldText(searchField.text.toString().trim())
+        searchHits = if (searchQuery.isEmpty()) emptyList()
+        else msgs.indices.filter { i -> foldText(msgs[i].body).contains(searchQuery) }
+        if (jump || searchIndex !in searchHits.indices) searchIndex = searchHits.size - 1
+        showSearchPosition(scroll = jump)
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun stepSearch(dir: Int) {
+        if (searchHits.isEmpty()) return
+        searchIndex = (searchIndex + dir).coerceIn(0, searchHits.size - 1)
+        showSearchPosition()
+    }
+
+    private fun showSearchPosition(scroll: Boolean = true) {
+        searchCount.text = when {
+            searchQuery.isEmpty() -> ""
+            searchHits.isEmpty() -> tr("Nessun risultato")
+            else -> tr("{0} di {1}", searchIndex + 1, searchHits.size)
+        }
+        if (scroll) searchHits.getOrNull(searchIndex)?.let { list.setSelectionFromTop(it, dp(48)) }
+    }
+
+    /** Evidenzia nel testo le parti che corrispondono alla ricerca (senza maiuscole; accenti al meglio). */
+    private fun highlight(s: String): CharSequence {
+        if (searchQuery.isEmpty()) return s
+        val folded = foldText(s)
+        // la piegatura degli accenti cambia la lunghezza solo in casi rari: lì niente evidenziazione
+        if (folded.length != s.length || !folded.contains(searchQuery)) return s
+        val out = android.text.SpannableString(s)
+        var i = folded.indexOf(searchQuery)
+        while (i >= 0) {
+            out.setSpan(android.text.style.BackgroundColorSpan(if (pal.dark) 0x99B8860B.toInt() else 0x99FFD54F.toInt()),
+                i, i + searchQuery.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            i = folded.indexOf(searchQuery, i + searchQuery.length)
+        }
+        return out
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        when {
+            selected.isNotEmpty() -> clearSelection()
+            searchBar.visibility == View.VISIBLE -> closeSearch()
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
     }
 
@@ -843,7 +1123,11 @@ class ConversationActivity : BaseActivity() {
             entries += if (!showRaw) MenuEntry(R.drawable.ic_visibility_off, tr("Mostra come lo vede l'operatore")) { setShowRaw(true) }
             else MenuEntry(R.drawable.ic_lock, tr("Mostra il testo decifrato")) { setShowRaw(false) }
         }
+        entries += MenuEntry(R.drawable.ic_search, tr("Cerca nella conversazione")) { openSearch() }
         entries += MenuEntry(R.drawable.ic_copy, tr("Copia numero")) { copy(address, false) }
+        entries += MenuEntry(R.drawable.ic_description, tr("Esporta la chat")) {
+            ChatExport.start(this, thread, contactName.ifBlank { nameView.text.toString().ifBlank { address } })
+        }
         entries += MenuEntry(R.drawable.ic_report, tr("Sposta nello spam")) {
             MsgStore.write(this, { NativeCore.storeSetThreadSpam(thread, true) }) { finish() }
         }
@@ -869,6 +1153,13 @@ class ConversationActivity : BaseActivity() {
         val entries = mutableListOf(MenuEntry(R.drawable.ic_copy, tr("Copia testo")) { copy(m.body, false) })
         NativeCore.otpCode(m.body)?.let { code -> entries += MenuEntry(R.drawable.ic_key, tr("Copia codice {0}", code)) { copy(code, true) } }
         if (m.folder == Folder.FAILED) entries += MenuEntry(R.drawable.ic_refresh, tr("Riprova")) { retry(m) }
+        entries += if (m.starred) MenuEntry(R.drawable.ic_star_border, tr("Togli la stella")) {
+            MsgStore.write(this, { NativeCore.storeSetStarred(m.id, false) })
+        } else MenuEntry(R.drawable.ic_star, tr("Messaggio speciale")) {
+            MsgStore.write(this, { NativeCore.storeSetStarred(m.id, true) })
+            toast(tr("Aggiunto ai messaggi speciali"))
+        }
+        entries += MenuEntry(R.drawable.ic_check_circle, tr("Seleziona")) { toggleSelected(m) }
         entries += MenuEntry(R.drawable.ic_forward, tr("Inoltra")) {
             startActivity(Intent(this, NewMessageActivity::class.java).putExtra(EXTRA_TEXT, m.body))
         }
@@ -900,6 +1191,7 @@ class ConversationActivity : BaseActivity() {
     }
 
     private fun statusLabel(m: Msg): String? = when {
+        m.id == undoId -> tr("In invio…")
         m.folder == Folder.QUEUED -> tr("Pianificato: {0}", whenLabel(m.date))
         m.folder == Folder.OUTBOX -> tr("In invio…")
         m.folder == Folder.FAILED -> tr("Non inviato · tocca per riprovare")
@@ -1029,7 +1321,7 @@ class ConversationActivity : BaseActivity() {
                 others.isNotEmpty() -> (listOf(m.body).filter { it.isNotBlank() } + others.map {
                     (if (Media.isAudio(it.mime)) "🎵 " + tr("Audio") + " · " + tr("tocca per ascoltare") else "📎 " + it.name.ifBlank { it.mime })
                 }).joinToString("\n")
-                else -> m.body
+                else -> highlight(m.body)
             }
             body.visibility = if (body.text.isEmpty() && visual.isNotEmpty()) View.GONE else View.VISIBLE
             body.typeface = if (showRaw && (m.e2e || m.e2eLocked || m.e2eReplay)) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
@@ -1062,7 +1354,8 @@ class ConversationActivity : BaseActivity() {
             val time = DateUtils.formatDateTime(context, m.date, DateUtils.FORMAT_SHOW_TIME)
             meta.visibility = if (!joinedBelow || status != null) View.VISIBLE else View.GONE
             val shown = status?.let { "$time · $it" } ?: time
-            meta.text = when {
+            val star = if (m.starred) "★ " else ""
+            meta.text = star + when {
                 m.e2e -> "🔒 $shown"
                 m.plainInE2e -> "⚠ " + tr("Non cifrato: potrebbe non essere di {0}", contactName.ifBlank { address }.substringBefore(' ')) + " · $shown"
                 else -> shown
@@ -1070,6 +1363,9 @@ class ConversationActivity : BaseActivity() {
             meta.setTextColor(if (failed || m.plainInE2e) pal.red else pal.textSecondary)
             if (m.plainInE2e) meta.visibility = View.VISIBLE
             setPadding(dp(4), if (joinedAbove) dp(1) else dp(4), dp(4), if (joinedBelow) dp(1) else dp(2))
+            // messaggio selezionato: fondo dell'accento, tenue
+            setBackgroundColor(if (m.id in selected) (pal.primary and 0x00FFFFFF) or 0x33000000 else 0)
+            if (m.starred) meta.visibility = View.VISIBLE
             val g = if (mine) Gravity.END else Gravity.START
             (body.layoutParams as LayoutParams).gravity = g
             (mediaBox.layoutParams as LayoutParams).gravity = g

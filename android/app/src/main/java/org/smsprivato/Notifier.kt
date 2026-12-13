@@ -45,6 +45,34 @@ object Notifier {
 
     private fun nm(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
 
+    /** Canale con suono e vibrazione propri di una chat (si regola nelle impostazioni di sistema). */
+    fun chatChannelId(thread: String) = "chat_" + ThreadPrefs.hash(thread)
+
+    /** Crea (se manca) il canale della chat, con le stesse regole del canale dei messaggi. */
+    fun ensureChatChannel(ctx: Context, thread: String, name: String): String {
+        val id = chatChannelId(thread)
+        val nm = nm(ctx) ?: return id
+        if (nm.getNotificationChannel(id) == null) {
+            val base = nm.getNotificationChannel(CH_MESSAGES)
+            nm.createNotificationChannel(
+                NotificationChannel(id, tr("Messaggi da {0}", name), NotificationManager.IMPORTANCE_HIGH).apply {
+                    lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                    if (base != null) {
+                        setSound(base.sound, base.audioAttributes)
+                        enableVibration(base.shouldVibrate())
+                        base.vibrationPattern?.let { vibrationPattern = it }
+                    }
+                },
+            )
+        }
+        return id
+    }
+
+    /** Torna al suono comune dei messaggi. */
+    fun removeChatChannel(ctx: Context, thread: String) {
+        runCatching { nm(ctx)?.deleteNotificationChannel(chatChannelId(thread)) }
+    }
+
     fun notificationId(thread: String) = 1000 + (thread.hashCode() and 0x3FFFFFFF)
 
     private fun openThread(ctx: Context, thread: String, address: String): PendingIntent {
@@ -75,8 +103,11 @@ object Notifier {
         MsgStore.submit(ctx) { unread = MsgStore.messages(thread).filter { it.folder == Folder.INBOX && !it.read && !it.e2eReplay } }
         if (unread.isEmpty()) { cancel(ctx, thread); return }
         val last = unread.last()
+        // chat nascosta: nessun nome, nessun testo, nessuna risposta; il tocco apre l'elenco (che chiede lo sblocco)
+        if (ThreadPrefs.isHidden(ctx, thread)) { showHidden(ctx, thread, unread.size, last.date); return }
         val contact = Contacts.lookup(ctx, last.address)
         val name = contact?.first?.takeIf { it.isNotBlank() } ?: last.address
+        val channel = if (ThreadPrefs.hasOwnSound(ctx, thread)) ensureChatChannel(ctx, thread, name) else CH_MESSAGES
         val sender = Person.Builder().setName(name).setKey(thread)
             .setIcon(Icon.createWithBitmap(avatar(ctx, name, thread, contact?.second))).build()
         val me = Person.Builder().setName(tr("Tu")).build()
@@ -100,7 +131,9 @@ object Notifier {
         val reply = if (group && !p.mmsEnabled) null else Notification.Action.Builder(
             Icon.createWithResource(ctx, R.drawable.ic_send), tr("Rispondi"),
             action(ctx, NotificationActionReceiver.REPLY, thread, if (group) thread else last.address, mutable = true, subId = last.subId),
-        ).addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel(tr("Scrivi un messaggio")).build())
+        ).addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel(tr("Scrivi un messaggio"))
+            // risposte rapide come pulsanti sotto il campo
+            .setChoices(p.quickReplyList.take(5).map<String, CharSequence> { it }.toTypedArray()).build())
             .setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY)
             .setAllowGeneratedReplies(false)
             .build()
@@ -108,7 +141,7 @@ object Notifier {
             Icon.createWithResource(ctx, R.drawable.ic_check), tr("Segna come letto"),
             action(ctx, NotificationActionReceiver.MARK_READ, thread, last.address),
         ).setSemanticAction(Notification.Action.SEMANTIC_ACTION_MARK_AS_READ).build()
-        val b = Notification.Builder(ctx, CH_MESSAGES)
+        val b = Notification.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_message)
             .setStyle(style)
             .setCategory(Notification.CATEGORY_MESSAGE)
@@ -133,6 +166,24 @@ object Notifier {
         runCatching { nm(ctx)?.notify(notificationId(thread), b.build()) }
     }
 
+    private fun showHidden(ctx: Context, thread: String, count: Int, date: Long) {
+        val open = PendingIntent.getActivity(
+            ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = Notification.Builder(ctx, CH_MESSAGES)
+            .setSmallIcon(R.drawable.ic_message)
+            .setContentTitle(tr("SMS Privato"))
+            .setContentText(if (count == 1) tr("Nuovo messaggio") else tr("{0} nuovi messaggi", count))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setWhen(date)
+            .setShowWhen(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .build()
+        runCatching { nm(ctx)?.notify(notificationId(thread), n) }
+    }
+
     fun cancel(ctx: Context, thread: String) {
         runCatching { nm(ctx)?.cancel(notificationId(thread)) }
     }
@@ -155,7 +206,7 @@ object Notifier {
         runCatching { nm(ctx)?.notify(ID_FAILED, n) }
     }
 
-    private fun info(ctx: Context, title: String, text: String) {
+    fun info(ctx: Context, title: String, text: String) {
         val n = Notification.Builder(ctx, CH_INFO)
             .setSmallIcon(R.drawable.ic_info)
             .setContentTitle(title)

@@ -317,7 +317,6 @@
 333	Spostare la conversazione nello spam?
 334	Blocca
 335	Cerca nella conversazione
-336	{0} risultati
 337	Nessuna conversazione archiviata
 338	Archiviate
 339	Invio di MMS (sperimentale) a {0}
@@ -579,3 +578,91 @@
 611	Elimina per sempre
 612	Eliminare per sempre questi messaggi? Non si può annullare.
 613	Svuotare il cestino? I messaggi verranno eliminati per sempre.
+614	Scegli prima una cartella
+615	Imposta prima una password
+616	Cartella non scrivibile: sceglila di nuovo
+617	Backup automatico non riuscito
+618	Esporta la chat
+619	Testo (.txt)
+620	PDF
+621	Il file non è cifrato: chi lo apre può leggere tutta la conversazione. Salvalo in un posto sicuro.
+622	Chat esportata: {0} messaggi
+623	Chat con {0}
+624	Esportata da SMS Privato il {0} · {1} messaggi
+625	file non scrivibile
+626	Mostra la chat nell'elenco
+627	Nascondi la chat
+628	Personalizzati per questa chat
+629	Come tutti i messaggi
+630	Cambia suono e vibrazione
+631	Usa il suono di tutti i messaggi
+632	Chat nascosta: la ritrovi in ⋮ › Chat nascoste
+633	Invio in corso…
+634	Risposte rapide
+635	Messaggio speciale
+636	Annulla la selezione
+637	Togli la stella
+638	Aggiunto ai messaggi speciali
+639	Tolto dai messaggi speciali
+640	Spostare {0} messaggi nel cestino?
+641	Eliminare {0} messaggi? Non si può annullare.
+642	Chiudi la ricerca
+643	{0} di {1}
+644	Seleziona
+645	Risposta automatica attiva
+646	Risposta automatica disattivata
+647	Nessuna chat nascosta.\nTieni premuta una chat e scegli Nascondi dal menu ⋮.
+648	Non fissare in alto
+649	Fissa in alto
+650	Per proteggere le chat nascoste imposta un blocco schermo sul telefono (PIN, sequenza o impronta). Senza, si aprono senza sblocco.
+651	Chat nascoste
+652	{0} conversazioni archiviate
+653	{0} conversazioni ripristinate
+654	{0} conversazioni spostate nel cestino
+655	{0} conversazioni eliminate
+656	Silenzia le notifiche
+657	Messaggi speciali
+658	Messaggi da {0}
+659	Sto guidando, ti rispondo appena posso.
+660	Ok, grazie!\nSto arrivando\nTi richiamo più tardi\nSono in riunione, ti scrivo dopo
+661	Modifica le risposte rapide
+662	Una per riga. Le prime 5 compaiono anche nella risposta dalla notifica.
+663	Annulla invio
+664	Disattivato: invio immediato
+665	5 secondi
+666	10 secondi
+667	{0} testi pronti · anche nella risposta dalla notifica
+668	Risposta automatica
+669	Quando non puoi rispondere (es. alla guida) SMS Privato risponde da solo. Solo ai contatti in rubrica, mai a gruppi, spam o mittenti con nome, e al massimo una volta ogni {0} ore per persona.
+670	Finché non la spengo
+671	1 ora
+672	2 ore
+673	8 ore
+674	Spenta
+675	Attiva fino alle {0}
+676	Attiva
+677	Per quanto tempo?
+678	Testo della risposta
+679	Backup automatico
+680	Lo stesso file cifrato, salvato da solo nella cartella che scegli (anche una scheda SD o la cartella di un'app di sincronizzazione). La password resta sul telefono, protetta dal chip di sicurezza.
+681	Cartella: {0}
+682	Scegli una cartella e una password
+683	Ogni giorno
+684	Ogni settimana
+685	Ogni mese
+686	Frequenza
+687	Copie da tenere
+688	Cambia cartella
+689	Cambia password
+690	Esegui ora
+691	Ultimo backup: {0}
+692	Nessun backup ancora
+693	Ultimo errore: {0}
+694	Disattiva e dimentica cartella e password
+695	Cartella non utilizzabile: scegline un'altra
+696	Password del backup automatico
+697	Servirà per aprire i backup su un altro telefono: annotala in un posto sicuro.
+698	Backup in corso…
+699	Backup non riuscito: {0}
+700	Nessun messaggio speciale.\nTieni premuto un messaggio in una chat e tocca la stella per ritrovarlo qui.
+701	Apri nella chat

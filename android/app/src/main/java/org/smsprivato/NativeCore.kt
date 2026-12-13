@@ -26,6 +26,9 @@ object NativeCore {
     @JvmStatic external fun storeRestore(id: Long): Boolean
     @JvmStatic external fun storeRestoreThread(thread: String, atMs: Long): Int
     @JvmStatic external fun storeTrashList(): ByteArray?
+    /** Messaggi speciali (stella). */
+    @JvmStatic external fun storeSetStarred(id: Long, on: Boolean): Boolean
+    @JvmStatic external fun storeStarred(): ByteArray?
     @JvmStatic external fun storeEmptyTrash(beforeMs: Long): Int
     @JvmStatic external fun storeDeleteOlderThan(beforeMs: Long): Int
     @JvmStatic external fun storeThreads(spam: Boolean): ByteArray?

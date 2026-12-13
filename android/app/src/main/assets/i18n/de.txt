@@ -317,7 +317,6 @@
 333	Unterhaltung in den Spam verschieben?
 334	Blockieren
 335	In der Unterhaltung suchen
-336	{0} Ergebnisse
 337	Keine archivierten Unterhaltungen
 338	Archiviert
 339	MMS (experimentell) an {0} senden
@@ -579,3 +578,91 @@
 611	Endgültig löschen
 612	Diese Nachrichten endgültig löschen? Das kann nicht rückgängig gemacht werden.
 613	Papierkorb leeren? Die Nachrichten werden endgültig gelöscht.
+614	Wähle zuerst einen Ordner
+615	Lege zuerst ein Passwort fest
+616	Ordner nicht beschreibbar: wähle ihn erneut
+617	Automatisches Backup fehlgeschlagen
+618	Chat exportieren
+619	Text (.txt)
+620	PDF
+621	Die Datei ist nicht verschlüsselt: Wer sie öffnet, kann die ganze Unterhaltung lesen. Bewahre sie sicher auf.
+622	Chat exportiert: {0} Nachrichten
+623	Chat mit {0}
+624	Exportiert aus SMS Privato am {0} · {1} Nachrichten
+625	Datei nicht beschreibbar
+626	Chat in der Liste anzeigen
+627	Chat ausblenden
+628	Eigene für diesen Chat
+629	Wie alle Nachrichten
+630	Ton und Vibration ändern
+631	Ton aller Nachrichten verwenden
+632	Chat ausgeblendet: du findest ihn unter ⋮ › Ausgeblendete Chats
+633	Wird gesendet…
+634	Schnellantworten
+635	Markierte Nachricht
+636	Auswahl aufheben
+637	Stern entfernen
+638	Zu markierten Nachrichten hinzugefügt
+639	Aus markierten Nachrichten entfernt
+640	{0} Nachrichten in den Papierkorb verschieben?
+641	{0} Nachrichten löschen? Das kann nicht rückgängig gemacht werden.
+642	Suche schließen
+643	{0} von {1}
+644	Auswählen
+645	Automatische Antwort aktiv
+646	Automatische Antwort ausgeschaltet
+647	Keine ausgeblendeten Chats.\nHalte einen Chat gedrückt und wähle Ausblenden im Menü ⋮.
+648	Nicht mehr oben anheften
+649	Oben anheften
+650	Um ausgeblendete Chats zu schützen, richte eine Displaysperre am Telefon ein (PIN, Muster oder Fingerabdruck). Ohne sie öffnen sie sich ohne Entsperren.
+651	Ausgeblendete Chats
+652	{0} Unterhaltungen archiviert
+653	{0} Unterhaltungen wiederhergestellt
+654	{0} Unterhaltungen in den Papierkorb verschoben
+655	{0} Unterhaltungen gelöscht
+656	Benachrichtigungen stummschalten
+657	Markierte Nachrichten
+658	Nachrichten von {0}
+659	Ich fahre gerade, ich antworte, sobald ich kann.
+660	Ok, danke!\nBin unterwegs\nIch rufe dich später zurück\nIch bin in einer Besprechung, ich schreibe dir später
+661	Schnellantworten bearbeiten
+662	Eine pro Zeile. Die ersten 5 erscheinen auch beim Antworten aus der Benachrichtigung.
+663	Senden rückgängig machen
+664	Aus: sofort senden
+665	5 Sekunden
+666	10 Sekunden
+667	{0} fertige Texte · auch beim Antworten aus der Benachrichtigung
+668	Automatische Antwort
+669	Wenn du nicht antworten kannst (z. B. beim Fahren), antwortet SMS Privato für dich. Nur an Kontakte im Adressbuch, nie an Gruppen, Spam oder Absender mit Namen, und höchstens einmal alle {0} Stunden pro Person.
+670	Bis ich sie ausschalte
+671	1 Stunde
+672	2 Stunden
+673	8 Stunden
+674	Aus
+675	Aktiv bis {0}
+676	Aktiv
+677	Wie lange?
+678	Antworttext
+679	Automatisches Backup
+680	Dieselbe verschlüsselte Datei, automatisch im Ordner deiner Wahl gespeichert (auch auf einer SD-Karte oder im Ordner einer Sync-App). Das Passwort bleibt auf dem Telefon, geschützt durch den Sicherheitschip.
+681	Ordner: {0}
+682	Wähle einen Ordner und ein Passwort
+683	Jeden Tag
+684	Jede Woche
+685	Jeden Monat
+686	Häufigkeit
+687	Aufzubewahrende Kopien
+688	Ordner ändern
+689	Passwort ändern
+690	Jetzt ausführen
+691	Letztes Backup: {0}
+692	Noch kein Backup
+693	Letzter Fehler: {0}
+694	Ausschalten und Ordner und Passwort vergessen
+695	Ordner nicht verwendbar: wähle einen anderen
+696	Passwort des automatischen Backups
+697	Du brauchst es, um die Backups auf einem anderen Telefon zu öffnen: notiere es an einem sicheren Ort.
+698	Backup läuft…
+699	Backup fehlgeschlagen: {0}
+700	Keine markierten Nachrichten.\nHalte eine Nachricht in einem Chat gedrückt und tippe auf den Stern, um sie hier wiederzufinden.
+701	Im Chat öffnen

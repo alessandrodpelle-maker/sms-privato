@@ -32,6 +32,9 @@ object AppLock {
     const val MIN_PIN = 6
 
     @Volatile private var unlocked = false
+    /** Quante volte l'app è andata in secondo piano (le chat nascoste si richiudono quando cambia). */
+    @Volatile var backgroundCount = 0
+        private set
     private var started = 0
     private var backgroundSince = 0L
 
@@ -45,7 +48,7 @@ object AppLock {
                 }
             }
             override fun onActivityStopped(a: Activity) {
-                if (--started <= 0) { started = 0; backgroundSince = SystemClock.elapsedRealtime() }
+                if (--started <= 0) { started = 0; backgroundSince = SystemClock.elapsedRealtime(); backgroundCount++ }
             }
             override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
             override fun onActivityResumed(a: Activity) = Unit

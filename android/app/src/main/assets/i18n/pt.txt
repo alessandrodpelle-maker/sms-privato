@@ -317,7 +317,6 @@
 333	Mover a conversa para o spam?
 334	Bloquear
 335	Pesquisar na conversa
-336	{0} resultados
 337	Nenhuma conversa arquivada
 338	Arquivadas
 339	Enviando MMS (experimental) para {0}
@@ -579,3 +578,91 @@
 611	Excluir para sempre
 612	Excluir estas mensagens para sempre? Não é possível desfazer.
 613	Esvaziar a lixeira? As mensagens serão excluídas para sempre.
+614	Escolha primeiro uma pasta
+615	Defina primeiro uma senha
+616	Pasta sem permissão de escrita: escolha-a novamente
+617	Falha no backup automático
+618	Exportar a conversa
+619	Texto (.txt)
+620	PDF
+621	O arquivo não está criptografado: quem o abrir pode ler toda a conversa. Guarde-o em um lugar seguro.
+622	Conversa exportada: {0} mensagens
+623	Conversa com {0}
+624	Exportada do SMS Privato em {0} · {1} mensagens
+625	arquivo sem permissão de escrita
+626	Mostrar a conversa na lista
+627	Ocultar a conversa
+628	Personalizados para esta conversa
+629	Como todas as mensagens
+630	Alterar som e vibração
+631	Usar o som de todas as mensagens
+632	Conversa oculta: encontre-a em ⋮ › Conversas ocultas
+633	Enviando…
+634	Respostas rápidas
+635	Mensagem com estrela
+636	Cancelar a seleção
+637	Remover a estrela
+638	Adicionada às mensagens com estrela
+639	Removida das mensagens com estrela
+640	Mover {0} mensagens para a lixeira?
+641	Excluir {0} mensagens? Não é possível desfazer.
+642	Fechar a pesquisa
+643	{0} de {1}
+644	Selecionar
+645	Resposta automática ativa
+646	Resposta automática desativada
+647	Nenhuma conversa oculta.\nToque e segure uma conversa e escolha Ocultar no menu ⋮.
+648	Desafixar
+649	Fixar no topo
+650	Para proteger as conversas ocultas, defina um bloqueio de tela no telefone (PIN, padrão ou impressão digital). Sem ele, elas abrem sem desbloqueio.
+651	Conversas ocultas
+652	{0} conversas arquivadas
+653	{0} conversas restauradas
+654	{0} conversas movidas para a lixeira
+655	{0} conversas excluídas
+656	Silenciar as notificações
+657	Mensagens com estrela
+658	Mensagens de {0}
+659	Estou dirigindo, respondo assim que puder.
+660	Ok, obrigado!\nEstou chegando\nTe ligo mais tarde\nEstou em reunião, te escrevo depois
+661	Editar as respostas rápidas
+662	Uma por linha. As 5 primeiras aparecem também ao responder pela notificação.
+663	Desfazer envio
+664	Desativado: envio imediato
+665	5 segundos
+666	10 segundos
+667	{0} textos prontos · também ao responder pela notificação
+668	Resposta automática
+669	Quando você não pode responder (ex. dirigindo), o SMS Privato responde por você. Só para contatos da agenda, nunca para grupos, spam ou remetentes com nome, e no máximo uma vez a cada {0} horas por pessoa.
+670	Até eu desativar
+671	1 hora
+672	2 horas
+673	8 horas
+674	Desativada
+675	Ativa até {0}
+676	Ativa
+677	Por quanto tempo?
+678	Texto da resposta
+679	Backup automático
+680	O mesmo arquivo criptografado, salvo sozinho na pasta que você escolher (até um cartão SD ou a pasta de um app de sincronização). A senha fica no telefone, protegida pelo chip de segurança.
+681	Pasta: {0}
+682	Escolha uma pasta e uma senha
+683	Todo dia
+684	Toda semana
+685	Todo mês
+686	Frequência
+687	Cópias a manter
+688	Alterar pasta
+689	Alterar senha
+690	Executar agora
+691	Último backup: {0}
+692	Nenhum backup ainda
+693	Último erro: {0}
+694	Desativar e esquecer pasta e senha
+695	Pasta inutilizável: escolha outra
+696	Senha do backup automático
+697	Você vai precisar dela para abrir os backups em outro telefone: anote-a em um lugar seguro.
+698	Backup em andamento…
+699	Falha no backup: {0}
+700	Nenhuma mensagem com estrela.\nToque e segure uma mensagem em uma conversa e toque na estrela para encontrá-la aqui.
+701	Abrir na conversa

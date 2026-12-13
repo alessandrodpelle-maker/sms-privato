@@ -11,11 +11,14 @@ object ThreadPrefs {
     private const val ARCHIVED = "archived_threads"
     private const val MUTED = "muted_threads"
     private const val PINNED = "pinned_threads"
+    private const val HIDDEN = "hidden_threads"
+    private const val SOUND = "sound_threads"
     const val FOREVER = Long.MAX_VALUE
 
     private fun p(ctx: Context) = ctx.getSharedPreferences("threads", Context.MODE_PRIVATE)
 
-    private fun hash(thread: String): String =
+    /** Impronta della conversazione (anche per gli id dei canali di notifica e delle scorciatoie). */
+    fun hash(thread: String): String =
         MessageDigest.getInstance("SHA-256").digest(("smsprivato:" + thread).toByteArray())
             .take(16).joinToString("") { "%02x".format(it) }
 
@@ -34,6 +37,23 @@ object ThreadPrefs {
         val set = p(ctx).getStringSet(PINNED, emptySet()).orEmpty().toMutableSet()
         if (if (pinned) set.add(h) else set.remove(h)) p(ctx).edit().putStringSet(PINNED, set).apply()
     }
+
+    private fun inSet(ctx: Context, key: String, thread: String) = hash(thread) in p(ctx).getStringSet(key, emptySet()).orEmpty()
+
+    private fun setIn(ctx: Context, key: String, thread: String, on: Boolean) {
+        val h = hash(thread)
+        val set = p(ctx).getStringSet(key, emptySet()).orEmpty().toMutableSet()
+        if (if (on) set.add(h) else set.remove(h)) p(ctx).edit().putStringSet(key, set).apply()
+    }
+
+    /** Chat nascoste: fuori da elenco, ricerca e scorciatoie; si vedono solo dopo lo sblocco. */
+    fun isHidden(ctx: Context, thread: String) = inSet(ctx, HIDDEN, thread)
+    fun setHidden(ctx: Context, thread: String, hidden: Boolean) = setIn(ctx, HIDDEN, thread, hidden)
+    fun hasHidden(ctx: Context) = p(ctx).getStringSet(HIDDEN, emptySet()).orEmpty().isNotEmpty()
+
+    /** Suono e vibrazione propri (canale di notifica della chat). */
+    fun hasOwnSound(ctx: Context, thread: String) = inSet(ctx, SOUND, thread)
+    fun setOwnSound(ctx: Context, thread: String, on: Boolean) = setIn(ctx, SOUND, thread, on)
 
     /** Fino a quando (ms) le notifiche sono disattivate; 0 = attive. */
     fun mutedUntil(ctx: Context, thread: String): Long {

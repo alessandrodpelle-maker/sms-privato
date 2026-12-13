@@ -157,6 +157,7 @@ class SettingsActivity : BaseActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_BACKUP_TREE) { backupTreeResult(if (resultCode == RESULT_OK) data?.data else null); return }
         if (requestCode == REQ_BACKUP_SAVE || requestCode == REQ_BACKUP_OPEN) {
             backupResult(requestCode, if (resultCode == RESULT_OK) data?.data else null)
         }
@@ -167,6 +168,7 @@ class SettingsActivity : BaseActivity() {
         const val PROJECT_URL = "github.com/alessandrodpelle-maker/sms-privato"
         internal const val REQ_BACKUP_SAVE = 8
         internal const val REQ_BACKUP_OPEN = 9
+        internal const val REQ_BACKUP_TREE = 10
         private val TITLES get() = mapOf(
             "main" to tr("Impostazioni"), "display" to tr("Aspetto"), "messages" to tr("Messaggi"), "notifications" to tr("Notifiche"),
             "security" to tr("Sicurezza e privacy"), "blocked" to tr("Numeri bloccati"), "spam" to tr("Filtro spam"),

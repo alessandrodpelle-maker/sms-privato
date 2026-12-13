@@ -222,3 +222,56 @@ fun BaseActivity.dialogActions(confirm: String, confirmIcon: Int, onCancel: () -
     }
     return hbox(cancel, View(this).apply { layoutParams = lp(0, 1, 1f) }, ok).apply { setPadding(0, dp(16), 0, 0) }
 }
+
+/**
+ * Barra "Annulla" in basso, stile Gmail: messaggio a sinistra e "Annulla" a destra. Se sparisce senza
+ * "Annulla" (tempo scaduto, nuova azione, uscita dalla schermata) parte [commit].
+ */
+class UndoBar(private val a: BaseActivity) : LinearLayout(a) {
+    private val fg = if (a.pal.dark) 0xFF1B1B1F.toInt() else 0xFFF2F2F2.toInt()
+    private val message = a.text("", 14f, fg)
+    private var undo: (() -> Unit)? = null
+    private var commit: (() -> Unit)? = null
+    private val timeout = Runnable { dismiss() }
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val btn = a.hbox(a.icon(R.drawable.ic_refresh, fg, 18), a.text(tr("Annulla"), 14f, fg, medium = true)).apply {
+            (getChildAt(1).layoutParams as LinearLayout.LayoutParams).leftMargin = a.dp(6)
+            setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8))
+            background = ripple(a.pal.ripple, null, roundRect(android.graphics.Color.WHITE, a.dpf(18f)))
+            setOnClickListener { val u = undo; commit = null; dismiss(); u?.invoke() }
+        }
+        addView(message, lp(0, WRAP, 1f))
+        addView(btn)
+        setPadding(a.dp(16), a.dp(4), a.dp(4), a.dp(4))
+        minimumHeight = a.dp(48)
+        background = roundRect(if (a.pal.dark) 0xFFE4E4E8.toInt() else 0xFF303034.toInt(), a.dpf(8f))
+        elevation = a.dpf(6f)
+        visibility = View.GONE
+    }
+
+    val showing get() = visibility == View.VISIBLE
+
+    fun show(text: String, ms: Long = 5000, commit: (() -> Unit)? = null, undo: () -> Unit) {
+        // una nuova azione rende definitiva quella prima
+        dismiss()
+        message.text = text
+        this.undo = undo
+        this.commit = commit
+        visibility = View.VISIBLE
+        removeCallbacks(timeout)
+        postDelayed(timeout, ms)
+    }
+
+    /** Chiude la barra: l'azione in sospeso diventa definitiva. */
+    fun dismiss() {
+        removeCallbacks(timeout)
+        undo = null
+        val c = commit
+        commit = null
+        visibility = View.GONE
+        c?.invoke()
+    }
+}

@@ -317,7 +317,6 @@
 333	Déplacer la conversation dans les spams ?
 334	Bloquer
 335	Rechercher dans la conversation
-336	{0} résultats
 337	Aucune conversation archivée
 338	Archivées
 339	Envoi de MMS (expérimental) à {0}
@@ -579,3 +578,91 @@
 611	Supprimer définitivement
 612	Supprimer définitivement ces messages ? Action irréversible.
 613	Vider la corbeille ? Les messages seront supprimés définitivement.
+614	Choisis d'abord un dossier
+615	Définis d'abord un mot de passe
+616	Dossier non accessible en écriture : choisis-le à nouveau
+617	Échec de la sauvegarde automatique
+618	Exporter la discussion
+619	Texte (.txt)
+620	PDF
+621	Le fichier n'est pas chiffré : quiconque l'ouvre peut lire toute la conversation. Conserve-le en lieu sûr.
+622	Discussion exportée : {0} messages
+623	Discussion avec {0}
+624	Exportée depuis SMS Privato le {0} · {1} messages
+625	fichier non accessible en écriture
+626	Afficher la discussion dans la liste
+627	Masquer la discussion
+628	Personnalisés pour cette discussion
+629	Comme tous les messages
+630	Changer le son et la vibration
+631	Utiliser le son de tous les messages
+632	Discussion masquée : retrouve-la dans ⋮ › Discussions masquées
+633	Envoi en cours…
+634	Réponses rapides
+635	Message favori
+636	Annuler la sélection
+637	Retirer l'étoile
+638	Ajouté aux messages favoris
+639	Retiré des messages favoris
+640	Déplacer {0} messages dans la corbeille ?
+641	Supprimer {0} messages ? Action irréversible.
+642	Fermer la recherche
+643	{0} sur {1}
+644	Sélectionner
+645	Réponse automatique active
+646	Réponse automatique désactivée
+647	Aucune discussion masquée.\nAppuie longuement sur une discussion et choisis Masquer dans le menu ⋮.
+648	Ne plus épingler
+649	Épingler en haut
+650	Pour protéger les discussions masquées, configure un verrouillage de l'écran sur le téléphone (code, schéma ou empreinte). Sans cela, elles s'ouvrent sans déverrouillage.
+651	Discussions masquées
+652	{0} conversations archivées
+653	{0} conversations restaurées
+654	{0} conversations déplacées dans la corbeille
+655	{0} conversations supprimées
+656	Désactiver les notifications
+657	Messages favoris
+658	Messages de {0}
+659	Je conduis, je te réponds dès que possible.
+660	Ok, merci !\nJ'arrive\nJe te rappelle plus tard\nJe suis en réunion, je t'écris après
+661	Modifier les réponses rapides
+662	Une par ligne. Les 5 premières apparaissent aussi dans la réponse depuis la notification.
+663	Annuler l'envoi
+664	Désactivé : envoi immédiat
+665	5 secondes
+666	10 secondes
+667	{0} textes prêts · aussi dans la réponse depuis la notification
+668	Réponse automatique
+669	Quand tu ne peux pas répondre (p. ex. en conduisant), SMS Privato répond pour toi. Seulement aux contacts du répertoire, jamais aux groupes, au spam ou aux expéditeurs avec un nom, et au plus une fois toutes les {0} heures par personne.
+670	Jusqu'à ce que je la désactive
+671	1 heure
+672	2 heures
+673	8 heures
+674	Désactivée
+675	Active jusqu'à {0}
+676	Active
+677	Pendant combien de temps ?
+678	Texte de la réponse
+679	Sauvegarde automatique
+680	Le même fichier chiffré, enregistré tout seul dans le dossier de ton choix (même une carte SD ou le dossier d'une app de synchronisation). Le mot de passe reste sur le téléphone, protégé par la puce de sécurité.
+681	Dossier : {0}
+682	Choisis un dossier et un mot de passe
+683	Chaque jour
+684	Chaque semaine
+685	Chaque mois
+686	Fréquence
+687	Copies à conserver
+688	Changer de dossier
+689	Changer le mot de passe
+690	Lancer maintenant
+691	Dernière sauvegarde : {0}
+692	Aucune sauvegarde pour l'instant
+693	Dernière erreur : {0}
+694	Désactiver et oublier le dossier et le mot de passe
+695	Dossier inutilisable : choisis-en un autre
+696	Mot de passe de la sauvegarde automatique
+697	Il servira à ouvrir les sauvegardes sur un autre téléphone : note-le en lieu sûr.
+698	Sauvegarde en cours…
+699	Échec de la sauvegarde : {0}
+700	Aucun message favori.\nAppuie longuement sur un message dans une discussion et touche l'étoile pour le retrouver ici.
+701	Ouvrir dans la discussion

@@ -6,12 +6,9 @@ import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
-import android.text.InputType
 import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -28,6 +25,8 @@ class ContactDetailsActivity : BaseActivity() {
     private lateinit var e2eSubtitle: TextView
     private var displayName = ""
     private lateinit var archiveLabel: TextView
+    private lateinit var hiddenLabel: TextView
+    private lateinit var soundSubtitle: TextView
     private lateinit var contactAction: Pair<ImageView, TextView>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,8 +65,15 @@ class ContactDetailsActivity : BaseActivity() {
         if (isGroup) e2eRow.visibility = View.GONE
         notifySubtitle = text("", 13f, pal.textSecondary)
         val notify = option(R.drawable.ic_notifications, text(tr("Notifiche"), 16f, pal.text), notifySubtitle) { chooseNotifications() }
+        soundSubtitle = text("", 13f, pal.textSecondary)
+        val sound = option(R.drawable.ic_ringtone, text(tr("Suono e vibrazione"), 16f, pal.text), soundSubtitle) { chooseSound() }
         archiveLabel = text("", 16f, pal.text)
         val archive = option(R.drawable.ic_archive, archiveLabel, null) { toggleArchive() }
+        hiddenLabel = text("", 16f, pal.text)
+        val hidden = option(R.drawable.ic_visibility_off, hiddenLabel, null) { toggleHidden() }
+        val export = option(R.drawable.ic_description, text(tr("Esporta la chat"), 16f, pal.text), null) {
+            ChatExport.start(this, thread, displayName.ifBlank { address })
+        }
         val delete = option(R.drawable.ic_delete, text(tr("Elimina conversazione"), 16f, pal.text), null) {
             confirmDeleteThread(this, thread) { setResult(RESULT_CLOSE_CHAT); finish() }
         }
@@ -85,7 +91,7 @@ class ContactDetailsActivity : BaseActivity() {
         val content = vbox(
             hbox(back).apply { setPadding(dp(4), dp(8), 0, 0) },
             avatar, name, number, actions,
-            e2eRow, notify, archive, delete, block, participants,
+            e2eRow, notify, sound, archive, hidden, export, delete, block, participants,
         ).apply {
             avatar.layoutParams = lp(dp(96), dp(96)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) }
             name.setPadding(dp(24), dp(16), dp(24), dp(2))
@@ -133,6 +139,8 @@ class ContactDetailsActivity : BaseActivity() {
             }
         }
         archiveLabel.text = if (ThreadPrefs.isArchived(this, thread)) tr("Ripristina dall'archivio") else tr("Archivia")
+        hiddenLabel.text = if (ThreadPrefs.isHidden(this, thread)) tr("Mostra la chat nell'elenco") else tr("Nascondi la chat")
+        soundSubtitle.text = if (ThreadPrefs.hasOwnSound(this, thread)) tr("Personalizzati per questa chat") else tr("Come tutti i messaggi")
     }
 
     // ---------- azioni ----------
@@ -256,47 +264,65 @@ class ContactDetailsActivity : BaseActivity() {
             .showSafe()
     }
 
-    /** Cerca nei messaggi di questa conversazione e apre quello scelto. */
+    /** "Cerca": la ricerca si apre nella chat, con i risultati evidenziati. */
     private fun searchInThread() {
-        val field = EditText(this).apply {
-            hint = tr("Cerca nella conversazione")
-            isSingleLine = true
-            inputType = InputType.TYPE_CLASS_TEXT
-            imeOptions = EditorInfo.IME_ACTION_SEARCH or
-                (if (Prefs(this@ContactDetailsActivity).incognitoKeyboard) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0)
-        }
-        val box = vbox(field).apply { setPadding(dp(20), dp(8), dp(20), 0) }
-        AlertDialog.Builder(this)
-            .setTitle(tr("Cerca"))
-            .setView(box)
-            .setPositiveButton(tr("Cerca")) { _, _ -> runSearch(field.text.toString().trim()) }
-            .setNegativeButton(tr("Annulla"), null)
-            .showSafe()
+        setResult(RESULT_SEARCH)
+        finish()
     }
 
-    private fun runSearch(q: String) {
-        if (q.isEmpty()) return
-        val t = thread
-        MsgStore.run(this, { MsgStore.search(q, 500).filter { it.thread == t } }) { found ->
-            if (isDestroyed) return@run
-            if (found.isEmpty()) { toast(tr("Nessun risultato")); return@run }
-            val labels = found.map { m ->
-                DateUtils.formatDateTime(this, m.date, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH) +
-                    " · " + m.preview.replace('\n', ' ').take(80)
-            }
-            AlertDialog.Builder(this)
-                .setTitle(tr("{0} risultati", found.size))
-                .setItems(labels.toTypedArray()) { _, i ->
-                    setResult(RESULT_FOCUS, Intent().putExtra(ConversationActivity.EXTRA_FOCUS_ID, found[i].id))
-                    finish()
-                }
-                .setNegativeButton(tr("Chiudi"), null)
-                .showSafe()
+    // ---------- suono, chat nascosta, esportazione ----------
+
+    private fun chooseSound() {
+        val name = displayName.ifBlank { address }
+        if (!ThreadPrefs.hasOwnSound(this, thread)) {
+            ThreadPrefs.setOwnSound(this, thread, true)
+            Notifier.ensureChatChannel(this, thread, name)
+            openChannelSettings()
+            refresh()
+            return
         }
+        iconMenu(tr("Suono e vibrazione"), listOf(
+            MenuEntry(R.drawable.ic_ringtone, tr("Cambia suono e vibrazione")) {
+                Notifier.ensureChatChannel(this, thread, name)
+                openChannelSettings()
+            },
+            MenuEntry(R.drawable.ic_refresh, tr("Usa il suono di tutti i messaggi")) {
+                ThreadPrefs.setOwnSound(this, thread, false)
+                Notifier.removeChatChannel(this, thread)
+                refresh()
+            },
+        ))
+    }
+
+    private fun openChannelSettings() {
+        launch(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, Notifier.chatChannelId(thread)))
+    }
+
+    private fun toggleHidden() {
+        val hide = !ThreadPrefs.isHidden(this, thread)
+        if (!hide) { ThreadPrefs.setHidden(this, thread, false); MsgStore.changed(); refresh(); return }
+        ThreadPrefs.setHidden(this, thread, true)
+        ThreadPrefs.setPinned(this, thread, false)
+        Notifier.cancel(this, thread)
+        Shortcuts.remove(this, thread)
+        MsgStore.changed()
+        toast(tr("Chat nascosta: la ritrovi in ⋮ › Chat nascoste"))
+        setResult(RESULT_CLOSE_CHAT)
+        finish()
+    }
+
+    @Deprecated("API di sistema")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        ChatExport.onResult(this, requestCode, resultCode, data)
     }
 
     companion object {
         const val RESULT_CLOSE_CHAT = android.app.Activity.RESULT_FIRST_USER
         const val RESULT_FOCUS = android.app.Activity.RESULT_FIRST_USER + 1
+        const val RESULT_SEARCH = android.app.Activity.RESULT_FIRST_USER + 2
     }
 }

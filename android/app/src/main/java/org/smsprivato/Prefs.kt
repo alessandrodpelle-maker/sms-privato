@@ -63,6 +63,26 @@ class Prefs(private val ctx: Context) {
     /** Cestino: i messaggi eliminati restano recuperabili; [trashDays] 0 = non svuotare mai. */
     var trashEnabled get() = bool("trash_on", true); set(v) = setBool("trash_on", v)
     var trashDays get() = int("trash_days", 0); set(v) = setInt("trash_days", v)
+    /** Secondi in cui si può annullare un invio appena fatto (0 = invio immediato). */
+    var undoSendSec get() = int("undo_send", 5); set(v) = setInt("undo_send", v)
+    /** Risposte rapide, una per riga (anche nella risposta dalla notifica). */
+    var quickReplies get() = str("quick_replies", DEFAULT_REPLIES); set(v) = setStr("quick_replies", v)
+    val quickReplyList get() = quickReplies.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(20)
+
+    // --- Risposta automatica (solo ai contatti, al massimo una ogni [autoReplyGapH] ore per persona) ---
+    var autoReply get() = bool("auto_reply", false); set(v) = setBool("auto_reply", v)
+    var autoReplyText get() = str("auto_reply_text", tr("Sto guidando, ti rispondo appena posso.")); set(v) = setStr("auto_reply_text", v)
+    /** Fino a quando (ms) resta attiva; 0 = finché non la spegni. */
+    var autoReplyUntil get() = p.getLong("auto_reply_until", 0L); set(v) = p.edit().putLong("auto_reply_until", v).apply()
+    var autoReplyGapH get() = int("auto_reply_gap", 6); set(v) = setInt("auto_reply_gap", v)
+
+    // --- Backup automatico ---
+    var autoBackup get() = bool("auto_backup", false); set(v) = setBool("auto_backup", v)
+    /** Giorni tra un backup e l'altro (1, 7, 30). */
+    var autoBackupDays get() = int("auto_backup_days", 7); set(v) = setInt("auto_backup_days", v)
+    var autoBackupKeys get() = bool("auto_backup_keys", true); set(v) = setBool("auto_backup_keys", v)
+    /** Quanti file tenere nella cartella (i più vecchi si eliminano). */
+    var autoBackupKeep get() = int("auto_backup_keep", 3); set(v) = setInt("auto_backup_keep", v)
     var confirmSend get() = bool("confirm_send", false); set(v) = setBool("confirm_send", v)
     /** Scorrimento sulle chat: azione verso destra e verso sinistra ([SwipeActions]). */
     var swipeRight get() = int("swipe_right", SwipeActions.ARCHIVE); set(v) = setInt("swipe_right", v)
@@ -99,6 +119,7 @@ class Prefs(private val ctx: Context) {
     var importOffered get() = bool("import_offered", false); set(v) = setBool("import_offered", v)
 
     companion object {
+        val DEFAULT_REPLIES get() = tr("Ok, grazie!\nSto arrivando\nTi richiamo più tardi\nSono in riunione, ti scrivo dopo")
         val DEFAULT_SPAM get() = tr("# Uno schema per riga. * = qualsiasi seguito, ? = una cifra\n+39899*   # numeri a sovrapprezzo\n+39895*\n+39892*\n+39893*\n+39894*\n")
     }
 }

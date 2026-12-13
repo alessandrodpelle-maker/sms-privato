@@ -79,6 +79,7 @@
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".ContactDetailsActivity" android:exported="false" />
         <activity android:name=".TrashActivity" android:exported="false" />
+        <activity android:name=".StarredActivity" android:exported="false" />
         <activity android:name=".BroadcastActivity" android:exported="false" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
         <activity android:name=".BroadcastEditActivity" android:exported="false" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
 
@@ -130,6 +131,12 @@
             android:exported="false"
             android:grantUriPermissions="true" />
         <receiver android:name=".NotificationActionReceiver" android:exported="false" />
+
+        <!-- Backup automatico: lo avvia solo JobScheduler (BIND_JOB_SERVICE), non esportato. -->
+        <service
+            android:name=".AutoBackupJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- "Rispondi con un messaggio" dalla chiamata in arrivo: solo il sistema (SEND_RESPOND_VIA_MESSAGE). -->
         <service

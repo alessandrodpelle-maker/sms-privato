@@ -102,6 +102,8 @@ pub struct Message {
 pub const FLAG_E2E: u8 = 1;
 /// SMS cifrato che non si è potuto decifrare (chiave mancante o diversa): il corpo è il testo cifrato.
 pub const FLAG_E2E_FAILED: u8 = 2;
+/// Messaggio speciale (stella): si ritrova nella pagina apposita e la conservazione automatica non lo elimina.
+pub const FLAG_STAR: u8 = 32;
 
 /// Allegato di un MMS. `file` è il nome del file cifrato nella cartella degli allegati.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -530,7 +532,9 @@ impl Store {
 
     /// Elimina i messaggi più vecchi di `before_ms` (eliminazione automatica). Restituisce quanti.
     pub fn delete_older_than(&mut self, before_ms: i64) -> Result<usize, StoreError> {
-        let old: Vec<u64> = self.msgs.values().filter(|m| m.date_ms < before_ms).map(|m| m.id).collect();
+        // i messaggi speciali (stella) restano finché l'utente non li elimina
+        let old: Vec<u64> =
+            self.msgs.values().filter(|m| m.date_ms < before_ms && m.flags & FLAG_STAR == 0).map(|m| m.id).collect();
         let files: Vec<String> = old
             .iter()
             .filter_map(|id| self.msgs.get(id))
@@ -634,6 +638,25 @@ impl Store {
         };
         v.sort_by(|a, b| b.date_ms.cmp(&a.date_ms).then(b.id.cmp(&a.id)));
         v.truncate(limit);
+        v
+    }
+
+    /// Mette o toglie la stella a un messaggio. false se non esiste.
+    pub fn set_starred(&mut self, id: u64, on: bool) -> Result<bool, StoreError> {
+        let Some(m) = self.msgs.get(&id) else { return Ok(false) };
+        if (m.flags & FLAG_STAR != 0) == on {
+            return Ok(true);
+        }
+        let mut m = m.clone();
+        m.flags = if on { m.flags | FLAG_STAR } else { m.flags & !FLAG_STAR };
+        self.append(Op::Put(m))?;
+        Ok(true)
+    }
+
+    /// Messaggi speciali fuori dal cestino, dal più recente.
+    pub fn starred(&self) -> Vec<&Message> {
+        let mut v: Vec<&Message> = self.all().filter(|m| m.flags & FLAG_STAR != 0).collect();
+        v.sort_by(|a, b| b.date_ms.cmp(&a.date_ms).then(b.id.cmp(&a.id)));
         v
     }
 
@@ -1213,6 +1236,30 @@ mod tests {
         assert_eq!(s.search_in("", Some("a"), 0, 2_000, 10)[0].body, "pizza stasera");
         assert_eq!(s.search_in("", None, i64::MIN, i64::MAX, 2).len(), 2);
         assert!(s.search("  ", 10).is_empty());
+    }
+
+    #[test]
+    fn stella_resta_e_non_scade() {
+        let p = tmp("stella");
+        let (a, b) = {
+            let mut s = Store::open(&p, &[6u8; 32]).unwrap();
+            let a = s.insert(msg("a", "indirizzo", 1_000, Folder::Inbox)).unwrap();
+            let b = s.insert(msg("a", "vecchio", 2_000, Folder::Inbox)).unwrap();
+            assert!(s.set_starred(a, true).unwrap());
+            assert!(!s.set_starred(999, true).unwrap());
+            (a, b)
+        };
+        let mut s = Store::open(&p, &[6u8; 32]).unwrap();
+        assert_eq!(s.starred().len(), 1);
+        assert_eq!(s.get(a).unwrap().flags & FLAG_STAR, FLAG_STAR);
+        // la conservazione automatica non tocca i messaggi con la stella
+        assert_eq!(s.delete_older_than(10_000).unwrap(), 1);
+        assert!(s.get(a).is_some() && s.get(b).is_none());
+        s.trash(&[a], 5).unwrap();
+        assert!(s.starred().is_empty());
+        s.restore(&[a]).unwrap();
+        s.set_starred(a, false).unwrap();
+        assert!(s.starred().is_empty());
     }
 
     #[test]

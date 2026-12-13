@@ -139,6 +139,11 @@ internal fun SettingsActivity.messages() {
         { prefs.deliveryReports }, iconRes = R.drawable.ic_check_circle,
     ) { prefs.deliveryReports = it }
     switchRow(tr("MMS (sperimentale)"), tr("Foto e messaggi di gruppo. Funzione nuova e non ancora provata con tutti gli operatori: se dà problemi, disattivala"), { prefs.mmsEnabled }, iconRes = R.drawable.ic_image) { prefs.mmsEnabled = it }
+    choice(tr("Annulla invio"), listOf(0 to tr("Disattivato: invio immediato"), 5 to tr("5 secondi"), 10 to tr("10 secondi")),
+        prefs.undoSendSec, iconRes = R.drawable.ic_schedule_send) { prefs.undoSendSec = it }
+    row(tr("Risposte rapide"), tr("{0} testi pronti · anche nella risposta dalla notifica", prefs.quickReplyList.size), R.drawable.ic_quickreply) {
+        QuickReplies.edit(this) { build() }
+    }
     switchRow(tr("Chiedi conferma prima di inviare"), tr("Prima di ogni invio mostra destinatario e testo, per evitare messaggi partiti per errore"), { prefs.confirmSend }, iconRes = R.drawable.ic_send) { prefs.confirmSend = it }
     switchRow(tr("Invio con il tasto Invio"), tr("Il tasto Invio della tastiera manda il messaggio invece di andare a capo"), { prefs.enterSends }, iconRes = R.drawable.ic_quickreply) { prefs.enterSends = it }
     val subs = if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
@@ -148,6 +153,28 @@ internal fun SettingsActivity.messages() {
         choice(tr("Invia con"), opts, prefs.sendSubId, iconRes = R.drawable.ic_sim_card) { prefs.sendSubId = it }
     }
     row(tr("Paese di utilizzo"), countryLabel(), R.drawable.ic_globe) { pickCountry() }
+
+    header(tr("Risposta automatica"))
+    note(tr("Quando non puoi rispondere (es. alla guida) SMS Privato risponde da solo. Solo ai contatti in rubrica, mai a gruppi, spam o mittenti con nome, e al massimo una volta ogni {0} ore per persona.", prefs.autoReplyGapH))
+    val hoursOpts = listOf(0 to tr("Finché non la spengo"), 1 to tr("1 ora"), 2 to tr("2 ore"), 8 to tr("8 ore"))
+    val autoOn = AutoReply.active(this)
+    val until = prefs.autoReplyUntil
+    switchRow(
+        tr("Risposta automatica"),
+        if (!autoOn) tr("Spenta") else if (until > 0) tr("Attiva fino alle {0}", android.text.format.DateUtils.formatDateTime(this, until, android.text.format.DateUtils.FORMAT_SHOW_TIME)) else tr("Attiva"),
+        { autoOn }, iconRes = R.drawable.ic_quickreply,
+    ) { on ->
+        if (!on) { AutoReply.enable(this, false, 0); return@switchRow }
+        AlertDialog.Builder(this).setTitle(tr("Per quanto tempo?"))
+            .setItems(hoursOpts.map { it.second }.toTypedArray()) { _, i -> AutoReply.enable(this, true, hoursOpts[i].first); build() }
+            .setNegativeButton(tr("Annulla")) { _, _ -> build() }
+            .showSafe()
+    }
+    row(tr("Testo della risposta"), prefs.autoReplyText, R.drawable.ic_edit) {
+        editText(tr("Testo della risposta"), prefs.autoReplyText, multiline = true) { t ->
+            if (t.isNotBlank()) prefs.autoReplyText = t.trim()
+        }
+    }
 
     header(tr("Conservazione"))
     note(tr("Meno messaggi conservi, meno dati personali restano sul telefono."))
@@ -387,6 +414,99 @@ internal fun SettingsActivity.backupPage() {
         runCatching { @Suppress("DEPRECATION") startActivityForResult(i, SettingsActivity.REQ_BACKUP_OPEN) }
             .onFailure { toast(tr("Nessuna app per scegliere i file")) }
     }
+
+    header(tr("Backup automatico"))
+    note(tr("Lo stesso file cifrato, salvato da solo nella cartella che scegli (anche una scheda SD o la cartella di un'app di sincronizzazione). La password resta sul telefono, protetta dal chip di sicurezza."))
+    val ready = AutoBackup.ready(this)
+    switchRow(tr("Backup automatico"), if (ready) tr("Cartella: {0}", AutoBackup.folderName(this)) else tr("Scegli una cartella e una password"),
+        { prefs.autoBackup && ready }, iconRes = R.drawable.ic_backup) { on ->
+        if (!on) { prefs.autoBackup = false; AutoBackup.schedule(this); return@switchRow }
+        if (ready) { prefs.autoBackup = true; AutoBackup.schedule(this) } else pickBackupFolder()
+    }
+    if (!prefs.autoBackup || !ready) return
+    val freq = listOf(1 to tr("Ogni giorno"), 7 to tr("Ogni settimana"), 30 to tr("Ogni mese"))
+    choice(tr("Frequenza"), freq, prefs.autoBackupDays, iconRes = R.drawable.ic_schedule_send) { prefs.autoBackupDays = it }
+    choice(tr("Copie da tenere"), listOf(1 to "1", 3 to "3", 5 to "5", 10 to "10"), prefs.autoBackupKeep, iconRes = R.drawable.ic_auto_delete) {
+        prefs.autoBackupKeep = it
+    }
+    switchRow(tr("Includi le chiavi di crittografia end-to-end"), null, { prefs.autoBackupKeys }, iconRes = R.drawable.ic_key) { prefs.autoBackupKeys = it }
+    row(tr("Cambia cartella"), AutoBackup.folderName(this), R.drawable.ic_file_upload) { pickBackupFolder() }
+    row(tr("Cambia password"), null, R.drawable.ic_lock) { askAutoBackupPassword() }
+    val last = AutoBackup.lastOk(this)
+    val err = AutoBackup.lastError(this)
+    row(
+        tr("Esegui ora"),
+        listOfNotNull(
+            if (last > 0) tr("Ultimo backup: {0}", android.text.format.DateUtils.formatDateTime(this, last,
+                android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME)) else tr("Nessun backup ancora"),
+            err.takeIf { it.isNotEmpty() }?.let { tr("Ultimo errore: {0}", it) },
+        ).joinToString("\n"),
+        R.drawable.ic_refresh,
+    ) { runAutoBackupNow() }
+    row(tr("Disattiva e dimentica cartella e password"), null, R.drawable.ic_delete) {
+        AutoBackup.forget(this); build()
+    }
+}
+
+private fun SettingsActivity.pickBackupFolder() {
+    val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+    runCatching { @Suppress("DEPRECATION") startActivityForResult(i, SettingsActivity.REQ_BACKUP_TREE) }
+        .onFailure { toast(tr("Nessuna app per scegliere i file")) }
+}
+
+/** Cartella scelta: permesso permanente, poi la password (se manca). */
+internal fun SettingsActivity.backupTreeResult(uri: Uri?) {
+    if (uri == null) { build(); return }
+    runCatching {
+        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    }.onFailure { toast(tr("Cartella non utilizzabile: scegline un'altra")); build(); return }
+    // la cartella precedente non serve più
+    AutoBackup.tree(this).takeIf { it.isNotEmpty() && it != uri.toString() }?.let { old ->
+        runCatching { contentResolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+    }
+    AutoBackup.setTree(this, uri.toString())
+    if (AutoBackup.hasPassword(this)) { prefs.autoBackup = true; AutoBackup.schedule(this); build() } else askAutoBackupPassword()
+}
+
+private fun SettingsActivity.askAutoBackupPassword() {
+    val pw = passwordField(tr("Password (almeno {0} caratteri)", MIN_PASSWORD))
+    val pw2 = passwordField(tr("Ripeti la password"))
+    AlertDialog.Builder(this).setTitle(tr("Password del backup automatico"))
+        .setView(vbox(
+            text(tr("Servirà per aprire i backup su un altro telefono: annotala in un posto sicuro."), 14f, pal.textSecondary),
+            pw, pw2,
+        ).apply { setPadding(dp(20), dp(8), dp(20), 0) })
+        .setPositiveButton(tr("Salva")) { _, _ ->
+            val p = pw.text.toString()
+            when {
+                p.length < MIN_PASSWORD -> toast(tr("La password deve avere almeno {0} caratteri", MIN_PASSWORD))
+                p != pw2.text.toString() -> toast(tr("Le due password non coincidono"))
+                else -> {
+                    val chars = p.toCharArray()
+                    AutoBackup.setPassword(this, chars)
+                    chars.fill('\u0000')
+                    prefs.autoBackup = true
+                    AutoBackup.schedule(this)
+                    runAutoBackupNow()
+                }
+            }
+            build()
+        }
+        .setNegativeButton(tr("Annulla")) { _, _ -> build() }
+        .showSafe()
+}
+
+private fun SettingsActivity.runAutoBackupNow() {
+    toast(tr("Backup in corso…"))
+    val app = applicationContext
+    Thread({
+        val r = runCatching { AutoBackup.run(app) }
+        runOnUiThread {
+            r.onSuccess { n -> toast(tr("Backup salvato: {0} messaggi.", n)) }
+                .onFailure { toast(tr("Backup non riuscito: {0}", it.message)) }
+            if (!isDestroyed) build()
+        }
+    }, "auto-backup-now").start()
 }
 
 private fun SettingsActivity.exportDialog() {

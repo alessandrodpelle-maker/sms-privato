@@ -34,7 +34,9 @@ object Backup {
     private const val ITERATIONS = 600_000
     private const val HEADER = 4 + 1 + 4 + 16 + 12
     /** Impostazioni che restano solo su questo telefono (PIN, stato interno). */
-    private val LOCAL_KEYS = setOf("lock_pin", "lock_mode", "import_offered", "country_auto", "send_sub")
+    private val LOCAL_KEYS = setOf("lock_pin", "lock_mode", "import_offered", "country_auto", "send_sub",
+        // attive solo su questo telefono: il backup automatico ha cartella e password sue, la risposta automatica si riaccende a mano
+        "auto_backup", "auto_reply", "auto_reply_until")
 
     /**
      * Backup decifrato. I messaggi restano dentro [plain] (da [msgOff], lunghi [msgLen]) per non copiarli

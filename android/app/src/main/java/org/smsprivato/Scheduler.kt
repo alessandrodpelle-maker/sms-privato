@@ -72,17 +72,30 @@ object Scheduler {
         rearm(ctx)
     }
 
-    /** Invia subito un messaggio pianificato. Fuori dal thread principale. */
-    fun sendNow(ctx: Context, m: Msg) {
+    /**
+     * Invia subito un messaggio pianificato. Fuori dal thread principale. Il messaggio si "prende" nel
+     * thread dell'archivio: se è già partito (sveglia e "Annulla invio" insieme) o è stato eliminato,
+     * non succede nulla. Si invia la versione salvata, anche se modificata dopo.
+     */
+    fun sendNow(ctx: Context, m: Msg) = sendNow(ctx, m.id)
+
+    fun sendNow(ctx: Context, id: Long) {
         try {
+            var claimed: Msg? = null
+            MsgStore.submit(ctx) {
+                claimed = queued().firstOrNull { it.id == id }?.also {
+                    // la data diventa quella dell'invio reale; "In invio" subito, così nessun altro lo riprende
+                    NativeCore.storeSetDate(it.id, System.currentTimeMillis())
+                    NativeCore.storeSetStatus(it.id, Folder.OUTBOX, Status.PENDING)
+                }
+            }
+            val msg = claimed ?: return
             if (!App.isDefaultSmsApp(ctx)) {
-                MsgStore.submit(ctx) { NativeCore.storeSetStatus(m.id, Folder.FAILED, Status.FAILED) }
-                Notifier.sendFailed(ctx, m.address)
+                MsgStore.submit(ctx) { NativeCore.storeSetStatus(msg.id, Folder.FAILED, Status.FAILED) }
+                Notifier.sendFailed(ctx, msg.address)
                 return
             }
-            // la data diventa quella dell'invio reale
-            MsgStore.submit(ctx) { NativeCore.storeSetDate(m.id, System.currentTimeMillis()) }
-            if (m.isMms) Mms.retry(ctx, m) else SmsSender.retry(ctx, m)
+            if (msg.isMms) Mms.retry(ctx, msg) else SmsSender.retry(ctx, msg)
         } catch (e: Exception) {
             Log.e(TAG, "invio pianificato non riuscito", e)
         }

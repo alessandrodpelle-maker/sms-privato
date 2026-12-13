@@ -317,7 +317,6 @@
 333	Move the conversation to spam?
 334	Block
 335	Search in conversation
-336	{0} results
 337	No archived conversations
 338	Archived
 339	Sending MMS (experimental) to {0}
@@ -579,3 +578,91 @@
 611	Delete forever
 612	Delete these messages forever? This cannot be undone.
 613	Empty the trash? The messages will be deleted forever.
+614	Choose a folder first
+615	Set a password first
+616	Folder not writable: choose it again
+617	Automatic backup failed
+618	Export chat
+619	Text (.txt)
+620	PDF
+621	The file is not encrypted: anyone who opens it can read the whole conversation. Keep it somewhere safe.
+622	Chat exported: {0} messages
+623	Chat with {0}
+624	Exported from SMS Privato on {0} · {1} messages
+625	file not writable
+626	Show chat in the list
+627	Hide chat
+628	Custom for this chat
+629	Same as all messages
+630	Change sound and vibration
+631	Use the sound of all messages
+632	Chat hidden: find it in ⋮ › Hidden chats
+633	Sending…
+634	Quick replies
+635	Starred message
+636	Cancel selection
+637	Remove star
+638	Added to starred messages
+639	Removed from starred messages
+640	Move {0} messages to the trash?
+641	Delete {0} messages? This cannot be undone.
+642	Close search
+643	{0} of {1}
+644	Select
+645	Auto-reply on
+646	Auto-reply turned off
+647	No hidden chats.\nLong-press a chat and choose Hide from the ⋮ menu.
+648	Unpin
+649	Pin to top
+650	To protect hidden chats, set a screen lock on the phone (PIN, pattern or fingerprint). Without one, they open without unlocking.
+651	Hidden chats
+652	{0} conversations archived
+653	{0} conversations restored
+654	{0} conversations moved to the trash
+655	{0} conversations deleted
+656	Mute notifications
+657	Starred messages
+658	Messages from {0}
+659	I'm driving, I'll reply as soon as I can.
+660	Ok, thanks!\nOn my way\nI'll call you back later\nI'm in a meeting, I'll text you later
+661	Edit quick replies
+662	One per line. The first 5 also appear when replying from the notification.
+663	Undo send
+664	Off: send immediately
+665	5 seconds
+666	10 seconds
+667	{0} ready-made texts · also when replying from the notification
+668	Auto-reply
+669	When you can't answer (e.g. while driving) SMS Privato replies for you. Only to contacts in your address book, never to groups, spam or named senders, and at most once every {0} hours per person.
+670	Until I turn it off
+671	1 hour
+672	2 hours
+673	8 hours
+674	Off
+675	On until {0}
+676	On
+677	For how long?
+678	Reply text
+679	Automatic backup
+680	The same encrypted file, saved on its own in the folder you choose (even an SD card or a sync app's folder). The password stays on the phone, protected by the security chip.
+681	Folder: {0}
+682	Choose a folder and a password
+683	Every day
+684	Every week
+685	Every month
+686	Frequency
+687	Copies to keep
+688	Change folder
+689	Change password
+690	Run now
+691	Last backup: {0}
+692	No backup yet
+693	Last error: {0}
+694	Turn off and forget folder and password
+695	Folder not usable: choose another one
+696	Automatic backup password
+697	You will need it to open the backups on another phone: write it down somewhere safe.
+698	Backing up…
+699	Backup failed: {0}
+700	No starred messages.\nLong-press a message in a chat and tap the star to find it here.
+701	Open in chat

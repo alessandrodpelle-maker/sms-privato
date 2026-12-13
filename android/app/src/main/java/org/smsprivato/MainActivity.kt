@@ -66,7 +66,10 @@ class MainActivity : BaseActivity() {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.screen))
         val root = FrameLayout(this).apply { isFocusableInTouchMode = true }
         val column = vbox()
-        column.addView(searchBar(), lp(MATCH, WRAP).apply { setMargins(dp(16), dp(8), dp(16), dp(8)) })
+        searchBox = searchBar()
+        column.addView(searchBox, lp(MATCH, WRAP).apply { setMargins(dp(16), dp(8), dp(16), dp(8)) })
+        selectBar = selectionBar()
+        column.addView(selectBar, lp(MATCH, WRAP).apply { setMargins(dp(4), dp(8), dp(4), dp(8)) })
         searchFilters = filterRow()
         column.addView(searchFilters, lp(MATCH, WRAP).apply { setMargins(dp(16), 0, dp(16), dp(6)) })
         filterChip = text("", 14f, pal.onPrimaryContainer, medium = true).apply {
@@ -79,6 +82,21 @@ class MainActivity : BaseActivity() {
             setOnClickListener { setFilter(0) }
         }
         column.addView(filterChip, lp(WRAP, WRAP).apply { setMargins(dp(20), 0, dp(16), dp(4)) })
+        // risposta automatica accesa: si vede sempre e si spegne con un tocco
+        autoReplyChip = text(tr("Risposta automatica attiva"), 14f, pal.onPrimaryContainer, medium = true).apply {
+            background = ripple(pal.ripple, roundRect(pal.primaryContainer, dpf(16f)))
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            compoundDrawablePadding = dp(6)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_quickreply, 0, R.drawable.ic_close, 0)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(pal.onPrimaryContainer)
+            visibility = View.GONE
+            setOnClickListener {
+                AutoReply.enable(this@MainActivity, false, 0)
+                visibility = View.GONE
+                toast(tr("Risposta automatica disattivata"))
+            }
+        }
+        column.addView(autoReplyChip, lp(WRAP, WRAP).apply { setMargins(dp(20), 0, dp(16), dp(4)) })
         banner = roleBanner()
         column.addView(banner, lp(MATCH, WRAP).apply { setMargins(dp(16), dp(4), dp(16), dp(8)) })
 
@@ -89,11 +107,12 @@ class MainActivity : BaseActivity() {
             selector = android.graphics.drawable.ColorDrawable(0)
             setPadding(0, 0, 0, dp(96))
             clipToPadding = false
-            setOnItemClickListener { _, _, pos, _ -> open(items[pos]) }
+            setOnItemClickListener { _, _, pos, _ -> if (selectedThreads.isNotEmpty()) toggleThread(items[pos]) else open(items[pos]) }
             setOnTouchListener(SwipeTouch(this, { swipeHaptic }) { pos, act -> items.getOrNull(pos)?.let { swipeAction(it, act) } })
+            // tieni premuto: selezione di una o più chat
             setOnItemLongClickListener { _, v, pos, _ ->
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                threadMenu(items[pos]); true
+                toggleThread(items[pos]); true
             }
             setOnScrollListener(object : AbsListView.OnScrollListener {
                 private var lastFirst = 0
@@ -138,6 +157,12 @@ class MainActivity : BaseActivity() {
     }
 
     private var fabExpanded = true
+    private lateinit var searchBox: View
+    private lateinit var selectBar: LinearLayout
+    private lateinit var selectCount: TextView
+    private lateinit var autoReplyChip: TextView
+    /** Chat selezionate (tieni premuto). */
+    private val selectedThreads = LinkedHashSet<String>()
     private var swipeRight = SwipeActions.NONE
     private var swipeLeft = SwipeActions.NONE
     private var swipeHaptic = true
@@ -165,6 +190,9 @@ class MainActivity : BaseActivity() {
             closeSearch()
         }
         Prefs(this).let { swipeRight = it.swipeRight; swipeLeft = it.swipeLeft; swipeHaptic = it.swipeHaptic }
+        autoReplyChip.visibility = if (AutoReply.active(this)) View.VISIBLE else View.GONE
+        // le chat nascoste si richiudono quando l'app va in secondo piano: per rivederle serve di nuovo lo sblocco
+        if (currentTab == 4 && AppLock.backgroundCount != hiddenOpenedAt) setFilter(0)
         ensureRoleAndPermissions()
         reload()
     }
@@ -172,6 +200,7 @@ class MainActivity : BaseActivity() {
     override fun onPause() {
         // uscendo dall'app le azioni in sospeso diventano definitive
         if (undoBar.visibility == View.VISIBLE) hideUndoBar()
+
         resumed = false
         super.onPause()
     }
@@ -184,6 +213,7 @@ class MainActivity : BaseActivity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
+            selectedThreads.isNotEmpty() -> clearThreadSelection()
             search.text.isNotEmpty() -> search.setText("")
             filtersActive() -> clearFilters()
             search.hasFocus() -> closeSearch()
@@ -204,7 +234,10 @@ class MainActivity : BaseActivity() {
         val hidden = hiddenThreads.toSet()
         MsgStore.run(this, {
             if (searching) searchItems(q) else {
-                val list = MsgStore.threads(spam = tab == 2).let { t ->
+                val list = MsgStore.threads(spam = tab == 2).let { all ->
+                    // le nascoste si vedono solo nel loro filtro, dopo lo sblocco
+                    val t = if (tab == 4) all.filter { ThreadPrefs.isHidden(this, it.thread) }
+                    else all.filter { !ThreadPrefs.isHidden(this, it.thread) }
                     when (tab) {
                         // le archiviate si vedono solo nel loro filtro
                         1 -> t.filter { it.unread > 0 && !ThreadPrefs.isArchived(this, it.thread) }
@@ -218,7 +251,11 @@ class MainActivity : BaseActivity() {
                     .map { t -> Contacts.lookup(this, t.address).let { c -> ThreadItem(t, c?.first, c?.second) } }
             }
         }, failed = { if (seq == loadSeq && !isDestroyed) show(emptyList(), searching, tab) }) { result ->
-            if (seq == loadSeq && !isDestroyed) show(result, searching, tab)
+            if (seq == loadSeq && !isDestroyed) {
+                show(result, searching, tab)
+                // scorciatoie dell'icona: le chat fissate in alto (mai le nascoste)
+                if (tab == 0 && !searching) Shortcuts.update(this, result.filter { ThreadPrefs.isPinned(this, it.info.thread) })
+            }
         }
     }
 
@@ -230,6 +267,7 @@ class MainActivity : BaseActivity() {
             searching -> tr("Nessun risultato")
             tab == 1 -> tr("Nessun messaggio da leggere")
             tab == 3 -> tr("Nessuna conversazione archiviata")
+            tab == 4 -> tr("Nessuna chat nascosta.\nTieni premuta una chat e scegli Nascondi dal menu ⋮.")
             tab == 2 -> tr("Nessun messaggio nello spam.\nQui finiscono i messaggi fermati dal filtro.")
             else -> tr("Nessuna conversazione.\nTocca \"Avvia chat\" per scrivere un messaggio.")
         }
@@ -242,7 +280,9 @@ class MainActivity : BaseActivity() {
      */
     private fun searchItems(q: String): List<ThreadItem> {
         val low = foldText(q)
-        val threads = (MsgStore.threads(false) + MsgStore.threads(true)).associateBy { it.thread }
+        // la ricerca non mostra le chat nascoste, se non quando sono aperte
+        val threads = (MsgStore.threads(false) + MsgStore.threads(true))
+            .filter { (currentTab == 4) == ThreadPrefs.isHidden(this, it.thread) }.associateBy { it.thread }
         val filtered = filtersActive()
         val byName = if (filtered || q.isEmpty()) emptyList() else threads.values.mapNotNull { t ->
             val c = Contacts.lookup(this, t.address)
@@ -394,8 +434,167 @@ class MainActivity : BaseActivity() {
         if (Blocked.available(this) && t.address.none { it.isLetter() }) entries += MenuEntry(R.drawable.ic_block, tr("Blocca numero")) {
             if (Blocked.add(this, t.address)) toast(tr("Numero bloccato: non riceverai più messaggi e chiamate"))
         }
+        entries += if (ThreadPrefs.isPinned(this, t.thread)) MenuEntry(R.drawable.ic_pin, tr("Non fissare in alto")) {
+            ThreadPrefs.setPinned(this, t.thread, false); reload()
+        } else MenuEntry(R.drawable.ic_pin, tr("Fissa in alto")) { ThreadPrefs.setPinned(this, t.thread, true); reload() }
+        entries += if (ThreadPrefs.isHidden(this, t.thread)) MenuEntry(R.drawable.ic_visibility, tr("Mostra la chat nell'elenco")) {
+            setHidden(listOf(t.thread), false)
+        } else MenuEntry(R.drawable.ic_visibility_off, tr("Nascondi la chat")) { setHidden(listOf(t.thread), true) }
         entries += MenuEntry(R.drawable.ic_delete, tr("Elimina conversazione")) { confirmDeleteThread(this, t.thread) { reload() } }
         iconMenu(item.name ?: t.address, entries)
+    }
+
+    // ---------- chat nascoste ----------
+
+    /** AppLock.backgroundCount quando le chat nascoste sono state aperte. */
+    private var hiddenOpenedAt = -1
+
+    /** Le chat nascoste si aprono solo con lo sblocco del telefono (impronta, volto o PIN). */
+    private fun openHidden() {
+        val km = getSystemService(android.app.KeyguardManager::class.java)
+        if (km == null || !km.isDeviceSecure) {
+            AlertDialog.Builder(this)
+                .setMessage(tr("Per proteggere le chat nascoste imposta un blocco schermo sul telefono (PIN, sequenza o impronta). Senza, si aprono senza sblocco."))
+                .setPositiveButton(tr("Apri")) { _, _ -> showHidden() }
+                .setNegativeButton(tr("Annulla"), null).showSafe()
+            return
+        }
+        Security.requireUnlock(this, tr("Chat nascoste")) { showHidden() }
+    }
+
+    private fun showHidden() {
+        hiddenOpenedAt = AppLock.backgroundCount
+        setFilter(4)
+    }
+
+    private fun setHidden(threads: List<String>, hide: Boolean) {
+        threads.forEach { t ->
+            ThreadPrefs.setHidden(this, t, hide)
+            if (hide) {
+                ThreadPrefs.setPinned(this, t, false)
+                Notifier.cancel(this, t)
+                Shortcuts.remove(this, t)
+            }
+        }
+        reload()
+        if (hide) toast(tr("Chat nascosta: la ritrovi in ⋮ › Chat nascoste"))
+    }
+
+    // ---------- selezione di più chat ----------
+
+    private fun selectionBar(): LinearLayout {
+        fun barIcon(res: Int, desc: String, onClick: () -> Unit) = icon(res, pal.text).apply {
+            contentDescription = desc
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            background = ripple(pal.ripple, null, oval(0xFFFFFFFF.toInt()))
+            setOnClickListener { onClick() }
+        }
+        selectCount = text("", 20f, pal.text)
+        return hbox(
+            barIcon(R.drawable.ic_close, tr("Annulla la selezione")) { clearThreadSelection() },
+            selectCount,
+            barIcon(R.drawable.ic_archive, tr("Archivia")) { archiveSelected() },
+            barIcon(R.drawable.ic_check, tr("Segna come letto")) { readSelected() },
+            barIcon(R.drawable.ic_delete, tr("Elimina")) { deleteSelected() },
+            barIcon(R.drawable.ic_more_vert, tr("Altre opzioni")) { selectedMenu() },
+        ).apply {
+            selectCount.layoutParams = lp(0, WRAP, 1f).apply { leftMargin = dp(12) }
+            minimumHeight = dp(56)
+            visibility = View.GONE
+        }
+    }
+
+    private fun selectedItems() = items.filter { it.info.thread in selectedThreads }
+
+    private fun toggleThread(item: ThreadItem) {
+        val t = item.info.thread
+        if (!selectedThreads.remove(t)) selectedThreads += t
+        refreshThreadSelection()
+    }
+
+    private fun clearThreadSelection() {
+        selectedThreads.clear()
+        refreshThreadSelection()
+    }
+
+    private fun refreshThreadSelection() {
+        val on = selectedThreads.isNotEmpty()
+        selectBar.visibility = if (on) View.VISIBLE else View.GONE
+        searchBox.visibility = if (on) View.GONE else View.VISIBLE
+        selectCount.text = selectedThreads.size.toString()
+        if (on) hideKeyboard()
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun archiveSelected() {
+        val list = selectedThreads.toList()
+        val archive = currentTab != 3
+        list.forEach { ThreadPrefs.setArchived(this, it, archive) }
+        clearThreadSelection()
+        reload()
+        showUndo(if (archive) tr("{0} conversazioni archiviate", list.size) else tr("{0} conversazioni ripristinate", list.size)) {
+            list.forEach { ThreadPrefs.setArchived(this, it, !archive) }; reload()
+        }
+    }
+
+    private fun readSelected() {
+        val list = selectedThreads.toList()
+        MsgStore.write(this, { list.forEach { NativeCore.storeMarkThreadRead(it) } }) { list.forEach { Notifier.cancel(this, it) } }
+        clearThreadSelection()
+    }
+
+    private fun deleteSelected() {
+        val list = selectedThreads.toList()
+        clearThreadSelection()
+        val app = applicationContext
+        if (Prefs(this).trashEnabled) {
+            MsgStore.run(this, { list.map { it to Trash.deleteThread(app, it) } }) { done ->
+                list.forEach { Notifier.cancel(this, it) }
+                MsgStore.changed()
+                showUndo(tr("{0} conversazioni spostate nel cestino", list.size)) {
+                    MsgStore.write(this, { done.forEach { (t, at) -> NativeCore.storeRestoreThread(t, at) } })
+                }
+            }
+        } else {
+            // senza cestino l'eliminazione vera parte solo quando sparisce "Annulla"
+            list.forEach { hiddenThreads += it }
+            reload()
+            showUndo(tr("{0} conversazioni eliminate", list.size), commit = {
+                MsgStore.write(this, { list.forEach { NativeCore.storeDeleteThread(it) } }) {
+                    list.forEach { Notifier.cancel(this, it); unhideThread(it) }
+                }
+            }) { list.forEach { unhideThread(it) } }
+        }
+    }
+
+    /** ⋮ della selezione: con una sola chat il suo menu completo, con più chat le azioni comuni. */
+    private fun selectedMenu() {
+        val sel = selectedItems()
+        if (sel.size == 1) { clearThreadSelection(); threadMenu(sel[0]); return }
+        val list = sel.map { it.info.thread }
+        val allPinned = list.all { ThreadPrefs.isPinned(this, it) }
+        val hidden = currentTab == 4
+        iconMenu(null, listOf(
+            MenuEntry(R.drawable.ic_pin, if (allPinned) tr("Non fissare in alto") else tr("Fissa in alto")) {
+                list.forEach { ThreadPrefs.setPinned(this, it, !allPinned) }; clearThreadSelection(); reload()
+            },
+            MenuEntry(R.drawable.ic_notifications, tr("Silenzia le notifiche")) {
+                list.forEach { ThreadPrefs.setMuted(this, it, ThreadPrefs.FOREVER); Notifier.cancel(this, it) }
+                clearThreadSelection(); toast(tr("Notifiche disattivate"))
+            },
+            MenuEntry(if (hidden) R.drawable.ic_visibility else R.drawable.ic_visibility_off,
+                if (hidden) tr("Mostra la chat nell'elenco") else tr("Nascondi la chat")) {
+                clearThreadSelection(); setHidden(list, !hidden)
+            },
+            MenuEntry(R.drawable.ic_report, if (currentTab == 2) tr("Non è spam") else tr("Sposta nello spam")) {
+                val spam = currentTab != 2
+                MsgStore.write(this, { list.forEach { NativeCore.storeSetThreadSpam(it, spam) } }) {
+                    if (spam) list.forEach { Notifier.cancel(this, it) }
+                }
+                clearThreadSelection()
+            },
+        ))
     }
 
     // ---------- scorrimento sulle chat ----------
@@ -591,6 +790,8 @@ class MainActivity : BaseActivity() {
             MenuEntry(R.drawable.ic_notifications, tr("Solo non letti")) { setFilter(1) },
             MenuEntry(R.drawable.ic_report, tr("Spam")) { setFilter(2) },
             MenuEntry(R.drawable.ic_archive, tr("Archiviate")) { setFilter(3) },
+            MenuEntry(R.drawable.ic_star, tr("Messaggi speciali")) { startActivity(Intent(this, StarredActivity::class.java)) },
+            MenuEntry(R.drawable.ic_visibility_off, tr("Chat nascoste")) { openHidden() },
             MenuEntry(R.drawable.ic_delete, tr("Cestino")) { startActivity(Intent(this, TrashActivity::class.java)) },
             MenuEntry(R.drawable.ic_file_download, tr("Importa gli SMS del telefono")) { ImportSms.offer(this, force = true) },
         ))
@@ -604,7 +805,8 @@ class MainActivity : BaseActivity() {
 
     private fun setFilter(i: Int) {
         currentTab = i
-        filterChip.text = when (i) { 1 -> tr("Non letti"); 2 -> tr("Spam"); 3 -> tr("Archiviate"); else -> "" }
+        filterChip.text = when (i) { 1 -> tr("Non letti"); 2 -> tr("Spam"); 3 -> tr("Archiviate"); 4 -> tr("Chat nascoste"); else -> "" }
+        if (selectedThreads.isNotEmpty()) clearThreadSelection()
         filterChip.visibility = if (i == 0) View.GONE else View.VISIBLE
         startChat.visibility = if (i == 2) View.GONE else View.VISIBLE
         if (::adapter.isInitialized) reload()
@@ -670,9 +872,11 @@ class MainActivity : BaseActivity() {
         override fun getView(p: Int, convertView: View?, parent: ViewGroup?): View {
             val row = (convertView as? SwipeLayout) ?: SwipeLayout(this@MainActivity, ThreadRow(this@MainActivity, pal), pal.screen)
             row.reset()
-            row.rightAction = swipeRight
-            row.leftAction = swipeLeft
-            (row.content as ThreadRow).bind(items[p])
+            // durante la selezione niente scorrimento
+            val selecting = selectedThreads.isNotEmpty()
+            row.rightAction = if (selecting) SwipeActions.NONE else swipeRight
+            row.leftAction = if (selecting) SwipeActions.NONE else swipeLeft
+            (row.content as ThreadRow).bind(items[p], items[p].info.thread in selectedThreads)
             return row
         }
     }
@@ -712,8 +916,10 @@ class ThreadRow(ctx: Context, private val pal: Palette) : LinearLayout(ctx) {
         }, lp(WRAP, WRAP))
     }
 
-    fun bind(item: ThreadItem) {
+    fun bind(item: ThreadItem, selected: Boolean = false) {
         val t = item.info
+        // chat selezionata: velo dell'accento sopra la riga
+        foreground = if (selected) android.graphics.drawable.ColorDrawable((pal.primary and 0x00FFFFFF) or 0x33000000) else null
         val display = item.name ?: t.address
         avatar.setAvatar(item.name, t.thread, item.photo, 48)
         name.text = display

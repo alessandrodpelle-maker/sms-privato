@@ -338,6 +338,19 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeTrashList(mut env: JN
     out_bytes(&mut env, &b)
 }
 
+/// Mette o toglie la stella (messaggio speciale).
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeSetStarred(_env: JNIEnv, _c: JClass, id: jlong, on: jboolean) -> jboolean {
+    jbool(with_store(false, |s| s.set_starred(id as u64, on == JNI_TRUE).ok()))
+}
+
+/// Messaggi speciali di tutte le conversazioni, dal più recente.
+#[no_mangle]
+pub extern "system" fn Java_org_smsprivato_NativeCore_storeStarred(mut env: JNIEnv, _c: JClass) -> jbyteArray {
+    let b = with_store(Zeroizing::new(Vec::new()), |s| Some(encode_messages(s.starred())));
+    out_bytes(&mut env, &b)
+}
+
 /// Svuota il cestino: i messaggi entrati prima di `before_ms` (Long.MAX_VALUE = tutti).
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_storeEmptyTrash(_env: JNIEnv, _c: JClass, before_ms: jlong) -> jint {
@@ -1190,7 +1203,8 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeSetBody<'l>(
             m.raw = m.body.clone();
         }
         m.body = body.to_string();
-        m.flags = flags as u8;
+        // la stella resta: la mette e la toglie solo l'utente
+        m.flags = (flags as u8 & !crate::store::FLAG_STAR) | (m.flags & crate::store::FLAG_STAR);
         s.replace(m).ok().map(|_| true)
     }))
 }

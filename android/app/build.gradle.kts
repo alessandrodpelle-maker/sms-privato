@@ -49,7 +49,7 @@ android {
         // Numero di build crescente (GitHub Actions) così Obtainium riconosce gli aggiornamenti.
         val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = build
-        versionName = "0.5.2"
+        versionName = "0.6.0"
         ndk { abiFilters += abi }
     }
 

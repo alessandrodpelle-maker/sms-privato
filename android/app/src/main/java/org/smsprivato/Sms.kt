@@ -54,6 +54,8 @@ object Incoming {
         }
         ThreadPrefs.onIncoming(ctx, thread)
         if (notify) Notifier.showThread(ctx, thread)
+        runCatching { AutoReply.onIncoming(ctx, address, thread, subId, spam || !notify) }
+            .onFailure { Log.e(TAG, "risposta automatica non inviata", it) }
     }
 
     /**
