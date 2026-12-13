@@ -96,8 +96,22 @@ def match(n, text=None, desc=None, contains=False):
     return True
 
 
+ANR = []
+
+
 def find_all(text=None, desc=None, contains=False):
-    return [n for n in nodes() if match(n, text, desc, contains)]
+    ns = nodes()
+    # finestra "L'app non risponde" di un'altra app (es. il launcher dell'emulatore, lento sulla CI): si chiude
+    # con "Attendi"; se fosse SMS Privato resta segnata e la prova sui crash fallisce
+    anr = [n for n in ns if n["pkg"] == "android" and ("isn't responding" in n["text"] or "non risponde" in n["text"])]
+    if anr:
+        ANR.append(anr[0]["text"])
+        w = next((n for n in ns if n["text"] in ("Wait", "Attendi")), None)
+        if w:
+            shell(f"input tap {w['x']} {w['y']}")
+            time.sleep(1)
+            ns = nodes()
+    return [n for n in ns if match(n, text, desc, contains)]
 
 
 def find(text=None, desc=None, contains=False, timeout=8.0, pick=None):
@@ -521,6 +535,9 @@ def t_crash():
     log = shell("logcat -d -b crash")
     log += shell("logcat -d | grep -A20 'FATAL EXCEPTION' | head -80")
     bad = [l for l in log.splitlines() if PKG in l or "smsprivato" in l]
+    bad += [f"non risponde: {t}" for t in ANR if "SMS Privato" in t]
+    if ANR:
+        print("finestre 'non risponde' chiuse durante la prova:", ANR, flush=True)
     assert not bad, "\n".join(bad[:20])
 
 
