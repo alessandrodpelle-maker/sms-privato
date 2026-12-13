@@ -242,8 +242,24 @@ def t_install():
     sh("install", "-r", "-g", APK, check=True, timeout=180)
     for p in ["READ_CONTACTS", "READ_PHONE_STATE", "POST_NOTIFICATIONS", "SEND_SMS", "RECEIVE_SMS", "READ_SMS"]:
         shell(f"pm grant {PKG} android.permission.{p}")
-    shell(f"cmd role add-role-holder android.app.role.SMS {PKG} 0")
-    roles = shell("cmd role get-role-holders android.app.role.SMS")
+    roles = ""
+    for _ in range(5):
+        out = shell(f"cmd role add-role-holder --user 0 android.app.role.SMS {PKG}") + shell(f"cmd role add-role-holder android.app.role.SMS {PKG} 0")
+        time.sleep(2)
+        roles = shell("cmd role get-role-holders --user 0 android.app.role.SMS")
+        if PKG in roles:
+            break
+        print("ruolo SMS:", out.strip(), roles.strip(), flush=True)
+    if PKG not in roles:
+        # come farebbe l'utente: l'app chiede il ruolo all'avvio, si sceglie SMS Privato
+        launch_main()
+        tap(text="SMS Privato", timeout=8, pick=lowest)
+        for b in ["Set as default", "SET AS DEFAULT", "Imposta come predefinita", "OK"]:
+            if find(text=b, timeout=1):
+                tap(text=b)
+                break
+        time.sleep(2)
+        roles = shell("cmd role get-role-holders --user 0 android.app.role.SMS")
     assert PKG in roles, f"ruolo SMS non assegnato: {roles!r}"
     # contatto di prova per la risposta automatica e i nomi
     shell("content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:")
@@ -493,8 +509,11 @@ def main():
     shell("settings put global window_animation_scale 0")
     shell("settings put global transition_animation_scale 0")
     shell("settings put global animator_duration_scale 0")
-    for t in TESTS:
+    for i, t in enumerate(TESTS):
         t()
+        if i == 0 and RESULTS[0][1] != "OK":
+            print("Installazione non riuscita: prove successive saltate", flush=True)
+            break
     ver = shell("getprop ro.build.version.release").strip()
     ok = sum(1 for r in RESULTS if r[1] == "OK")
     lines = [f"## Prova su Android {ver}: {ok}/{len(RESULTS)} OK", "", "| Prova | Esito | Dettaglio |", "|---|---|---|"]
