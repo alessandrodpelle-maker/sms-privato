@@ -218,7 +218,11 @@ def test(name):
                 traceback.print_exc()
                 safe = re.sub(r"[^a-z0-9]+", "-", name.lower())[:40]
                 try:
-                    dump()
+                    # schermata al momento dell'errore, nel log (gli artefatti non sempre si possono scaricare)
+                    print("       schermata:", top_activity().replace("\n", " "), flush=True)
+                    for n in nodes():
+                        if n["text"] or n["desc"]:
+                            print(f"         {n['pkg'].split('.')[-1]} | {n['text'][:60]!r} | {n['desc'][:40]!r} | y={n['y']}", flush=True)
                     open(os.path.join(OUT, f"fallito-{safe}.xml"), "w").write(sh("exec-out", "cat /sdcard/ui.xml"))
                 except Exception:
                     pass
