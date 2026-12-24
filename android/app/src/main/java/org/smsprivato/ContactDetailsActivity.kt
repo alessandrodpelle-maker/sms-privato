@@ -24,6 +24,7 @@ class ContactDetailsActivity : BaseActivity() {
     private lateinit var notifySubtitle: TextView
     private lateinit var e2eSubtitle: TextView
     private var displayName = ""
+    override val chatThread get() = thread
     private lateinit var archiveLabel: TextView
     private lateinit var hiddenLabel: TextView
     private lateinit var soundSubtitle: TextView

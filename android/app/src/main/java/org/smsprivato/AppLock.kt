@@ -48,7 +48,12 @@ object AppLock {
                 }
             }
             override fun onActivityStopped(a: Activity) {
-                if (--started <= 0) { started = 0; backgroundSince = SystemClock.elapsedRealtime(); backgroundCount++ }
+                if (--started <= 0) {
+                    started = 0
+                    backgroundSince = SystemClock.elapsedRealtime()
+                    // rotazione o cambio di tema: la schermata si ricrea ma l'app resta in primo piano
+                    if (!a.isChangingConfigurations) backgroundCount++
+                }
             }
             override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
             override fun onActivityResumed(a: Activity) = Unit
@@ -148,6 +153,8 @@ object AppLock {
         val done = {
             markUnlocked()
             decor.removeView(overlay)
+            // sotto può esserci una chat nascosta, che chiede il suo sblocco
+            HiddenChats.check(a)
         }
         val title = a.text(tr("SMS Privato"), 28f, pal.text, gravity = Gravity.CENTER)
         val hint = a.text(

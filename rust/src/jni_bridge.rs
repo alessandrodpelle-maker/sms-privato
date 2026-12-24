@@ -4,6 +4,7 @@
 //! Elenchi e messaggi tornano a Kotlin come un unico `byte[]` (interi little endian,
 //! stringhe = lunghezza u32 + UTF-8): una sola copia attraverso JNI, nessun oggetto per campo.
 
+use crate::backup::read_export;
 use crate::store::{Attachment, Folder, Message, Store, ThreadSummary, MIME_MMS_PENDING, R, W};
 use crate::{e2e, mms, otp, phone, segments, spam};
 use jni::objects::{JByteArray, JClass, JString};
@@ -471,18 +472,7 @@ pub extern "system" fn Java_org_smsprivato_NativeCore_storeSearchFiltered<'l>(
 #[no_mangle]
 pub extern "system" fn Java_org_smsprivato_NativeCore_storeExport(mut env: JNIEnv, _c: JClass) -> jbyteArray {
     let b = with_store(Zeroizing::new(Vec::new()), |s| {
-        // formato 2: u32::MAX, versione, poi i messaggi con il contenuto degli allegati
-        let mut w = W(Vec::with_capacity(64 + s.len() * 96));
-        w.u32(u32::MAX).u8(3).u32(s.len() as u32);
-        for m in s.all() {
-            w.msg(m).atts(&m.attachments).u8(m.flags);
-            for a in &m.attachments {
-                let data = if a.mime == MIME_MMS_PENDING { Default::default() } else { s.load_attachment(&a.file).unwrap_or_default() };
-                w.u32(data.len() as u32);
-                w.0.extend_from_slice(&data);
-            }
-        }
-        Some(Zeroizing::new(w.0))
+        Some(crate::backup::export(s))
     });
     out_bytes(&mut env, &b)
 }
@@ -552,40 +542,6 @@ fn dedup_key(m: &Message) -> [u8; 16] {
     let mut k = [0u8; 16];
     k.copy_from_slice(&d[..16]);
     k
-}
-
-/// Legge un'esportazione di `storeExport` (formati 1, 2 e 3) messaggio per messaggio; il
-/// contenuto degli allegati resta nel buffer (nessuna copia).
-fn read_export<'a>(data: &'a [u8], mut f: impl FnMut(Message, Vec<&'a [u8]>) -> Option<()>) -> Option<()> {
-    let mut r = R(data);
-    let mut n = r.u32()?;
-    let v2 = n == u32::MAX;
-    let mut with_flags = false;
-    if v2 {
-        match r.u8()? {
-            2 => {}
-            3 => with_flags = true,
-            _ => return None,
-        }
-        n = r.u32()?;
-    }
-    for _ in 0..n {
-        if !v2 {
-            f(r.msg()?, Vec::new())?;
-            continue;
-        }
-        let mut m = r.msg_atts()?;
-        if with_flags {
-            m.flags = r.u8()?;
-        }
-        let mut datas = Vec::with_capacity(m.attachments.len());
-        for _ in 0..m.attachments.len() {
-            let len = r.u32()? as usize;
-            datas.push(r.bytes(len)?);
-        }
-        f(m, datas)?;
-    }
-    Some(())
 }
 
 #[no_mangle]

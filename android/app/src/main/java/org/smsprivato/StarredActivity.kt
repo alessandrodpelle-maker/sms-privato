@@ -107,7 +107,9 @@ class StarredActivity : BaseActivity() {
         iconMenu(null, listOf(
             MenuEntry(R.drawable.ic_message, tr("Apri nella chat")) { open(m) },
             MenuEntry(R.drawable.ic_copy, tr("Copia testo")) {
-                getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("sms", m.body))
+                val clip = android.content.ClipData.newPlainText("sms", m.body)
+                clip.description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
                 if (android.os.Build.VERSION.SDK_INT < 33) toast(tr("Copiato"))
             },
             MenuEntry(R.drawable.ic_star_border, tr("Togli la stella")) { unstar(m) },

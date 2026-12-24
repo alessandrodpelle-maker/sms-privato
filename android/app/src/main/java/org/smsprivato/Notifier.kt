@@ -189,7 +189,9 @@ object Notifier {
     }
 
     fun sendFailed(ctx: Context, address: String?) {
-        val name = address?.let { Contacts.nameFor(ctx, it) ?: it }
+        // chat nascosta: la notifica non dice a chi era il messaggio
+        val name = address?.takeUnless { ThreadPrefs.isHidden(ctx, NativeCore.threadKey(it, Country.code(ctx))) }
+            ?.substringBefore(',')?.let { Contacts.nameFor(ctx, it) ?: it }
         val n = Notification.Builder(ctx, CH_FAILED)
             .setSmallIcon(R.drawable.ic_warning)
             .setContentTitle(tr("Messaggio non inviato"))

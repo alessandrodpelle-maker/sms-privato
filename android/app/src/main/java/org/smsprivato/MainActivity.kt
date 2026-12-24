@@ -192,7 +192,7 @@ class MainActivity : BaseActivity() {
         Prefs(this).let { swipeRight = it.swipeRight; swipeLeft = it.swipeLeft; swipeHaptic = it.swipeHaptic }
         autoReplyChip.visibility = if (AutoReply.active(this)) View.VISIBLE else View.GONE
         // le chat nascoste si richiudono quando l'app va in secondo piano: per rivederle serve di nuovo lo sblocco
-        if (currentTab == 4 && AppLock.backgroundCount != hiddenOpenedAt) setFilter(0)
+        if (currentTab == 4 && !HiddenChats.open) setFilter(0)
         ensureRoleAndPermissions()
         reload()
     }
@@ -446,9 +446,6 @@ class MainActivity : BaseActivity() {
 
     // ---------- chat nascoste ----------
 
-    /** AppLock.backgroundCount quando le chat nascoste sono state aperte. */
-    private var hiddenOpenedAt = -1
-
     /** Le chat nascoste si aprono solo con lo sblocco del telefono (impronta, volto o PIN). */
     private fun openHidden() {
         val km = getSystemService(android.app.KeyguardManager::class.java)
@@ -463,7 +460,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun showHidden() {
-        hiddenOpenedAt = AppLock.backgroundCount
+        HiddenChats.markOpen()
         setFilter(4)
     }
 

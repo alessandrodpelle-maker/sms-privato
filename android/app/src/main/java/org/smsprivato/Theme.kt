@@ -72,8 +72,15 @@ open class BaseActivity : Activity() {
         // screenshot e anteprima nelle app recenti: bloccati solo se l'utente lo sceglie
         if (Prefs(this).blockScreenshots) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        if (lockable && AppLock.needsUnlock(this)) AppLock.showOverlay(this) else AppLock.hideOverlay(this)
+        if (lockable && AppLock.needsUnlock(this)) AppLock.showOverlay(this)
+        else { AppLock.hideOverlay(this); HiddenChats.check(this) }
     }
+
+    /** Conversazione mostrata da questa schermata: se è nascosta serve lo sblocco (vedi [HiddenChats]). */
+    open val chatThread: String? get() = null
+
+    /** La chat nascosta è stata appena sbloccata: si possono caricare i messaggi. */
+    open fun onChatUnlocked() {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = isDarkTheme()
@@ -107,8 +114,9 @@ open class BaseActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        // con il blocco attivo nessuna finestra resta aperta sopra la schermata di sblocco
-        if (lockable && Prefs(this).lockMode != AppLock.OFF) {
+        // con il blocco attivo (o in una chat nascosta) nessuna finestra resta aperta sopra la schermata di sblocco
+        val hidden = chatThread?.let { ThreadPrefs.isHidden(this, it) } == true
+        if (lockable && (hidden || Prefs(this).lockMode != AppLock.OFF)) {
             dialogs.forEach { ref -> ref.get()?.let { if (it.isShowing) runCatching { it.dismiss() } } }
             dialogs.clear()
         }

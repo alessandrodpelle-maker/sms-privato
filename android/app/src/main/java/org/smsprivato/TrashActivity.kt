@@ -101,7 +101,8 @@ class TrashActivity : BaseActivity() {
 
     private fun reload() {
         MsgStore.run(this, {
-            Trash.list().groupBy { it.thread }.values.map { msgs ->
+            // le chat nascoste solo dopo averle sbloccate (⋮ › Chat nascoste)
+            Trash.list().filter { !HiddenChats.isLocked(this, it.thread) }.groupBy { it.thread }.values.map { msgs ->
                 val c = Contacts.lookup(this, msgs.first().address)
                 // l'elenco arriva dal più recente nel cestino: il primo è l'ultimo eliminato
                 Group(msgs.first(), msgs.map { it.id }, c?.first, c?.second)
@@ -136,7 +137,14 @@ class TrashActivity : BaseActivity() {
     private fun confirmEmpty() {
         AlertDialog.Builder(this)
             .setMessage(tr("Svuotare il cestino? I messaggi verranno eliminati per sempre."))
-            .setPositiveButton(tr("Elimina")) { _, _ -> MsgStore.write(this, { NativeCore.storeEmptyTrash(Long.MAX_VALUE) }) }
+            .setPositiveButton(tr("Elimina")) { _, _ ->
+                // si elimina solo ciò che si vede: i messaggi delle chat nascoste restano
+                val ids = groups.flatMap { it.ids }
+                MsgStore.write(this, {
+                    if (Trash.list().size == ids.size) NativeCore.storeEmptyTrash(Long.MAX_VALUE)
+                    else ids.forEach { NativeCore.storeDelete(it) }
+                })
+            }
             .setNegativeButton(tr("Annulla"), null).showSafe()
     }
 }
