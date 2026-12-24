@@ -36,8 +36,8 @@ object SwipeActions {
         READ -> tr("Segna come letto / non letto")
         MUTE -> tr("Silenzia / Riattiva le notifiche")
         PIN -> tr("Fissa in alto / Sblocca")
-        SPAM -> tr("Sposta nello spam")
-        BLOCK -> tr("Blocca il numero")
+        SPAM -> tr("Sposta nello spam / Non è spam")
+        BLOCK -> tr("Blocca / Sblocca il numero")
         else -> tr("Nessuna")
     }
 

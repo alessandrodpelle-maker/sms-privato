@@ -299,7 +299,6 @@
 315	Adjunto
 316	Datos de contacto
 317	Buscar
-318	Bloquear y marcar como spam
 319	Marcar como spam
 320	1 persona más
 321	{0} personas más
@@ -313,7 +312,6 @@
 329	Silenciar 24 horas
 330	Silenciar siempre
 331	Conversación archivada
-332	¿Bloquear {0} y mover la conversación a spam?
 333	¿Mover la conversación a spam?
 334	Bloquear
 335	Buscar en la conversación
@@ -551,7 +549,6 @@
 584	Marcar como leído / no leído
 585	Silenciar / Reactivar notificaciones
 586	Fijar arriba / Desfijar
-587	Bloquear el número
 588	Ninguna
 589	Ejemplo
 590	¿Mover este mensaje a la papelera?
@@ -666,3 +663,17 @@
 699	Copia fallida: {0}
 700	No hay mensajes destacados.\nMantén pulsado un mensaje en un chat y toca la estrella para encontrarlo aquí.
 701	Abrir en el chat
+702	Desbloquear número
+703	Desbloquear remitente
+704	{0} desbloqueado
+705	No se pudo desbloquear
+706	Bloquear también a los {0} remitentes
+707	Desbloquear también a los {0} remitentes
+708	Bloquear también {0}
+709	Desbloquear también {0}
+710	¿Mover {0} conversaciones a spam?
+711	¿Quitar {0} conversaciones de spam?
+712	¿Quitar la conversación de spam?
+713	Remitentes bloqueados por el filtro de spam
+714	Mover a spam / No es spam
+715	Bloquear / Desbloquear el número

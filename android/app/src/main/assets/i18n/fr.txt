@@ -299,7 +299,6 @@
 315	Pièce jointe
 316	Coordonnées
 317	Rechercher
-318	Bloquer et signaler comme spam
 319	Signaler comme spam
 320	1 autre personne
 321	{0} autres personnes
@@ -313,7 +312,6 @@
 329	Désactiver pendant 24 heures
 330	Toujours désactiver
 331	Conversation archivée
-332	Bloquer {0} et déplacer la conversation dans les spams ?
 333	Déplacer la conversation dans les spams ?
 334	Bloquer
 335	Rechercher dans la conversation
@@ -551,7 +549,6 @@
 584	Marquer comme lu / non lu
 585	Désactiver / Réactiver les notifications
 586	Épingler en haut / Désépingler
-587	Bloquer le numéro
 588	Aucune
 589	Exemple
 590	Déplacer ce message dans la corbeille ?
@@ -666,3 +663,17 @@
 699	Échec de la sauvegarde : {0}
 700	Aucun message favori.\nAppuie longuement sur un message dans une discussion et touche l'étoile pour le retrouver ici.
 701	Ouvrir dans la discussion
+702	Débloquer le numéro
+703	Débloquer l'expéditeur
+704	{0} débloqué
+705	Échec du déblocage
+706	Bloquer aussi les {0} expéditeurs
+707	Débloquer aussi les {0} expéditeurs
+708	Bloquer aussi {0}
+709	Débloquer aussi {0}
+710	Déplacer {0} conversations dans les spams ?
+711	Retirer {0} conversations des spams ?
+712	Retirer la conversation des spams ?
+713	Expéditeurs bloqués par le filtre anti-spam
+714	Déplacer dans les spams / Pas un spam
+715	Bloquer / Débloquer le numéro

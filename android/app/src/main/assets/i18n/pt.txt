@@ -299,7 +299,6 @@
 315	Anexo
 316	Dados do contato
 317	Pesquisar
-318	Bloquear e denunciar como spam
 319	Denunciar como spam
 320	Mais 1 pessoa
 321	Mais {0} pessoas
@@ -313,7 +312,6 @@
 329	Silenciar por 24 horas
 330	Silenciar sempre
 331	Conversa arquivada
-332	Bloquear {0} e mover a conversa para o spam?
 333	Mover a conversa para o spam?
 334	Bloquear
 335	Pesquisar na conversa
@@ -551,7 +549,6 @@
 584	Marcar como lida / não lida
 585	Silenciar / Reativar notificações
 586	Fixar no topo / Desafixar
-587	Bloquear o número
 588	Nenhuma
 589	Exemplo
 590	Mover esta mensagem para a lixeira?
@@ -666,3 +663,17 @@
 699	Falha no backup: {0}
 700	Nenhuma mensagem com estrela.\nToque e segure uma mensagem em uma conversa e toque na estrela para encontrá-la aqui.
 701	Abrir na conversa
+702	Desbloquear número
+703	Desbloquear remetente
+704	{0} desbloqueado
+705	Não foi possível desbloquear
+706	Bloquear também os {0} remetentes
+707	Desbloquear também os {0} remetentes
+708	Bloquear também {0}
+709	Desbloquear também {0}
+710	Mover {0} conversas para o spam?
+711	Tirar {0} conversas do spam?
+712	Tirar a conversa do spam?
+713	Remetentes bloqueados pelo filtro de spam
+714	Mover para spam / Não é spam
+715	Bloquear / Desbloquear o número

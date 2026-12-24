@@ -299,7 +299,6 @@
 315	Anhang
 316	Kontaktdaten
 317	Suchen
-318	Blockieren und als Spam melden
 319	Als Spam melden
 320	1 weitere Person
 321	{0} weitere Personen
@@ -313,7 +312,6 @@
 329	24 Stunden stummschalten
 330	Immer stummschalten
 331	Unterhaltung archiviert
-332	{0} blockieren und die Unterhaltung in den Spam verschieben?
 333	Unterhaltung in den Spam verschieben?
 334	Blockieren
 335	In der Unterhaltung suchen
@@ -551,7 +549,6 @@
 584	Als gelesen / ungelesen markieren
 585	Benachrichtigungen stumm / wieder an
 586	Oben anheften / Lösen
-587	Nummer blockieren
 588	Keine
 589	Beispiel
 590	Diese Nachricht in den Papierkorb verschieben?
@@ -666,3 +663,17 @@
 699	Backup fehlgeschlagen: {0}
 700	Keine markierten Nachrichten.\nHalte eine Nachricht in einem Chat gedrückt und tippe auf den Stern, um sie hier wiederzufinden.
 701	Im Chat öffnen
+702	Nummer freigeben
+703	Absender freigeben
+704	{0} freigegeben
+705	Freigeben fehlgeschlagen
+706	Auch die {0} Absender blockieren
+707	Auch die {0} Absender freigeben
+708	Auch {0} blockieren
+709	Auch {0} freigeben
+710	{0} Unterhaltungen in den Spam verschieben?
+711	{0} Unterhaltungen aus dem Spam entfernen?
+712	Unterhaltung aus dem Spam entfernen?
+713	Vom Spamfilter blockierte Absender
+714	In Spam verschieben / Kein Spam
+715	Nummer blockieren / freigeben
