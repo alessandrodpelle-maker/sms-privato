@@ -28,6 +28,7 @@ class ContactDetailsActivity : BaseActivity() {
     private lateinit var archiveLabel: TextView
     private lateinit var hiddenLabel: TextView
     private lateinit var soundSubtitle: TextView
+    private lateinit var soundRow: View
     private lateinit var contactAction: Pair<ImageView, TextView>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,7 +68,7 @@ class ContactDetailsActivity : BaseActivity() {
         notifySubtitle = text("", 13f, pal.textSecondary)
         val notify = option(R.drawable.ic_notifications, text(tr("Notifiche"), 16f, pal.text), notifySubtitle) { chooseNotifications() }
         soundSubtitle = text("", 13f, pal.textSecondary)
-        val sound = option(R.drawable.ic_ringtone, text(tr("Suono e vibrazione"), 16f, pal.text), soundSubtitle) { chooseSound() }
+        soundRow = option(R.drawable.ic_ringtone, text(tr("Suono e vibrazione"), 16f, pal.text), soundSubtitle) { chooseSound() }
         archiveLabel = text("", 16f, pal.text)
         val archive = option(R.drawable.ic_archive, archiveLabel, null) { toggleArchive() }
         hiddenLabel = text("", 16f, pal.text)
@@ -92,7 +93,7 @@ class ContactDetailsActivity : BaseActivity() {
         val content = vbox(
             hbox(back).apply { setPadding(dp(4), dp(8), 0, 0) },
             avatar, name, number, actions,
-            e2eRow, notify, sound, archive, hidden, export, delete, block, participants,
+            e2eRow, notify, soundRow, archive, hidden, export, delete, block, participants,
         ).apply {
             avatar.layoutParams = lp(dp(96), dp(96)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) }
             name.setPadding(dp(24), dp(16), dp(24), dp(2))
@@ -141,6 +142,8 @@ class ContactDetailsActivity : BaseActivity() {
         }
         archiveLabel.text = if (ThreadPrefs.isArchived(this, thread)) tr("Ripristina dall'archivio") else tr("Archivia")
         hiddenLabel.text = if (ThreadPrefs.isHidden(this, thread)) tr("Mostra la chat nell'elenco") else tr("Nascondi la chat")
+        // una chat nascosta usa sempre le notifiche comuni, senza nome: niente suono proprio
+        soundRow.visibility = if (ThreadPrefs.isHidden(this, thread)) View.GONE else View.VISIBLE
         soundSubtitle.text = if (ThreadPrefs.hasOwnSound(this, thread)) tr("Personalizzati per questa chat") else tr("Come tutti i messaggi")
     }
 

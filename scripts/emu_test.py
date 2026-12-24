@@ -533,6 +533,36 @@ def t_hidden_lock():
     need(text=B, contains=True, timeout=6)
 
 
+def chat_channels():
+    """Canali di notifica propri delle chat ancora attivi (visibili nelle impostazioni di Android)."""
+    out = shell("dumpsys notification | grep \"mId='chat_\"")
+    return [l for l in out.splitlines() if "mDeleted=false" in l]
+
+
+@test("Chat nascosta con suono proprio: via il canale con il nome, torna quando si mostra")
+def t_hidden_channel():
+    to_main()
+    assert chat_channels(), "serve una chat con suono proprio"
+    long_press(need(text="Mario Rossi"))
+    tap(desc="Altre opzioni", pick=highest)
+    tap(text="Nascondi la chat")
+    assert gone(text="Mario Rossi", timeout=5), "chat ancora nell'elenco"
+    assert not chat_channels(), f"canale ancora presente: {chat_channels()}"
+    sms_in(A, "Messaggio da nascosta")
+    assert not chat_channels(), "canale ricreato da un messaggio in arrivo"
+    tap(desc="Altre opzioni", pick=highest)
+    tap(text="Chat nascoste")
+    if find(text="Apri", timeout=3):
+        tap(text="Apri")
+    long_press(need(text="Mario Rossi", timeout=6))
+    tap(desc="Altre opzioni", pick=highest)
+    tap(text="Mostra la chat nell'elenco")
+    back()
+    need(text="Mario Rossi", timeout=6)
+    sms_in(A, "Messaggio di nuovo visibile")
+    assert chat_channels(), "canale non ricreato dopo aver mostrato la chat"
+
+
 def pattern(s):
     """Testo con {0} -> espressioni regolari (italiano e lingua del telefono)."""
     return [re.escape(w).replace(re.escape("{0}"), r"(\d+)") for w in T(s)]

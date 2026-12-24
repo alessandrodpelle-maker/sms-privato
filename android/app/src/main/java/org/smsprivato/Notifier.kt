@@ -73,6 +73,11 @@ object Notifier {
         runCatching { nm(ctx)?.deleteNotificationChannel(chatChannelId(thread)) }
     }
 
+    /** Canali delle chat nascoste rimasti (nascoste con la 0.6.0 o da un backup): mostrano il nome del contatto. */
+    fun removeHiddenChannels(ctx: Context) {
+        ThreadPrefs.hiddenHashes(ctx).forEach { h -> runCatching { nm(ctx)?.deleteNotificationChannel("chat_$h") } }
+    }
+
     fun notificationId(thread: String) = 1000 + (thread.hashCode() and 0x3FFFFFFF)
 
     private fun openThread(ctx: Context, thread: String, address: String): PendingIntent {

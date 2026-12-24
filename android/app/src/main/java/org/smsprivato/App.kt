@@ -24,6 +24,7 @@ class App : Application() {
         MsgStore.run(this, { NativeCore.storeCleanAttachments(); Mms.cleanup(this); true })
         // invii pianificati scaduti mentre l'app era chiusa (o sveglia persa)
         Thread({ Scheduler.sendDue(this) }, "sms-scheduled").start()
+        Thread({ Notifier.removeHiddenChannels(this) }, "canali").start()
     }
 
     override fun onTrimMemory(level: Int) {
