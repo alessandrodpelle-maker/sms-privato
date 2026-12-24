@@ -513,10 +513,11 @@ def t_hidden_lock():
         time.sleep(2)
         enter_pin()
         need(text=secret, timeout=8)
-        # in secondo piano si richiude
+        # in secondo piano si richiude, anche se Android non ha ancora fermato la schermata di prima
         shell("input keyevent KEYCODE_HOME")
         time.sleep(2)
         open_sms_link()
+        assert not find(text=secret, timeout=1), "messaggi visibili tornando all'app"
         dismiss_prompt()
     finally:
         shell("locksettings clear --old 1234")
