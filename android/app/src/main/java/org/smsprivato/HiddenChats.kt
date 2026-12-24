@@ -1,6 +1,7 @@
 package org.smsprivato
 
 import android.app.KeyguardManager
+import android.content.Context
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -15,11 +16,16 @@ object HiddenChats {
     /** AppLock.backgroundCount al momento dello sblocco. */
     @Volatile private var openedAt = -1
 
-    val open get() = openedAt == AppLock.backgroundCount
-    fun markOpen() { openedAt = AppLock.backgroundCount }
+    val open get() = openedAt == AppLock.backgroundCount && !AppLock.isAway()
+    fun markOpen() { AppLock.notAway(); openedAt = AppLock.backgroundCount }
 
-    /** true se [thread] è nascosta e in questo momento non si può mostrare. */
-    fun isLocked(a: android.content.Context, thread: String) = !open && ThreadPrefs.isHidden(a, thread)
+    private fun secure(ctx: Context) = ctx.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+
+    /**
+     * true se [thread] è nascosta e in questo momento non si può mostrare. Senza blocco schermo non c'è nulla
+     * da chiedere (lo si dice aprendo ⋮ › Chat nascoste).
+     */
+    fun isLocked(ctx: Context, thread: String) = ThreadPrefs.isHidden(ctx, thread) && !open && secure(ctx)
 
     /**
      * Copre la schermata se la sua chat ([BaseActivity.chatThread]) è nascosta e non sbloccata, e chiede lo
@@ -30,12 +36,6 @@ object HiddenChats {
         val shown = decor.findViewWithTag<View>(TAG)
         val thread = a.chatThread
         if (thread == null || !isLocked(a, thread)) { shown?.let { decor.removeView(it) }; return }
-        // senza blocco schermo non c'è nulla da chiedere (lo si dice aprendo ⋮ › Chat nascoste)
-        if (a.getSystemService(KeyguardManager::class.java)?.isDeviceSecure != true) {
-            shown?.let { decor.removeView(it) }
-            markOpen()
-            return
-        }
         if (shown != null) return
         val ask = {
             Security.requireUnlock(a, tr("Chat nascoste")) {
