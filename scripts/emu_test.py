@@ -725,6 +725,7 @@ def t_spam_block():
     need(text=B, contains=True, timeout=6)
     sms_in(B, "Messaggio dopo lo sblocco")
     need(text="Messaggio dopo lo sblocco", contains=True, timeout=10)
+    time.sleep(8)  # la notifica a comparsa copre il menu ⋮ in alto: si aspetta che sparisca
 
 
 @test("Spam senza blocco: con la casella vuota il numero non si blocca")
