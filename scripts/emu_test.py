@@ -79,7 +79,7 @@ def nodes(root=None):
         b = re.findall(r"\d+", n.get("bounds", "[0,0][0,0]"))
         x1, y1, x2, y2 = map(int, b)
         out.append({"text": n.get("text", ""), "desc": n.get("content-desc", ""), "cls": n.get("class", ""),
-                    "pkg": n.get("package", ""), "x": (x1 + x2) // 2, "y": (y1 + y2) // 2, "h": y2 - y1})
+                    "pkg": n.get("package", ""), "checked": n.get("checked") == "true", "x": (x1 + x2) // 2, "y": (y1 + y2) // 2, "h": y2 - y1})
     return out
 
 
@@ -687,8 +687,18 @@ def t_backup_page():
     to_main()
 
 
-def blocked_numbers():
-    return shell("content query --uri content://com.android.blockednumber/blocked --projection original_number")
+def in_blocked_page(number):
+    """Impostazioni › Numeri bloccati (l'elenco di Android si legge solo dall'app SMS, non da adb)."""
+    to_main()
+    tap(desc="Altre opzioni", pick=highest)
+    tap(text="Impostazioni")
+    tap(text="Sicurezza e privacy")
+    n = scroll_to(text="Numeri bloccati")
+    shell(f"input tap {n['x']} {n['y']}")
+    need(text="Aggiungi un numero", timeout=6)
+    found = find(text=number, timeout=2) is not None
+    to_main()
+    return found
 
 
 def row_menu(name):
@@ -706,9 +716,10 @@ def t_spam_block():
     assert box and B in box["text"], f"casella del blocco assente: {box!r}"
     shell(f"input tap {box['x']} {box['y']}")
     time.sleep(0.5)
+    assert any(n["checked"] and B in n["text"] for n in nodes()), "casella del blocco non selezionata"
     tap(text="Sposta nello spam")
     assert gone(text=B, contains=True, timeout=6), "chat ancora nell'elenco"
-    assert B in blocked_numbers(), "numero non bloccato"
+    assert in_blocked_page(B), "numero non bloccato"
     sms_in(B, "Messaggio da bloccato")
     tap(desc="Altre opzioni", pick=highest)
     tap(text="Spam")
@@ -721,8 +732,7 @@ def t_spam_block():
     # la casella "Sblocca anche" è già selezionata
     tap(text="Non è spam")
     time.sleep(1.5)
-    assert B not in blocked_numbers(), "numero ancora bloccato"
-    to_main()
+    assert not in_blocked_page(B), "numero ancora bloccato"
     need(text=B, contains=True, timeout=6)
     sms_in(B, "Messaggio dopo lo sblocco")
     need(text="Messaggio dopo lo sblocco", contains=True, timeout=10)
@@ -737,7 +747,7 @@ def t_spam_only():
     need(text="Spostare la conversazione nello spam?", timeout=4)
     tap(text="Sposta nello spam")
     assert gone(text=B, contains=True, timeout=6), "chat ancora nell'elenco"
-    assert B not in blocked_numbers(), "numero bloccato senza averlo scelto"
+    assert not in_blocked_page(B), "numero bloccato senza averlo scelto"
     tap(desc="Altre opzioni", pick=highest)
     tap(text="Spam")
     row_menu(B)
@@ -753,11 +763,9 @@ def t_block_details():
     scroll_to(text="Blocca numero")
     tap(text="Blocca numero")
     need(text="Sblocca numero", timeout=4)
-    assert B in blocked_numbers(), "numero non bloccato"
     tap(text="Sblocca numero")
     need(text="Blocca numero", timeout=4)
-    assert B not in blocked_numbers(), "numero ancora bloccato"
-    to_main()
+    assert not in_blocked_page(B), "numero ancora bloccato"
 
 
 @test("Nessun arresto anomalo dell'app nel log")
