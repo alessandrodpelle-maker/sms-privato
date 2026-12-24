@@ -377,7 +377,9 @@ def t_search():
     tap(text="Cerca nella conversazione")
     # si aspetta la tastiera: le lettere scritte mentre si apre arrivano in disordine
     time.sleep(2.5)
-    type_text("alfa")
+    # una lettera alla volta: scritte insieme sull'emulatore lento sono arrivate come "lafa"
+    for c in "alfa":
+        type_text(c)
     n = need(text="1", contains=True, timeout=5, pick=lambda ns: next((x for x in ns if re.fullmatch(r"1\D+1", x["text"])), ns[0]))
     assert re.fullmatch(r"1\D+1", n["text"]), f"conteggio inatteso: {n['text']!r}"
     back()   # chiude la tastiera
