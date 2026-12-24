@@ -1126,7 +1126,6 @@ class ConversationActivity : BaseActivity() {
 
     private fun menu() {
         val entries = mutableListOf<MenuEntry>()
-        val numeric = address.none { it.isLetter() }
         // chat cifrata: si può vedere il testo come lo vede l'operatore, e tornare al testo decifrato
         if (e2eOn || msgs.any { it.e2e }) {
             entries += if (!showRaw) MenuEntry(R.drawable.ic_visibility_off, tr("Mostra come lo vede l'operatore")) { setShowRaw(true) }
@@ -1137,23 +1136,10 @@ class ConversationActivity : BaseActivity() {
         entries += MenuEntry(R.drawable.ic_description, tr("Esporta la chat")) {
             ChatExport.start(this, thread, contactName.ifBlank { nameView.text.toString().ifBlank { address } })
         }
-        entries += MenuEntry(R.drawable.ic_report, tr("Sposta nello spam")) {
-            MsgStore.write(this, { NativeCore.storeSetThreadSpam(thread, true) }) { finish() }
-        }
-        if (numeric && Blocked.available(this)) entries += MenuEntry(R.drawable.ic_block, tr("Blocca numero")) {
-            if (Blocked.add(this, address)) toast(tr("Numero bloccato: non riceverai più messaggi e chiamate"))
-        }
-        // mittenti con nome: Android non li blocca, se ne occupa il filtro spam dell'app
-        if (!numeric && !isGroup) entries += MenuEntry(R.drawable.ic_block, tr("Blocca mittente")) {
-            val p = Prefs(this)
-            val name = address.trim()
-            if (p.spamList.lines().none { it.trim().equals(name, ignoreCase = true) }) p.spamList = p.spamList.trimEnd() + "\n" + name
-            if (!p.spamEnabled) p.spamEnabled = true
-            MsgStore.write(this, { NativeCore.storeSetThreadSpam(thread, true) }) {
-                toast(tr("{0} bloccato: i suoi messaggi andranno nello spam", name))
-                finish()
-            }
-        }
+        val inSpam = msgs.any { it.folder == Folder.SPAM } && msgs.none { it.folder == Folder.INBOX }
+        entries += if (inSpam) MenuEntry(R.drawable.ic_verified_user, tr("Non è spam")) { moveSpam(listOf(thread to address), false) }
+        else MenuEntry(R.drawable.ic_report, tr("Sposta nello spam")) { moveSpam(listOf(thread to address), true) { finish() } }
+        blockEntry(thread, address) { finish() }?.let { entries += it }
         entries += MenuEntry(R.drawable.ic_delete, tr("Elimina conversazione")) { confirmDeleteThread(this, thread) { finish() } }
         iconMenu(null, entries)
     }

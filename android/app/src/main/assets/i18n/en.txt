@@ -299,7 +299,6 @@
 315	Attachment
 316	Contact info
 317	Search
-318	Block and report spam
 319	Report as spam
 320	1 other person
 321	{0} other people
@@ -313,7 +312,6 @@
 329	Mute for 24 hours
 330	Mute always
 331	Conversation archived
-332	Block {0} and move the conversation to spam?
 333	Move the conversation to spam?
 334	Block
 335	Search in conversation
@@ -551,7 +549,6 @@
 584	Mark as read / unread
 585	Mute / Unmute notifications
 586	Pin to top / Unpin
-587	Block number
 588	None
 589	Example
 590	Move this message to the trash?
@@ -666,3 +663,17 @@
 699	Backup failed: {0}
 700	No starred messages.\nLong-press a message in a chat and tap the star to find it here.
 701	Open in chat
+702	Unblock number
+703	Unblock sender
+704	{0} unblocked
+705	Could not unblock
+706	Also block the {0} senders
+707	Also unblock the {0} senders
+708	Also block {0}
+709	Also unblock {0}
+710	Move {0} conversations to spam?
+711	Remove {0} conversations from spam?
+712	Remove the conversation from spam?
+713	Senders blocked by the spam filter
+714	Move to spam / Not spam
+715	Block / Unblock number

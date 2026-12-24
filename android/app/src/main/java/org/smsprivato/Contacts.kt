@@ -131,6 +131,12 @@ object Blocked {
         }
     }
 
+    /** Sblocca per numero, comunque sia scritto nell'elenco (con o senza prefisso internazionale). */
+    fun unblock(ctx: Context, number: String) {
+        runCatching { BlockedNumberContract.unblock(ctx, number) }
+        list(ctx).filter { NativeCore.sameNumber(it.number, number) }.forEach { remove(ctx, it.id) }
+    }
+
     fun isBlocked(ctx: Context, number: String) =
         runCatching { BlockedNumberContract.isBlocked(ctx, number) }.getOrDefault(false)
 }

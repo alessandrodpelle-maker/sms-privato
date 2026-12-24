@@ -299,7 +299,6 @@
 315	Allegato
 316	Dati di contatto
 317	Cerca
-318	Blocca e segnala come spam
 319	Segnala come spam
 320	1 altra persona
 321	{0} altre persone
@@ -313,7 +312,6 @@
 329	Disattiva per 24 ore
 330	Disattiva sempre
 331	Conversazione archiviata
-332	Bloccare {0} e spostare la conversazione nello spam?
 333	Spostare la conversazione nello spam?
 334	Blocca
 335	Cerca nella conversazione
@@ -551,7 +549,6 @@
 584	Segna come letto / non letto
 585	Silenzia / Riattiva le notifiche
 586	Fissa in alto / Sblocca
-587	Blocca il numero
 588	Nessuna
 589	Esempio
 590	Spostare questo messaggio nel cestino?
@@ -666,3 +663,17 @@
 699	Backup non riuscito: {0}
 700	Nessun messaggio speciale.\nTieni premuto un messaggio in una chat e tocca la stella per ritrovarlo qui.
 701	Apri nella chat
+702	Sblocca numero
+703	Sblocca mittente
+704	{0} sbloccato
+705	Sblocco non riuscito
+706	Blocca anche i {0} mittenti
+707	Sblocca anche i {0} mittenti
+708	Blocca anche {0}
+709	Sblocca anche {0}
+710	Spostare {0} conversazioni nello spam?
+711	Togliere {0} conversazioni dallo spam?
+712	Togliere la conversazione dallo spam?
+713	Mittenti bloccati dal filtro spam
+714	Sposta nello spam / Non è spam
+715	Blocca / Sblocca il numero

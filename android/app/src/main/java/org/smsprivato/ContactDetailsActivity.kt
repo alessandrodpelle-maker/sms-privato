@@ -27,6 +27,7 @@ class ContactDetailsActivity : BaseActivity() {
     override val chatThread get() = thread
     private lateinit var archiveLabel: TextView
     private lateinit var hiddenLabel: TextView
+    private lateinit var blockLabel: TextView
     private lateinit var soundSubtitle: TextView
     private lateinit var soundRow: View
     private lateinit var contactAction: Pair<ImageView, TextView>
@@ -79,8 +80,16 @@ class ContactDetailsActivity : BaseActivity() {
         val delete = option(R.drawable.ic_delete, text(tr("Elimina conversazione"), 16f, pal.text), null) {
             confirmDeleteThread(this, thread) { setResult(RESULT_CLOSE_CHAT); finish() }
         }
-        val block = option(R.drawable.ic_block, text(tr("Blocca e segnala come spam"), 16f, pal.red), null, tint = pal.red) { blockAndReport() }
-        if (isGroup || !numeric) (block.getChildAt(1) as? LinearLayout)?.let { ((it.getChildAt(0)) as TextView).text = tr("Segnala come spam") }
+        val spam = option(R.drawable.ic_report, text(tr("Segnala come spam"), 16f, pal.red), null, tint = pal.red) {
+            moveSpam(listOf(thread to address), true) { setResult(RESULT_CLOSE_CHAT); finish() }
+        }
+        blockLabel = text("", 16f, pal.text)
+        val block = option(R.drawable.ic_block, blockLabel, null) {
+            if (SenderBlock.isBlocked(this, address)) unblockWithToast(address)
+            else blockSender(thread, address) { setResult(RESULT_CLOSE_CHAT); finish() }
+            refresh()
+        }
+        if (isGroup) block.visibility = View.GONE
 
         val participants = vbox().apply {
             background = roundRect(pal.screen, dpf(20f))
@@ -93,7 +102,7 @@ class ContactDetailsActivity : BaseActivity() {
         val content = vbox(
             hbox(back).apply { setPadding(dp(4), dp(8), 0, 0) },
             avatar, name, number, actions,
-            e2eRow, notify, soundRow, archive, hidden, export, delete, block, participants,
+            e2eRow, notify, soundRow, archive, hidden, export, delete, block, spam, participants,
         ).apply {
             avatar.layoutParams = lp(dp(96), dp(96)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) }
             name.setPadding(dp(24), dp(16), dp(24), dp(2))
@@ -125,6 +134,8 @@ class ContactDetailsActivity : BaseActivity() {
     }
 
     private fun refresh() {
+        blockLabel.text = if (SenderBlock.isBlocked(this, address)) (if (numeric) tr("Sblocca numero") else tr("Sblocca mittente"))
+        else if (numeric) tr("Blocca numero") else tr("Blocca mittente")
         val until = ThreadPrefs.mutedUntil(this, thread)
         notifySubtitle.text = when {
             until == 0L -> tr("Attive")
@@ -249,23 +260,6 @@ class ContactDetailsActivity : BaseActivity() {
             setResult(RESULT_CLOSE_CHAT)
             finish()
         } else refresh()
-    }
-
-    private fun blockAndReport() {
-        val canBlock = !isGroup && numeric && Blocked.available(this)
-        AlertDialog.Builder(this)
-            .setMessage(if (canBlock) tr("Bloccare {0} e spostare la conversazione nello spam?", address)
-                else tr("Spostare la conversazione nello spam?"))
-            .setPositiveButton(if (canBlock) tr("Blocca") else tr("Sposta nello spam")) { _, _ ->
-                if (canBlock) Blocked.add(this, address)
-                MsgStore.write(this, { NativeCore.storeSetThreadSpam(thread, true) }) {
-                    Notifier.cancel(this, thread)
-                    setResult(RESULT_CLOSE_CHAT)
-                    finish()
-                }
-            }
-            .setNegativeButton(tr("Annulla"), null)
-            .showSafe()
     }
 
     /** "Cerca": la ricerca si apre nella chat, con i risultati evidenziati. */

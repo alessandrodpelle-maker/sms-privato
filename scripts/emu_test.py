@@ -79,7 +79,7 @@ def nodes(root=None):
         b = re.findall(r"\d+", n.get("bounds", "[0,0][0,0]"))
         x1, y1, x2, y2 = map(int, b)
         out.append({"text": n.get("text", ""), "desc": n.get("content-desc", ""), "cls": n.get("class", ""),
-                    "pkg": n.get("package", ""), "x": (x1 + x2) // 2, "y": (y1 + y2) // 2, "h": y2 - y1})
+                    "pkg": n.get("package", ""), "checked": n.get("checked") == "true", "x": (x1 + x2) // 2, "y": (y1 + y2) // 2, "h": y2 - y1})
     return out
 
 
@@ -377,7 +377,9 @@ def t_search():
     tap(text="Cerca nella conversazione")
     # si aspetta la tastiera: le lettere scritte mentre si apre arrivano in disordine
     time.sleep(2.5)
-    type_text("alfa")
+    # una lettera alla volta: scritte insieme sull'emulatore lento sono arrivate come "lafa"
+    for c in "alfa":
+        type_text(c)
     n = need(text="1", contains=True, timeout=5, pick=lambda ns: next((x for x in ns if re.fullmatch(r"1\D+1", x["text"])), ns[0]))
     assert re.fullmatch(r"1\D+1", n["text"]), f"conteggio inatteso: {n['text']!r}"
     back()   # chiude la tastiera
@@ -685,6 +687,87 @@ def t_backup_page():
     assert "documentsui" in top or "DocumentsUI" in top, f"selettore cartella non aperto: {top!r}"
     back()
     to_main()
+
+
+def in_blocked_page(number):
+    """Impostazioni › Numeri bloccati (l'elenco di Android si legge solo dall'app SMS, non da adb)."""
+    to_main()
+    tap(desc="Altre opzioni", pick=highest)
+    tap(text="Impostazioni")
+    tap(text="Sicurezza e privacy")
+    n = scroll_to(text="Numeri bloccati")
+    shell(f"input tap {n['x']} {n['y']}")
+    need(text="Aggiungi un numero", timeout=6)
+    found = find(text=number, timeout=2) is not None
+    to_main()
+    return found
+
+
+def row_menu(name):
+    long_press(need(text=name, contains=True, timeout=6))
+    tap(desc="Altre opzioni", pick=highest)
+
+
+@test("Sposta nello spam: chiede se bloccare il numero, poi Non è spam lo sblocca")
+def t_spam_block():
+    to_main()
+    row_menu(B)
+    tap(text="Sposta nello spam")
+    need(text="Spostare la conversazione nello spam?", timeout=4)
+    box = next((n for n in nodes() if n["cls"].endswith("CheckBox")), None)
+    assert box and B in box["text"], f"casella del blocco assente: {box!r}"
+    shell(f"input tap {box['x']} {box['y']}")
+    time.sleep(0.5)
+    assert any(n["checked"] and B in n["text"] for n in nodes()), "casella del blocco non selezionata"
+    tap(text="Sposta nello spam")
+    assert gone(text=B, contains=True, timeout=6), "chat ancora nell'elenco"
+    assert in_blocked_page(B), "numero non bloccato"
+    sms_in(B, "Messaggio da bloccato")
+    tap(desc="Altre opzioni", pick=highest)
+    tap(text="Spam")
+    need(text=B, contains=True, timeout=6)
+    assert not find(text="Messaggio da bloccato", contains=True, timeout=1), "messaggio arrivato da un numero bloccato"
+    row_menu(B)
+    need(text="Sblocca numero", timeout=4)
+    tap(text="Non è spam")
+    need(text="Togliere la conversazione dallo spam?", timeout=4)
+    # la casella "Sblocca anche" è già selezionata
+    tap(text="Non è spam")
+    time.sleep(1.5)
+    assert not in_blocked_page(B), "numero ancora bloccato"
+    need(text=B, contains=True, timeout=6)
+    sms_in(B, "Messaggio dopo lo sblocco")
+    need(text="Messaggio dopo lo sblocco", contains=True, timeout=10)
+    time.sleep(8)  # la notifica a comparsa copre il menu ⋮ in alto: si aspetta che sparisca
+
+
+@test("Spam senza blocco: con la casella vuota il numero non si blocca")
+def t_spam_only():
+    to_main()
+    row_menu(B)
+    tap(text="Sposta nello spam")
+    need(text="Spostare la conversazione nello spam?", timeout=4)
+    tap(text="Sposta nello spam")
+    assert gone(text=B, contains=True, timeout=6), "chat ancora nell'elenco"
+    assert not in_blocked_page(B), "numero bloccato senza averlo scelto"
+    tap(desc="Altre opzioni", pick=highest)
+    tap(text="Spam")
+    row_menu(B)
+    tap(text="Non è spam")
+    to_main()
+    need(text=B, contains=True, timeout=6)
+
+
+@test("Dettagli della chat: Blocca numero e Sblocca numero")
+def t_block_details():
+    open_chat(B)
+    tap(text=B, contains=True, pick=highest)
+    scroll_to(text="Blocca numero")
+    tap(text="Blocca numero")
+    need(text="Sblocca numero", timeout=4)
+    tap(text="Sblocca numero")
+    need(text="Blocca numero", timeout=4)
+    assert not in_blocked_page(B), "numero ancora bloccato"
 
 
 @test("Nessun arresto anomalo dell'app nel log")

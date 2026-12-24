@@ -1590,7 +1590,7 @@ mod tests {
 
     #[test]
     fn ricerca_senza_accenti() {
-        let p = tmp("ricerca");
+        let p = tmp("ricerca_accenti");
         let mut s = Store::open(&p, &K).unwrap();
         s.insert(msg("a", "Ci vediamo PERCHÉ è tardi", 1, Folder::Inbox)).unwrap();
         s.insert(msg("b", "niente", 2, Folder::Inbox)).unwrap();

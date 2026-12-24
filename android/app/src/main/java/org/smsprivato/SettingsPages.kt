@@ -246,7 +246,7 @@ internal fun SettingsActivity.notifications() {
 internal fun SettingsActivity.security() {
     header(tr("Messaggi indesiderati"))
     row(tr("Filtro spam"), if (prefs.spamEnabled) tr("Attivo") else tr("Disattivato"), R.drawable.ic_report) { open("spam") }
-    val blocked = if (Blocked.available(this)) Blocked.list(this).size else -1
+    val blocked = if (Blocked.available(this)) Blocked.list(this).size + (if (prefs.spamEnabled) SenderBlock.listedSenders(this).size else 0) else -1
     row(
         tr("Numeri bloccati"),
         if (blocked < 0) tr("Disponibile quando SMS Privato è l'app SMS predefinita") else if (blocked == 1) tr("1 numero") else tr("{0} numeri", blocked),
@@ -279,21 +279,30 @@ internal fun SettingsActivity.security() {
 }
 
 internal fun SettingsActivity.blocked() {
-    if (!Blocked.available(this)) {
-        note(tr("Per gestire i numeri bloccati SMS Privato deve essere l'app SMS predefinita."))
-        return
-    }
-    note(tr("Non riceverai messaggi né chiamate da questi numeri. L'elenco è quello di sistema, condiviso con l'app Telefono."))
-    row(tr("Aggiungi un numero"), null, R.drawable.ic_block) {
-        editText(tr("Blocca numero"), "", false, tr("Numero di telefono")) { if (it.isNotBlank()) Blocked.add(this, it.trim()) }
-    }
-    Blocked.list(this).forEach { e ->
-        row(e.number, tr("Tocca per sbloccare"), R.drawable.ic_phone_locked) {
-            AlertDialog.Builder(this).setMessage(tr("Sbloccare {0}?", e.number))
-                .setPositiveButton(tr("Sblocca")) { _, _ -> Blocked.remove(this, e.id); build() }
-                .setNegativeButton(tr("Annulla"), null).showSafe()
+    if (Blocked.available(this)) {
+        note(tr("Non riceverai messaggi né chiamate da questi numeri. L'elenco è quello di sistema, condiviso con l'app Telefono."))
+        row(tr("Aggiungi un numero"), null, R.drawable.ic_block) {
+            editText(tr("Blocca numero"), "", false, tr("Numero di telefono")) { if (it.isNotBlank()) Blocked.add(this, it.trim()) }
         }
+        Blocked.list(this).forEach { e ->
+            row(e.number, tr("Tocca per sbloccare"), R.drawable.ic_phone_locked) {
+                confirmUnblock(e.number) { Blocked.remove(this, e.id) }
+            }
+        }
+    } else note(tr("Per gestire i numeri bloccati SMS Privato deve essere l'app SMS predefinita."))
+    // mittenti con nome: Android non li blocca, li ferma il filtro spam
+    val senders = if (prefs.spamEnabled) SenderBlock.listedSenders(this) else emptyList()
+    if (senders.isEmpty()) return
+    header(tr("Mittenti bloccati dal filtro spam"))
+    senders.forEach { s ->
+        row(s, tr("Tocca per sbloccare"), R.drawable.ic_block) { confirmUnblock(s) { SenderBlock.unblock(this, s) } }
     }
+}
+
+private fun SettingsActivity.confirmUnblock(name: String, unblock: () -> Unit) {
+    AlertDialog.Builder(this).setMessage(tr("Sbloccare {0}?", name))
+        .setPositiveButton(tr("Sblocca")) { _, _ -> unblock(); build() }
+        .setNegativeButton(tr("Annulla"), null).showSafe()
 }
 
 internal fun SettingsActivity.spam() {

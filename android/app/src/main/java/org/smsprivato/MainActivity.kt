@@ -169,6 +169,8 @@ class MainActivity : BaseActivity() {
     private lateinit var undoBar: LinearLayout
     private lateinit var undoText: TextView
     private var undoAction: (() -> Unit)? = null
+    /** Seconda azione della barra "Annulla" (es. "Blocca" dopo lo spostamento nello spam). */
+    private lateinit var undoExtra: TextView
     private val hideUndo = Runnable { hideUndoBar() }
 
     private fun setFabExpanded(expanded: Boolean) {
@@ -426,14 +428,9 @@ class MainActivity : BaseActivity() {
         if (t.unread > 0) entries += MenuEntry(R.drawable.ic_check, tr("Segna come letto")) {
             MsgStore.write(this, { NativeCore.storeMarkThreadRead(t.thread) }) { Notifier.cancel(this, t.thread) }
         }
-        entries += if (spam) MenuEntry(R.drawable.ic_verified_user, tr("Non è spam")) {
-            MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, false) })
-        } else MenuEntry(R.drawable.ic_report, tr("Sposta nello spam")) {
-            MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, true) }) { Notifier.cancel(this, t.thread) }
-        }
-        if (Blocked.available(this) && t.address.none { it.isLetter() }) entries += MenuEntry(R.drawable.ic_block, tr("Blocca numero")) {
-            if (Blocked.add(this, t.address)) toast(tr("Numero bloccato: non riceverai più messaggi e chiamate"))
-        }
+        entries += if (spam) MenuEntry(R.drawable.ic_verified_user, tr("Non è spam")) { moveSpam(listOf(t.thread to t.address), false) }
+        else MenuEntry(R.drawable.ic_report, tr("Sposta nello spam")) { moveSpam(listOf(t.thread to t.address), true) }
+        blockEntry(t.thread, t.address)?.let { entries += it }
         entries += if (ThreadPrefs.isPinned(this, t.thread)) MenuEntry(R.drawable.ic_pin, tr("Non fissare in alto")) {
             ThreadPrefs.setPinned(this, t.thread, false); reload()
         } else MenuEntry(R.drawable.ic_pin, tr("Fissa in alto")) { ThreadPrefs.setPinned(this, t.thread, true); reload() }
@@ -585,10 +582,7 @@ class MainActivity : BaseActivity() {
                 clearThreadSelection(); setHidden(list, !hidden)
             },
             MenuEntry(R.drawable.ic_report, if (currentTab == 2) tr("Non è spam") else tr("Sposta nello spam")) {
-                val spam = currentTab != 2
-                MsgStore.write(this, { list.forEach { NativeCore.storeSetThreadSpam(it, spam) } }) {
-                    if (spam) list.forEach { Notifier.cancel(this, it) }
-                }
+                moveSpam(sel.map { it.info.thread to it.info.address }, currentTab != 2)
                 clearThreadSelection()
             },
         ))
@@ -661,15 +655,31 @@ class MainActivity : BaseActivity() {
             }
             SwipeActions.SPAM -> {
                 MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, !spam) }) { if (!spam) Notifier.cancel(this, t.thread) }
-                showUndo(if (spam) tr("Tolta dallo spam") else tr("Spostata nello spam")) {
+                // niente popup nello scorrimento: la barra propone anche di bloccare (o sbloccare) il mittente
+                val ask = SenderBlock.canBlock(t.address) && SenderBlock.isBlocked(this, t.address) == spam
+                showUndo(
+                    if (spam) tr("Tolta dallo spam") else tr("Spostata nello spam"),
+                    extra = if (!ask) null else (if (spam) tr("Sblocca") else tr("Blocca")) to {
+                        if (spam) SenderBlock.unblock(this, t.address) else SenderBlock.block(this, t.address)
+                        // "Annulla" ora riporta indietro sia il blocco sia lo spostamento
+                        showUndo(if (spam) tr("{0} sbloccato", name) else tr("{0} bloccato", name)) {
+                            if (spam) SenderBlock.block(this, t.address) else SenderBlock.unblock(this, t.address)
+                            MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, spam) })
+                        }
+                    },
+                ) {
                     MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, spam) })
                 }
             }
-            SwipeActions.BLOCK -> {
+            SwipeActions.BLOCK -> if (SenderBlock.isBlocked(this, t.address)) {
+                SenderBlock.unblock(this, t.address)
+                showUndo(tr("{0} sbloccato", name)) { SenderBlock.block(this, t.address) }
+            } else {
                 // il blocco vero (elenco di Android o filtro spam) parte quando sparisce "Annulla"
+                // (i gruppi non si bloccano: vanno solo nello spam)
                 hideThread(t.thread)
-                showUndo(tr("{0} bloccato", name), commit = {
-                    blockSender(t.address)
+                showUndo(if (SenderBlock.canBlock(t.address)) tr("{0} bloccato", name) else tr("Spostata nello spam"), commit = {
+                    SenderBlock.block(this, t.address)
                     MsgStore.write(this, { NativeCore.storeSetThreadSpam(t.thread, true) }) { Notifier.cancel(this, t.thread); unhideThread(t.thread) }
                 }) { unhideThread(t.thread) }
             }
@@ -683,16 +693,6 @@ class MainActivity : BaseActivity() {
 
     private fun unhideThread(thread: String) { if (hiddenThreads.remove(thread)) reload() }
 
-    /** Numeri: elenco di blocco di Android (anche per le chiamate); nomi: filtro spam dell'app. */
-    private fun blockSender(address: String) {
-        val numeric = address.none { it.isLetter() }
-        if (numeric && Blocked.available(this) && Blocked.add(this, address)) return
-        val p = Prefs(this)
-        val entry = address.trim()
-        if (p.spamList.lines().none { it.trim().substringBefore('#').trim().equals(entry, ignoreCase = true) }) p.spamList = p.spamList.trimEnd() + "\n" + entry
-        if (!p.spamEnabled) p.spamEnabled = true
-    }
-
     private fun undoBar(): LinearLayout {
         undoText = text("", 14f, if (pal.dark) 0xFF1B1B1F.toInt() else 0xFFF2F2F2.toInt())
         val fg = if (pal.dark) 0xFF1B1B1F.toInt() else 0xFFF2F2F2.toInt()
@@ -702,7 +702,11 @@ class MainActivity : BaseActivity() {
             background = ripple(pal.ripple, null, roundRect(android.graphics.Color.WHITE, dpf(18f)))
             setOnClickListener { val a = undoAction; undoCommit = null; hideUndoBar(); a?.invoke() }
         }
-        return hbox(undoText, undo).apply {
+        undoExtra = text("", 14f, fg, medium = true).apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = ripple(pal.ripple, null, roundRect(android.graphics.Color.WHITE, dpf(18f)))
+        }
+        return hbox(undoText, undoExtra, undo).apply {
             undoText.layoutParams = lp(0, WRAP, 1f)
             setPadding(dp(16), dp(4), dp(4), dp(4))
             minimumHeight = dp(48)
@@ -715,12 +719,15 @@ class MainActivity : BaseActivity() {
     /** Azione da rendere definitiva quando la barra sparisce senza "Annulla" (eliminazione senza cestino, blocco). */
     private var undoCommit: (() -> Unit)? = null
 
-    private fun showUndo(message: String, commit: (() -> Unit)? = null, undo: () -> Unit) {
+    private fun showUndo(message: String, commit: (() -> Unit)? = null, extra: Pair<String, () -> Unit>? = null, undo: () -> Unit) {
         // una nuova azione rende definitiva quella prima
         commitPending()
         undoText.text = message
         undoAction = undo
         undoCommit = commit
+        undoExtra.text = extra?.first ?: ""
+        undoExtra.visibility = if (extra == null) View.GONE else View.VISIBLE
+        undoExtra.setOnClickListener { extra?.second?.invoke() }
         undoBar.visibility = View.VISIBLE
         startChat.visibility = View.GONE
         undoBar.removeCallbacks(hideUndo)
