@@ -477,6 +477,16 @@ def open_sms_link():
     time.sleep(3)
 
 
+def dismiss_prompt():
+    """Annulla la richiesta di sistema: resta la schermata di sblocco dell'app. Il primo Indietro può
+    chiudere solo la tastiera del PIN."""
+    for _ in range(3):
+        back()
+        if find(text="Sblocca", timeout=3):
+            return
+    raise AssertionError("schermata di sblocco assente dopo aver annullato la richiesta")
+
+
 def enter_pin():
     type_text("1234")
     shell("input keyevent KEYCODE_ENTER")
@@ -497,8 +507,7 @@ def t_hidden_lock():
         time.sleep(1)
         open_sms_link()
         assert not find(text=secret, timeout=2), "messaggi visibili senza sblocco"
-        back()  # chiude la richiesta di sistema: resta la schermata di sblocco
-        need(text="Sblocca", timeout=6)
+        dismiss_prompt()
         assert not find(text=secret, timeout=1), "messaggi visibili dopo aver annullato"
         tap(text="Sblocca")
         time.sleep(2)
@@ -508,8 +517,7 @@ def t_hidden_lock():
         shell("input keyevent KEYCODE_HOME")
         time.sleep(2)
         open_sms_link()
-        back()
-        need(text="Sblocca", timeout=6)
+        dismiss_prompt()
     finally:
         shell("locksettings clear --old 1234")
     launch_main()
