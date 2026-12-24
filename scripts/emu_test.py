@@ -550,6 +550,7 @@ def t_hidden_channel():
     assert not chat_channels(), f"canale ancora presente: {chat_channels()}"
     sms_in(A, "Messaggio da nascosta")
     assert not chat_channels(), "canale ricreato da un messaggio in arrivo"
+    time.sleep(8)  # la notifica a comparsa copre il menu ⋮ in alto: si aspetta che sparisca
     tap(desc="Altre opzioni", pick=highest)
     tap(text="Chat nascoste")
     if find(text="Apri", timeout=3):
@@ -561,6 +562,7 @@ def t_hidden_channel():
     need(text="Mario Rossi", timeout=6)
     sms_in(A, "Messaggio di nuovo visibile")
     assert chat_channels(), "canale non ricreato dopo aver mostrato la chat"
+    time.sleep(8)  # la notifica a comparsa copre il menu ⋮ in alto: si aspetta che sparisca
 
 
 def pattern(s):
