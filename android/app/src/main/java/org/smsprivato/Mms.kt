@@ -189,7 +189,7 @@ object Mms {
         } catch (e: Exception) {
             Log.e(TAG, "invio MMS non riuscito", e)
             MsgStore.submit(ctx) { NativeCore.storeSetStatus(id, Folder.FAILED, Status.FAILED) }
-            Notifier.sendFailed(ctx, addresses.substringBefore(','))
+            Notifier.sendFailed(ctx, addresses)
         }
     }
 

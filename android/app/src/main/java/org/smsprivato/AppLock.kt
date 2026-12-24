@@ -36,6 +36,19 @@ object AppLock {
     @Volatile var backgroundCount = 0
         private set
     private var started = 0
+
+    // Android può fermare (onStop) la schermata lasciata con Home anche diversi secondi dopo: se intanto un link
+    // riapre l'app, le schermate "avviate" non scendono mai a zero. Per le chat nascoste conta quindi anche da
+    // quanto nessuna schermata è attiva; tra una schermata e l'altra dell'app passano solo pochi istanti.
+    private const val AWAY_MS = 1_500L
+    private var resumedCount = 0
+    @Volatile private var pausedAt = 0L
+
+    /** Nessuna schermata dell'app è attiva da più di [AWAY_MS]. */
+    fun isAway(): Boolean { val p = pausedAt; return p > 0 && SystemClock.elapsedRealtime() - p > AWAY_MS }
+
+    /** L'utente si è appena identificato (la richiesta di sistema può aver coperto l'app per un po'). */
+    fun notAway() { if (pausedAt > 0) pausedAt = SystemClock.elapsedRealtime() }
     private var backgroundSince = 0L
 
     fun install(app: Application) {
@@ -48,11 +61,25 @@ object AppLock {
                 }
             }
             override fun onActivityStopped(a: Activity) {
-                if (--started <= 0) { started = 0; backgroundSince = SystemClock.elapsedRealtime(); backgroundCount++ }
+                if (--started <= 0) {
+                    started = 0
+                    backgroundSince = SystemClock.elapsedRealtime()
+                    // rotazione o cambio di tema: la schermata si ricrea ma l'app resta in primo piano
+                    if (!a.isChangingConfigurations) backgroundCount++
+                }
             }
             override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
-            override fun onActivityResumed(a: Activity) = Unit
-            override fun onActivityPaused(a: Activity) = Unit
+            override fun onActivityResumed(a: Activity) {
+                resumedCount++
+                if (isAway()) backgroundCount++
+                pausedAt = 0
+            }
+            override fun onActivityPaused(a: Activity) {
+                if (--resumedCount <= 0) {
+                    resumedCount = 0
+                    if (!a.isChangingConfigurations) pausedAt = SystemClock.elapsedRealtime()
+                }
+            }
             override fun onActivitySaveInstanceState(a: Activity, b: Bundle) = Unit
             override fun onActivityDestroyed(a: Activity) = Unit
         })
@@ -148,6 +175,8 @@ object AppLock {
         val done = {
             markUnlocked()
             decor.removeView(overlay)
+            // sotto può esserci una chat nascosta, che chiede il suo sblocco
+            HiddenChats.check(a)
         }
         val title = a.text(tr("SMS Privato"), 28f, pal.text, gravity = Gravity.CENTER)
         val hint = a.text(

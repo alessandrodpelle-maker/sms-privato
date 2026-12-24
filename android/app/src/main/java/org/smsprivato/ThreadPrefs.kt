@@ -48,7 +48,14 @@ object ThreadPrefs {
 
     /** Chat nascoste: fuori da elenco, ricerca e scorciatoie; si vedono solo dopo lo sblocco. */
     fun isHidden(ctx: Context, thread: String) = inSet(ctx, HIDDEN, thread)
-    fun setHidden(ctx: Context, thread: String, hidden: Boolean) = setIn(ctx, HIDDEN, thread, hidden)
+    fun setHidden(ctx: Context, thread: String, hidden: Boolean) {
+        setIn(ctx, HIDDEN, thread, hidden)
+        // il canale con il suono proprio porta il nome del contatto nelle impostazioni di Android: via finché è
+        // nascosta. Tornando visibile si ricrea al primo messaggio, con il suono scelto (lo ricorda Android)
+        if (hidden) Notifier.removeChatChannel(ctx, thread)
+    }
+    /** Impronte ([hash]) delle chat nascoste. */
+    fun hiddenHashes(ctx: Context): Set<String> = p(ctx).getStringSet(HIDDEN, emptySet()).orEmpty()
     fun hasHidden(ctx: Context) = p(ctx).getStringSet(HIDDEN, emptySet()).orEmpty().isNotEmpty()
 
     /** Suono e vibrazione propri (canale di notifica della chat). */

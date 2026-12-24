@@ -53,6 +53,8 @@ class ConversationActivity : BaseActivity() {
     private var subId = -1
     private var resumed = false
     private val onStoreChange = { if (resumed) reload() }
+    override val chatThread get() = thread
+    override fun onChatUnlocked() { if (resumed) { Notifier.cancel(this, thread); reload() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -242,13 +244,18 @@ class ConversationActivity : BaseActivity() {
         closeSearch()
         saveDraft()
         input.setText("")
-        if (readIntent(intent)) { showHeader(); restoreDraft(); reload() }
+        if (readIntent(intent)) {
+            // via subito i messaggi della chat di prima (potrebbe essere nascosta)
+            msgs = emptyList()
+            adapter.notifyDataSetChanged()
+            showHeader(); restoreDraft(); reload()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         resumed = true
-        Notifier.cancel(this, thread)
+        if (!HiddenChats.isLocked(this, thread)) Notifier.cancel(this, thread)
         reload()
         if (contactName.isNotEmpty()) refreshE2e()
     }
@@ -349,6 +356,8 @@ class ConversationActivity : BaseActivity() {
 
     private fun reload() {
         val t = thread
+        // chat nascosta non ancora sbloccata: niente lettura né "segna come letto"
+        if (HiddenChats.isLocked(this, t)) return
         MsgStore.run(this, {
             NativeCore.storeMarkThreadRead(t)
             MsgStore.messages(t).filter { it.folder != Folder.DRAFT }
@@ -925,7 +934,7 @@ class ConversationActivity : BaseActivity() {
 
     private fun copySelected() {
         val list = selectedMsgs()
-        copy(list.joinToString("\n") { it.body }, false)
+        copy(list.joinToString("\n") { it.body }, true)
         clearSelection()
     }
 
@@ -1150,7 +1159,7 @@ class ConversationActivity : BaseActivity() {
     }
 
     private fun messageMenu(m: Msg) {
-        val entries = mutableListOf(MenuEntry(R.drawable.ic_copy, tr("Copia testo")) { copy(m.body, false) })
+        val entries = mutableListOf(MenuEntry(R.drawable.ic_copy, tr("Copia testo")) { copy(m.body, true) })
         NativeCore.otpCode(m.body)?.let { code -> entries += MenuEntry(R.drawable.ic_key, tr("Copia codice {0}", code)) { copy(code, true) } }
         if (m.folder == Folder.FAILED) entries += MenuEntry(R.drawable.ic_refresh, tr("Riprova")) { retry(m) }
         entries += if (m.starred) MenuEntry(R.drawable.ic_star_border, tr("Togli la stella")) {
